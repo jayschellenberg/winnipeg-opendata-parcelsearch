@@ -6553,3 +6553,61 @@ body:not(.phone) .sidebar .action-row > #clear {
 .redev-summary .redev-actions { margin-top: 5px; display: flex; gap: 6px; align-items: center; }
 .redev-summary .redev-actions button { font-size: 11px; padding: 2px 8px; }
 .redev-summary .redev-copied { font-size: 10.5px; color: #15803d; }
+
+/* ---------- Compact overlay settings (Jason, 2026-11-28) ----------
+   Every setting under a Planning / Reference toggle takes one grid cell
+   (two per row) and matches the 28px toggle buttons: Traffic + Source,
+   Show + Within, Parcels beside Within, New Plans + Lots, Within + New
+   homes. Labels shrink to their text; selects and inputs fill the rest. */
+body:not(.phone) .sidebar .overlay-grid .overlay-group-body > .overlay-select-field {
+  min-width: 0;
+  margin: 0;
+  gap: 4px;
+  font-size: 12px;
+}
+body:not(.phone) .sidebar .overlay-grid .overlay-group-body > .overlay-select-field > span:first-child {
+  flex: 0 0 auto;
+}
+body:not(.phone) .sidebar .overlay-grid .overlay-group-body > .overlay-select-field select,
+body:not(.phone) .sidebar .overlay-grid .overlay-group-body > .overlay-select-field input[type="number"] {
+  box-sizing: border-box;
+  height: 28px;
+  min-height: 0;
+  padding: 2px 4px;
+  font-size: 12px;
+  line-height: 1.1;
+}
+body:not(.phone) .sidebar .overlay-grid .overlay-group-body > .overlay-select-field select {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+body:not(.phone) .sidebar .overlay-grid .overlay-group-body > .overlay-select-field input[type="number"] {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+body:not(.phone) .sidebar .overlay-grid .overlay-group-body > .range-field > span:not(:first-child) {
+  flex: 0 0 auto;
+}
+/* Traffic's Source select sits beside its button with no visible label
+   (its tooltip and aria-label still say what it is). */
+.no-label-field > .visually-hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* No spinner arrows in the half-width min / max boxes: they ate the room
+   the typed number needs. Arrow keys still step the value. */
+body:not(.phone) .sidebar .overlay-grid .range-field input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+body:not(.phone) .sidebar .overlay-grid .range-field input[type="number"]::-webkit-inner-spin-button,
+body:not(.phone) .sidebar .overlay-grid .range-field input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

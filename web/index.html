@@ -1276,7 +1276,7 @@
                years (lib/publicNoticesLayer.js). Separate from the
                Zoning Changes pill, which highlights parcels. -->
           <button id="public-notices-toggle" type="button" class="secondary" data-layer-set="planning" aria-pressed="false" title="Public Notices &amp; Rezonings — one point per adopted rezoning by-law (City DMIS, 1997 on; placed at the centre of its parcels) and per rezoning, subdivision-and-rezoning or zoning-agreement-amendment Public Notice (Open Data, 2025 on; the City's own location). Coloured by type; notices have a dark ring. Limited to the years chosen below. Click a point for the by-law or notice and its DMIS link. By-laws that could not be placed on a parcel are not shown.">Public Notices &amp; Rezonings</button>
-          <label class="overlay-select-field overlay-field-wide" data-layer-set="planning">
+          <label class="overlay-select-field" data-layer-set="planning">
             <span title="Notices: rezoning applications from Public Notices (2025 on, mostly pending). Rezonings: adopted rezoning by-laws from DMIS (1997 on).">Show</span>
             <select id="public-notices-source" aria-label="Public Notices and Rezonings: which sources">
               <option value="both" selected>Both</option>
@@ -1284,7 +1284,7 @@
               <option value="bylaw">Rezonings only</option>
             </select>
           </label>
-          <label class="overlay-select-field overlay-field-wide" data-layer-set="planning">
+          <label class="overlay-select-field" data-layer-set="planning">
             <span title="Show only by-laws passed, and notices filed, within this many years of today.">Within</span>
             <select id="public-notices-years" aria-label="Public Notices and Rezonings: years back">
               <option value="1">1 year</option>
@@ -1295,7 +1295,7 @@
               <option value="all">All years</option>
             </select>
           </label>
-          <label class="overlay-select-field overlay-field-wide range-field" data-layer-set="planning">
+          <label class="overlay-select-field range-field" data-layer-set="planning">
             <span title="Show only adopted by-laws placed on this many assessment parcels. Blank = no limit. Notices are always shown: the City ties each one to a single roll even when it covers a whole subdivision phase, so they have no count.">Parcels</span>
             <input type="number" id="public-notices-parcels-min" min="1" max="9999" step="1" placeholder="min" aria-label="Public Notices and Rezonings: minimum by-law parcel count" />
             <span>to</span>
@@ -1306,13 +1306,13 @@
                appeared in. Built offline by web/scripts/build-new-plans.mjs
                into public/new-plans.geojson (lib/newPlans.js). -->
           <button id="new-plans-toggle" type="button" data-icon="🆕" class="secondary" data-layer-set="planning" aria-pressed="false" title="New Plans — survey plans registered since 14 March 2025, the oldest archived survey snapshot: completed subdivisions (and consolidations / re-surveys; the City data does not say which). Each is dated to the window it first appeared in the City's Survey Parcels; darker green = more recent. Grey = an older plan the City added late. Lot outlines from zoom 13, a dot per plan below that. Click for the plan number and lot count.">New Plans</button>
-          <label class="overlay-select-field overlay-field-wide range-field" data-layer-set="planning">
+          <label class="overlay-select-field range-field" data-layer-set="planning">
             <span title="Show only new plans with this many lots. Blank = no limit. 2 to 2 picks out lot splits; 10 and up, larger subdivisions.">Lots</span>
             <input type="number" id="new-plans-lots-min" min="1" max="9999" step="1" placeholder="min" aria-label="New Plans: minimum lot count" />
             <span>to</span>
             <input type="number" id="new-plans-lots-max" min="1" max="9999" step="1" placeholder="max" aria-label="New Plans: maximum lot count" />
           </label>
-          <label class="overlay-select-field overlay-field-wide" data-layer-set="planning">
+          <label class="overlay-select-field" data-layer-set="planning">
             <span title="Show only plans that first appeared in the City data within this many years of today. Coverage starts 2025-03-14 (the oldest survey snapshot). Plans are dated to a window, so a window that straddles the cutoff is kept whole.">Within</span>
             <select id="new-plans-years" aria-label="New Plans: years back">
               <option value="1">1 year</option>
@@ -1337,19 +1337,19 @@
             <summary class="overlay-group-title overlay-group-summary">Reference</summary>
             <div class="overlay-group-body">
           <button id="traffic-toggle" type="button" data-icon="🚗" class="secondary" data-layer-set="reference" aria-pressed="false" title="24-hour traffic volumes. City flow map (default): the City of Winnipeg 2024 Traffic Flow Map, average weekday traffic on every major street for one year, loads instantly. Count studies: the City's individual midblock counts and permanent stations, each block at its latest study year, with count history in the popup (slow to load the first time each month).">Traffic</button>
-          <label class="overlay-select-field overlay-field-wide" data-layer-set="reference">
-            <span title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Count studies: the latest individual count on each block, any year, with history.">Source</span>
-            <select id="traffic-source" aria-label="Traffic: data source">
-              <option value="flow" selected>City flow map 2024</option>
-              <option value="flow-2023">City flow map 2023</option>
-              <option value="flow-2022">City flow map 2022</option>
-              <option value="flow-2019">City flow map 2019</option>
-              <option value="flow-2018">City flow map 2018</option>
-              <option value="flow-2015">City flow map 2015</option>
-              <option value="flow-2012">City flow map 2012</option>
-              <option value="flow-2009">City flow map 2009</option>
-              <option value="flow-2008">City flow map 2008</option>
-              <option value="counts">Count studies (live)</option>
+          <label class="overlay-select-field no-label-field" data-layer-set="reference">
+            <span class="visually-hidden-label" title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Count studies: the latest individual count on each block, any year, with history.">Source</span>
+            <select id="traffic-source" aria-label="Traffic: data source" title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Count studies: the latest individual count on each block, any year, with history.">
+              <option value="flow" selected>Flow map 2024</option>
+              <option value="flow-2023">Flow map 2023</option>
+              <option value="flow-2022">Flow map 2022</option>
+              <option value="flow-2019">Flow map 2019</option>
+              <option value="flow-2018">Flow map 2018</option>
+              <option value="flow-2015">Flow map 2015</option>
+              <option value="flow-2012">Flow map 2012</option>
+              <option value="flow-2009">Flow map 2009</option>
+              <option value="flow-2008">Flow map 2008</option>
+              <option value="counts">Count studies</option>
             </select>
           </label>
           <button id="contam-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Manitoba Contaminated Sites Registry — designated and impacted sites in Winnipeg. Click any circle for details + a link to the official registry record.">Environmentally Tracked Sites</button>
@@ -1369,7 +1369,7 @@
                and Demolish building permits as points, with a summary card
                for the subject's neighbourhood cluster and a 1 km ring. -->
           <button id="redev-toggle" type="button" data-icon="🏗️" class="secondary" data-layer-set="reference" aria-pressed="false" title="Redevelopment permits: new-construction and demolition building permits (City Open Data; sheds and garages excluded). Purple = teardown rebuild (a demolition and a new building at the same address), red = demolition not yet rebuilt, green = new house / duplex / row, blue = multi-family (bigger = more units), orange = commercial and other. The summary card counts them for the selected parcel's (or the results') neighbourhood cluster and within 1 km. Click a point for the permit.">Redevelopment Permits</button>
-          <label class="overlay-select-field overlay-field-wide" data-layer-set="reference">
+          <label class="overlay-select-field" data-layer-set="reference">
             <span title="Show only permits issued within this many years of today.">Within</span>
             <select id="redev-years" aria-label="Redevelopment permits: years back">
               <option value="3">3 years</option>
@@ -1377,12 +1377,12 @@
               <option value="10">10 years</option>
             </select>
           </label>
-          <label class="overlay-select-field overlay-field-wide" data-layer-set="reference">
+          <label class="overlay-select-field" data-layer-set="reference">
             <span title="New houses, duplexes and row houses in developing subdivisions (neighbourhoods with 25+ new homes and more than 10 per demolition) are greenfield growth, not redevelopment. Fade draws them muted, Hide leaves them off the map and out of the counts. New homes in established neighbourhoods are always shown in full.">New homes</span>
             <select id="redev-homes" aria-label="Redevelopment permits: new homes in developing subdivisions">
-              <option value="auto" selected>Fade in new subdivisions</option>
+              <option value="auto" selected>Fade new areas</option>
               <option value="all">Show all</option>
-              <option value="hide">Hide in new subdivisions</option>
+              <option value="hide">Hide new areas</option>
             </select>
           </label>
             </div>
