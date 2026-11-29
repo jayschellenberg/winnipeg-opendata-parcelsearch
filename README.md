@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: merge PR 89 (publish_historical_tiles and refresh_assets rebase onto origin before pushing); then check the flow-map Traffic layer (2008-2024, with per-street history) on the live site; try the Redevelopment Permits overlay on a real HBU file | Blocked: none | Updated: 2026-11-29
+Status: Active | Next: check the flow-map Traffic layer (2008-2024, with per-street history) on the live site; try the Redevelopment Permits overlay on a real HBU file | Blocked: none | Updated: 2026-11-29
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
