@@ -395,6 +395,15 @@ if ($LASTEXITCODE -ne 0) {
   Log "ERROR: $why"; Mail-Fail $why
   exit 1
 }
+# Rebase onto origin first: PR merges leave main behind and the push is rejected (lib_git.ps1).
+. (Join-Path $PSScriptRoot 'lib_git.ps1')
+$sync = Sync-GitBeforePush $repo
+$sync.Output | ForEach-Object { Log "  $_" } | Out-Null
+if (-not $sync.Ok) {
+  $why = "NOT PUSHED - assets are committed locally but NOT deployed: $($sync.Reason)"
+  Log "ERROR: $why"; Mail-Fail $why
+  exit 1
+}
 & git -C $repo push origin main *>> $log 2>&1
 $pushExit = $LASTEXITCODE
 Log "git push exit: $pushExit"
