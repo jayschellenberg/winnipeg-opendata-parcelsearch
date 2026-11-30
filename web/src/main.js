@@ -7524,10 +7524,12 @@ async function handleSalesUpload({ name, text }, remember = true) {
     pucsFilter.reset();
     classFilter.reset();
     categoryFilter.reset();
-    // The N1 filter resets too: Matched/Unmatched is a statement about
-    // THIS CSV's crosswalk column, not a standing preference.
-    const $n1 = document.getElementById('sales-n1-filter');
-    if ($n1) $n1.value = 'any';
+    // N1 is NOT reset either (Jason, 2026-11-30) -- the same bug as the
+    // vacant/improved note below. It used to snap back to Any here on the
+    // reasoning that Matched/Unmatched described one CSV's crosswalk
+    // column, but Search on the sales database runs through this very
+    // function, so every Search threw the user's "Unmatched" away while
+    // every other criterion survived. It is a search input; it stays put.
     // Vacant / improved is NOT reset, and must never be again (Jason,
     // 2026-09-16). It used to be, on the reasoning that it described the
     // previous comp set — true when it lived below the results as a
