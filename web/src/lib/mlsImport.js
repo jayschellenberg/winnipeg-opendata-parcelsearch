@@ -75,6 +75,26 @@ export function lincToRoll(linc) {
   return digits.length >= 11 ? digits.slice(-11) : null;
 }
 
+/**
+ * Is this an 11-digit City of Winnipeg roll?
+ *
+ * Every roll on the City's assessment table begins 01-14 (checked against
+ * d4mq-wa44 on 2026-11-30: fourteen prefixes, nothing else). The MLS
+ * export's City column is not enough on its own: it says "Winnipeg" for
+ * rural properties too -- 2830 Wenzel St carries LINC 121R094695000, a
+ * rural municipality's roll, and 0 Hallama Dr carries 8959000149063, which
+ * is not a roll at all (323 rows share that 8959... form). Taken as the
+ * last 11 digits, those read as rolls 21094695000 and 59000149063, which
+ * no Winnipeg parcel has, so they rode into the archive as sales with no
+ * assessment record behind them.
+ */
+export function isWinnipegRoll(roll) {
+  const m = /^(\d{2})\d{9}$/.exec(String(roll ?? ''));
+  if (!m) return false;
+  const area = Number(m[1]);
+  return area >= 1 && area <= 14;
+}
+
 /** MM-DD-YYYY or MM/DD/YYYY → ISO. The commercial export writes dashes,
  *  the residential (VL/VLWB) export slashes; left as-is a slashed date
  *  never sorts or groups by year with the ISO SABRE dates. */
@@ -94,7 +114,7 @@ function isoDate(v) {
  * therefore join anything here. They are counted, not silently dropped.
  *
  * @param {string} text raw CSV
- * @returns {{rows: object[], skipped: {nonWinnipeg: number, noRoll: number, unsold: number, businessOnly: number}}}
+ * @returns {{rows: object[], skipped: {nonWinnipeg: number, noRoll: number, unsold: number, businessOnly: number, notWinnipegRoll: number}}}
  */
 /** Excel writes a byte-order mark on these exports; left in place it
  *  rides along on the first header cell and LINC is never recognised. */
@@ -113,7 +133,7 @@ export function parseMlsText(text) {
   const iStatus = idxOf('status');
 
   const out = [];
-  const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0 };
+  const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0, notWinnipegRoll: 0 };
   for (let i = 1; i < rows.length; i++) {
     const cells = rows[i];
     if (!cells || cells.every((c) => String(c ?? '').trim() === '')) continue;
@@ -146,6 +166,8 @@ export function parseMlsText(text) {
 
     const roll = lincToRoll(row['Parcel ID']);
     if (!roll) { skipped.noRoll++; continue; }
+    // Labelled Winnipeg, but the LINC is a rural roll or no roll at all.
+    if (!isWinnipegRoll(roll)) { skipped.notWinnipegRoll++; continue; }
     row['Parcel ID'] = roll;
 
     const sold = isoDate(row['Sale Dates']);

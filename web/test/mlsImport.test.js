@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import {
-  isMlsHeader, lincToRoll, parseMlsText, MLS_ONLY_COLUMNS,
+  isMlsHeader, lincToRoll, isWinnipegRoll, parseMlsText, MLS_ONLY_COLUMNS,
 } from '../src/lib/mlsImport.js';
 
 let passed = 0;
@@ -108,6 +108,27 @@ test('parseMlsText — Business Only sales are dropped before the SABRE crosswal
   assert.equal(rows.length, 2);
   assert.equal(skipped.businessOnly, 1);
   assert.ok(!rows.some((r) => r['MLS #'] === '4'));
+});
+
+test('isWinnipegRoll — the City rolls begin 01 to 14', () => {
+  assert.equal(isWinnipegRoll('06050342000'), true);
+  assert.equal(isWinnipegRoll('14096501100'), true);
+  assert.equal(isWinnipegRoll('01003649000'), true);
+  assert.equal(isWinnipegRoll('21094695000'), false, '2830 Wenzel: a rural roll');
+  assert.equal(isWinnipegRoll('59000149063'), false, '0 Hallama: not a roll at all');
+  assert.equal(isWinnipegRoll('00123456789'), false);
+  assert.equal(isWinnipegRoll('6050342000'), false, 'unpadded is not this function job');
+  assert.equal(isWinnipegRoll(null), false);
+});
+
+test('parseMlsText — "Winnipeg" rows whose LINC is not a Winnipeg roll are dropped and counted', () => {
+  const { rows, skipped } = parseMlsText(csv(
+    row(),
+    row({ LINC: '121R094695000', MLS: '6' }),   // 2830 Wenzel
+    row({ LINC: '8959000149063', MLS: '7' }),   // 0 Hallama
+  ));
+  assert.equal(rows.length, 1);
+  assert.equal(skipped.notWinnipegRoll, 2);
 });
 
 test('parseMlsText — a quoted cell containing commas survives intact', () => {
