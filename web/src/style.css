@@ -5622,6 +5622,19 @@ body.measuring .maplibregl-canvas { cursor: crosshair !important; }
   flex: 1 1 auto;
   min-width: 0;
 }
+/* N1 shares its row with Far-Flung, so it takes Far-Flung's label style
+   rather than the bold 76px column the range rows use to line up --
+   that fixed width is what left a gap between "N1:" and its select. */
+.sales-tune-pair > .sales-n1-row {
+  gap: 4px;
+}
+.sales-tune-pair > .sales-n1-row .sales-range-label {
+  min-width: 0;
+  font-weight: normal;
+  font-size: 12px;
+  color: var(--ui-ink-soft);
+  white-space: nowrap;
+}
 
 
 /* A picker option the other filters have emptied. Stays listed and stays
