@@ -203,6 +203,21 @@ test('collapseCrossSource — one transaction, both dates', () => {
   assert.equal(r.Source, 'SABRE+MLS');
 });
 
+test('collapseCrossSource — a SABRE roll that lost its leading zero still fuses', () => {
+  // 1271 Dugald: Excel stripped SABRE's zero, the MLS LINC kept it. Left
+  // apart, the sale counted twice and N1 bound to the MLS twin only.
+  const { rows, collapsed } = collapseCrossSource([
+    { 'Parcel ID': '6050342000', 'Instrument Number': '5627192', 'Sale Dates': '2024-03-24',
+      'Sold Price': '2600000', Source: 'SABRE' },
+    { 'Parcel ID': '06050342000', 'Instrument Number': 'MLS-202401919', 'Sale Dates': '2024-03-13',
+      'MLS Date': '2024-03-13', 'Sold Price': '2600000', Source: 'MLS' },
+  ]);
+  assert.equal(collapsed, 1);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]['Instrument Number'], '5627192');
+  assert.equal(rows[0]['Parcel ID'], '6050342000', 'the key is padded, the row is not rewritten');
+});
+
 test('collapseCrossSource — a different price is a different sale', () => {
   const { rows, collapsed } = collapseCrossSource([
     { 'Parcel ID': '1', 'Sale Dates': '2020-02-21', 'Sold Price': '185000', Source: 'SABRE' },

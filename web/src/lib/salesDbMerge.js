@@ -136,6 +136,22 @@ function priceOf(row) {
 }
 
 /**
+ * The roll as an 11-digit key. SABRE exports pass through Excel, which
+ * drops the leading zero (`6050342000`), while the MLS LINC converts to
+ * the full 11 digits (`06050342000`). Compared as raw text the two never
+ * met: 146 sales stayed as a SABRE row AND an MLS row, and N1 then bound
+ * to whichever it met first -- 1271 Dugald's SABRE row read N1-unmatched
+ * while its MLS twin carried the N1 ID. Same rule as soda.normalizeRoll,
+ * restated here because soda.js is the browser network layer and this
+ * module also runs under node (mao-scrape's export_sabre_sales.mjs).
+ */
+function rollKey(value) {
+  const digits = String(value ?? '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  return digits.length >= 11 ? digits : digits.padStart(11, '0');
+}
+
+/**
  * Fuse the same transaction reported by both sources into one row.
  *
  * Matched on roll + identical price within CROSS_SOURCE_DAYS. The SABRE
@@ -158,7 +174,7 @@ export function collapseCrossSource(rows) {
 
   const byRoll = new Map();
   for (const s of sabre) {
-    const k = String(s['Parcel ID'] ?? '').trim();
+    const k = rollKey(s['Parcel ID']);
     if (!k) continue;
     if (!byRoll.has(k)) byRoll.set(k, []);
     byRoll.get(k).push(s);
@@ -168,7 +184,7 @@ export function collapseCrossSource(rows) {
   let collapsed = 0;
   const taken = new Set();
   for (const m of mls) {
-    const roll = String(m['Parcel ID'] ?? '').trim();
+    const roll = rollKey(m['Parcel ID']);
     const price = priceOf(m);
     const ms = Date.parse(m['Sale Dates']);
     const candidates = byRoll.get(roll) || [];
