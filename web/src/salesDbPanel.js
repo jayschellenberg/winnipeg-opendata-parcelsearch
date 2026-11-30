@@ -28,6 +28,13 @@ import {
 import { dateLabel } from './lib/dataStatus.js';
 
 const fmtN = (n) => Number(n || 0).toLocaleString('en-CA');
+/** "Nov 30, 10:39" -- a file save or import time, local, 24-hour ("a.m." ends in a period and doubled every sentence it closed). */
+const fmtStamp = (ms) => {
+  const d = new Date(ms);
+  return Number.isFinite(d.getTime())
+    ? d.toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    : '';
+};
 
 export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
   const $panel = document.getElementById('sales-db');
@@ -148,9 +155,14 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
       // Counts and range are separate unbreakable chunks so a narrow
       // sidebar wraps the range onto its own line instead of overflowing.
       $status.textContent = '';
+      // "File saved" answers the question a Reload raises -- did this
+      // browser get the latest publish? -- which the sale dates cannot:
+      // they barely move between two publishes on the same morning.
+      const saved = info.newestFileMs ? fmtStamp(info.newestFileMs) : '';
       const chunks = connected
         ? [`${fmtN(info.files)} file${info.files === 1 ? '' : 's'} · ${fmtN(info.rows)} rows`,
-          ...(hasRange ? [`· ${range}`] : [])]
+          ...(hasRange ? [`· ${range}`] : []),
+          ...(saved ? [`· file saved ${saved}`] : [])]
         : ['Not connected'];
       chunks.forEach((text, i) => {
         if (i) $status.append(' ');
@@ -159,8 +171,12 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
         part.textContent = text;
         $status.append(part);
       });
-      $status.title = connected && hasRange
-        ? `Sales in the connected export folder run ${range}. Open Coverage for the per-file ranges.`
+      const loaded = info.imported_at ? fmtStamp(Date.parse(info.imported_at)) : '';
+      $status.title = connected
+        ? [hasRange ? `Sales in the connected export folder run ${range}.` : '',
+          saved ? `Newest file saved ${saved}.` : '',
+          loaded ? `Read into this browser ${loaded}.` : '',
+          'Open Coverage for the per-file ranges.'].filter(Boolean).join(' ')
         : '';
     }
     if (connected && $daterangeHint) {
@@ -176,22 +192,37 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
     return info;
   }
 
-  async function runImport(work, busyLabel) {
-    setUpdateNote('');
+  // The busy/done/failed state is shown INSIDE the panel, beside the
+  // button that started it. It used to go only to the page status line,
+  // which sits elsewhere, so a Reload looked like a button that did nothing.
+  async function runImport(work, busyLabel, { button } = {}) {
+    setUpdateNote(busyLabel);
     say(busyLabel);
+    const label = button?.textContent;
+    if (button) { button.disabled = true; button.textContent = '⏳ Reading…'; }
     try {
       const summary = await work();
       await requestPersistence();   // after a successful import, when browsers actually grant it
-      await render();
+      const info = await render();
       const bits = [`${fmtN(summary.imported)} imported`];
       if (summary.skipped) bits.push(`${fmtN(summary.skipped)} unchanged`);
       if (summary.ignored) bits.push(`${fmtN(summary.ignored)} non-SABRE file${summary.ignored === 1 ? '' : 's'} ignored`);
       say(`SABRE database: ${bits.join(', ')} — ${fmtN(summary.rows)} rows on hand.`);
+      const saved = info?.newestFileMs ? ` from the file saved ${fmtStamp(info.newestFileMs)}` : '';
+      // The grid is not re-run here: Search does that, with the filters the
+      // user has set. Said out loud, or a Reload that worked still looks
+      // like one that didn't.
+      setUpdateNote(`✓ Updated at ${fmtStamp(Date.now())} — ${fmtN(info?.rows ?? summary.rows)} rows${saved}. `
+        + 'Click Search to see the updated sales.');
       return summary;
     } catch (err) {
-      if (err?.name === 'AbortError') { say('Folder pick cancelled.'); return null; }
-      say(`SABRE import failed: ${err?.message || err}`);
+      if (err?.name === 'AbortError') { say('Folder pick cancelled.'); setUpdateNote(''); return null; }
+      const msg = `SABRE import failed: ${err?.message || err}`;
+      say(msg);
+      setUpdateNote(msg, { stale: true });
       return null;
+    } finally {
+      if (button) { button.disabled = false; button.textContent = label; }
     }
   }
 
@@ -252,10 +283,16 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
       return;
     }
     const perm = await directoryPermission(handle, { request: true });
-    if (perm !== 'granted') { say('Folder access not granted — Reload needs permission to re-read the exports.'); return; }
+    if (perm !== 'granted') {
+      const msg = 'Folder access not granted — Reload needs permission to re-read the exports.';
+      say(msg);
+      setUpdateNote(msg, { stale: true });
+      return;
+    }
     // force: a manual Reload should be certain, not clever — re-read
     // everything rather than trust mtimes (files are small).
-    runImport(() => importFromDirectory(handle, { force: true }), 'Re-reading the export folder…');
+    runImport(() => importFromDirectory(handle, { force: true }), 'Re-reading the export folder…',
+      { button: $refresh });
   });
 
   // --- Disconnect ------------------------------------------------------------

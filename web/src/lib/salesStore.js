@@ -396,8 +396,14 @@ export async function describeImport() {
   let min = null;
   let max = null;
   let rows = 0;
+  // When the newest imported FILE was saved on disk -- the question "has my
+  // browser got this morning's publish?" is answered by this, not by the
+  // sale dates inside it, which barely move between publishes.
+  let newestFileMs = null;
   for (const f of files) {
     rows += f.meta.rows || 0;
+    const mt = Number(f.meta.source_mtime);
+    if (Number.isFinite(mt) && mt > 0 && (newestFileMs == null || mt > newestFileMs)) newestFileMs = mt;
     if (f.meta.minSaleDate && (min == null || f.meta.minSaleDate < min)) min = f.meta.minSaleDate;
     if (f.meta.maxSaleDate && (max == null || f.meta.maxSaleDate > max)) max = f.meta.maxSaleDate;
   }
@@ -409,6 +415,7 @@ export async function describeImport() {
     minSaleDate: min,
     maxSaleDate: max,
     imported_at: summary?.imported_at || null,
+    newestFileMs,
     auto_refresh: !summary?.no_handle,
   };
 }
