@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {
   analyzeSalesCsv, mergeSalesFiles, rowSignature, csvCell, rowsToCsv,
-  collapseCrossSource, CROSS_SOURCE_DAYS,
+  collapseCrossSource, CROSS_SOURCE_DAYS, CROSS_SOURCE_LAG_DAYS,
 } from '../src/lib/salesDbMerge.js';
 import { parseSalesText } from '../src/lib/salesImport.js';
 import { dedupAndGroupSales } from '../src/lib/sales.js';
@@ -234,6 +234,44 @@ test('collapseCrossSource — beyond the window they stay apart', () => {
   ]);
   assert.equal(collapsed, 0, 'a repeat sale of the same parcel must survive');
   assert.ok(CROSS_SOURCE_DAYS >= 90 && CROSS_SOURCE_DAYS <= 180);
+});
+
+test('collapseCrossSource — a slow registration after the MLS sale still fuses', () => {
+  // 49 Eagle Dr: MLS sold 2024-03-06, SABRE registered 2024-09-29 (207 days).
+  const { rows, collapsed } = collapseCrossSource([
+    { 'Parcel ID': '14096501100', 'Instrument Number': '5683298', 'Sale Dates': '2024-09-29',
+      'Sold Price': '1750000', Source: 'SABRE' },
+    { 'Parcel ID': '14096501100', 'Instrument Number': 'MLS-202404486', 'Sale Dates': '2024-03-06',
+      'Sold Price': '1750000', 'MLS #': '202404486', Source: 'MLS' },
+  ]);
+  assert.equal(collapsed, 1);
+  assert.equal(rows[0]['Instrument Number'], '5683298');
+  assert.equal(rows[0]['MLS #'], '202404486', 'the MLS number rides along for the N1 carry-over');
+  assert.equal(CROSS_SOURCE_LAG_DAYS, 300);
+});
+
+test('collapseCrossSource — the long window runs one way only', () => {
+  // SABRE 200 days BEFORE the MLS date: not a slow closing, stays apart.
+  const { collapsed } = collapseCrossSource([
+    { 'Parcel ID': '1', 'Sale Dates': '2020-01-01', 'Sold Price': '185000', Source: 'SABRE' },
+    { 'Parcel ID': '1', 'Sale Dates': '2020-07-19', 'Sold Price': '185000', Source: 'MLS' },
+  ]);
+  assert.equal(collapsed, 0);
+  // And past 300 days after, a same-price re-sale is possible: apart too.
+  const late = collapseCrossSource([
+    { 'Parcel ID': '1', 'Sale Dates': '2021-04-21', 'Sold Price': '1500000', Source: 'SABRE' },
+    { 'Parcel ID': '1', 'Sale Dates': '2020-04-10', 'Sold Price': '1500000', Source: 'MLS' },
+  ]);
+  assert.equal(late.collapsed, 0);
+});
+
+test('collapseCrossSource — the closest qualifying registration wins', () => {
+  const { rows } = collapseCrossSource([
+    { 'Parcel ID': '1', 'Instrument Number': 'far', 'Sale Dates': '2020-10-01', 'Sold Price': '185000', Source: 'SABRE' },
+    { 'Parcel ID': '1', 'Instrument Number': 'near', 'Sale Dates': '2020-03-01', 'Sold Price': '185000', Source: 'SABRE' },
+    { 'Parcel ID': '1', 'Sale Dates': '2020-02-01', 'Sold Price': '185000', Source: 'MLS' },
+  ]);
+  assert.equal(rows.find((r) => r.Source === 'SABRE+MLS')['Instrument Number'], 'near');
 });
 
 test('collapseCrossSource — one SABRE row cannot absorb two MLS rows', () => {

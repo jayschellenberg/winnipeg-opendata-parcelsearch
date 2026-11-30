@@ -129,6 +129,21 @@ export function analyzeSalesCsv(text) {
  */
 export const CROSS_SOURCE_DAYS = 120;
 
+/**
+ * How long AFTER the MLS sold date SABRE may register the same deal.
+ *
+ * Wider than CROSS_SOURCE_DAYS, and in this direction only, because a long
+ * closing or a late registration is ordinary: 49 Eagle Dr sold on MLS
+ * 2024-03-06 and registered 2024-09-29 at the same $1,750,000; 25 Derby
+ * waited 145 days. Measured 2026-11-30: 51 same-roll, same-exact-price
+ * pairs sat 121-300 days apart, each left as a duplicate (and, where N1
+ * had bound the MLS row, an N1-unmatched SABRE row). Beyond 300 there were
+ * three, kept apart -- a year on, a re-sale at the same price is no longer
+ * absurd. MLS AFTER SABRE stays at CROSS_SOURCE_DAYS: an offer dated after
+ * its own registration is the odd case, not the slow one.
+ */
+export const CROSS_SOURCE_LAG_DAYS = 300;
+
 /** Numeric value of a price cell, ignoring currency formatting. */
 function priceOf(row) {
   const n = Number(String(row?.['Sold Price'] ?? '').replace(/[^0-9.]/g, ''));
@@ -154,7 +169,10 @@ function rollKey(value) {
 /**
  * Fuse the same transaction reported by both sources into one row.
  *
- * Matched on roll + identical price within CROSS_SOURCE_DAYS. The SABRE
+ * Matched on roll + identical price, with SABRE registering no more than
+ * CROSS_SOURCE_LAG_DAYS after the MLS date and no more than
+ * CROSS_SOURCE_DAYS before it. When several SABRE rows qualify, the
+ * closest in date wins. The SABRE
  * row wins the identity — registration is the recorded transaction, and
  * its instrument number is what the rest of the app groups by — while
  * the MLS row donates what SABRE has no column for: the offer date,
@@ -190,12 +208,18 @@ export function collapseCrossSource(rows) {
     const candidates = byRoll.get(roll) || [];
     let hit = null;
     if (price != null && Number.isFinite(ms)) {
+      let bestGap = Infinity;
       for (const s of candidates) {
         if (taken.has(s)) continue;
         if (priceOf(s) !== price) continue;
         const sms = Date.parse(s['Sale Dates']);
         if (!Number.isFinite(sms)) continue;
-        if (Math.abs(sms - ms) <= CROSS_SOURCE_DAYS * 86_400_000) { hit = s; break; }
+        // lag > 0: SABRE registered after the MLS sale, the normal order.
+        const lag = (sms - ms) / 86_400_000;
+        if (lag > CROSS_SOURCE_LAG_DAYS || lag < -CROSS_SOURCE_DAYS) continue;
+        // Closest wins, now that the window is wide enough to hold two
+        // same-price registrations of one roll.
+        if (Math.abs(lag) < bestGap) { bestGap = Math.abs(lag); hit = s; }
       }
     }
     if (!hit) { out.push(m); continue; }
