@@ -3512,18 +3512,21 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // The subject's perimeter on the Addenda Pack zoning map
       // (setSubjectPerimeter): red over a white halo so it reads on every
       // zone colour, with the Locator pin above it (the Manitoba app's,
-      // ported 2026-11-25).
+      // ported 2026-11-25). Inserted under the number callouts, so a
+      // numbered parcel's badge and leader sit on top of the red line
+      // (Jason, 2026-11-30).
       map.addSource('subject-perimeter', { type: 'geojson', data: emptyFc() });
+      const perimeterBefore = map.getLayer('parcel-num-leader-casing') ? 'parcel-num-leader-casing' : undefined;
       map.addLayer({
         id: 'subject-perimeter-halo', type: 'line', source: 'subject-perimeter',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.95 },
-      });
+      }, perimeterBefore);
       map.addLayer({
         id: 'subject-perimeter-line', type: 'line', source: 'subject-perimeter',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#d32f2f', 'line-width': 1.5 },
-      });
+      }, perimeterBefore);
       map.addImage('result-pin', resultPinImage(), { pixelRatio: 2 });
       map.addSource('result-pin', { type: 'geojson', data: emptyFc() });
       map.addLayer({

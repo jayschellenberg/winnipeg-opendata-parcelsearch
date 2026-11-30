@@ -149,6 +149,7 @@ import { initSalesPasteImport } from './lib/salesPasteImport.js';
 import { showLocationMapPanel } from './lib/locationMapPanel.js';
 import { waitForMapIdle, MapRenderTimeoutError } from './lib/snapshotCapture.js';
 import { BASE_MAPS, locateOnMap, renderLocationMap, clusterOnMap } from './lib/locationMap.js';
+import { buildClusterBaseMap, clustersAt } from './lib/clusterMap.js';
 import { haversineMeters, drawScaleBar, drawNorthArrow, framedBounds, frameWidthM, localDateStamp } from './lib/mapFurniture.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
 import { buildStoreZip } from './lib/zipStore.js';
@@ -5383,7 +5384,8 @@ function renderObliqueDialog() {
 //
 // One click, one ZIP of the standard report addenda maps for the current
 // search (Jason, 2026-10-07; renamed from "Exhibit Pack" 2026-10-08, as in
-// the Manitoba app): the Winnipeg location map, a neighbourhood map, an
+// the Manitoba app): the Winnipeg location map, the neighbourhood cluster
+// map (2026-11-30, lib/clusterMap.js), a neighbourhood map, an
 // aerial of the subject, a zoning map and — with more than one parcel — a
 // map of the whole result set. Every map is a Capture Map image with credit,
 // scale bar and north arrow; the legend follows the Capture Map panel's
@@ -5698,7 +5700,7 @@ async function buildAddendaPack() {
   // aerial and zoning maps, so it gets no separate results map; a split one
   // does, since the close-ups leave the outlying parcels out.
   const wantResults = allFeats.length > 1 && (!subject.group || subject.split);
-  const total = 1 + (subject.specific ? 5 : 0) + (wantResults ? 1 : 0);
+  const total = 2 + (subject.specific ? 5 : 0) + (wantResults ? 1 : 0);
   let n = 0;
   const step = (what) => { btn.textContent = `Addenda ${++n}/${total}: ${what}…`; };
   const files = [];
@@ -5747,6 +5749,28 @@ async function buildAddendaPack() {
       if (canvas) {
         add('location-map.png', await blobBytes(await canvasToBlob(canvas)),
           `Winnipeg location map, ${arrowNote()}`);
+      }
+    }
+    // Neighbourhood cluster map — the 23 clusters coloured by community
+    // area, the subject's outlined and the rest washed out, with the same
+    // SUBJECT callout and title box as the location map (Jason, 2026-11-30).
+    step('neighbourhood cluster map');
+    if (loc) {
+      try {
+        const clusterFc = await fetchNeighbourhoodClusters();
+        const names = clustersAt(clusterFc, locPoints || [{ lng: loc.lng, lat: loc.lat }]);
+        const base = buildClusterBaseMap(clusterFc, { highlight: names });
+        const canvas = base && await renderLocationMap({
+          map: base, lng: loc.lng, lat: loc.lat, points: locPoints,
+          label: locationMapState.label, direction: locationMapState.direction, title: true,
+        });
+        if (canvas) {
+          add('cluster-map.png', await blobBytes(await canvasToBlob(canvas)),
+            names.length ? `Neighbourhood cluster map, ${names.join(' and ')} outlined` : 'Neighbourhood cluster map (subject outside the clusters)');
+        }
+      } catch (err) {
+        console.warn('addenda pack: cluster map failed', err);
+        notes.push('The neighbourhood cluster map was left out: the cluster boundaries could not be loaded.');
       }
     }
     if (subject.specific) {
