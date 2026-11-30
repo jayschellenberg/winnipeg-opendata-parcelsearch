@@ -191,7 +191,7 @@ import { waterOf, waterLoaded, waterColor, waterSortRank } from './lib/water.js'
 import { normalizeRoll, dedupAndGroupSales, buildSaleFeatures, saleKey } from './lib/sales.js';
 import {
   saleCategory, pucsName, pucsCode, PUCS_CATEGORY_ORDER, UNCLASSIFIED_CATEGORY,
-  pucsFilterOptions, pucsFilterCodes, pucsFilterLabel,
+  pucsFilterOptions, pucsFilterCodes, pucsFilterLabel, shownSaleUseCode,
 } from './lib/pucs.js';
 import { assessmentUrl } from './lib/links.js';   // walkscoreUrl/floodToolUrl used only inside registry render functions now
 import { properCaseAddress } from './lib/addressFormat.js';
@@ -688,7 +688,7 @@ const SORT_KEYS = {
   pricePerSf:   (r) => finiteOrNeg(r.assess?.properties?._pricePerSf),
   saleToAsmt:   (r) => finiteOrNeg(r.assess?.properties?._saleToAsmt),
   dist:         (r) => finiteOrNeg(r.assess?.properties?._dist),
-  useCode:      (r) => strKey(r.assess?.properties?._saleUseCode),
+  useCode:      (r) => strKey(shownSaleUseCode(r.assess?.properties).code),
   livingArea:   (r) => finiteOrNeg(r.assess?.properties?._saleLivingArea
                                    ?? r.assess?.properties?.total_living_area),
   // Sort on the NUMERIC year, never the display string: a multi-section
@@ -710,7 +710,7 @@ const SORT_KEYS = {
   // Sorts by the NAME, which is what the column shows — sorting the
   // plain-language column by its underlying code would move rows into
   // an order the reader cannot see a reason for.
-  useCodeName:  (r) => strKey(pucsName(r.assess?.properties?._saleUseCode)),
+  useCodeName:  (r) => strKey(pucsName(shownSaleUseCode(r.assess?.properties).code)),
   // Property Search PUCS: the current roll's code, as the badge shows it.
   pucs:         (r) => strKey(pucsCode(r.assess?.properties?.property_use_code)),
   numUnits:     (r) => finiteOrNeg(r.assess?.properties?._saleNumUnits),

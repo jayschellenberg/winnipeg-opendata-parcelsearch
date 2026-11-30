@@ -94,7 +94,7 @@ function isoDate(v) {
  * therefore join anything here. They are counted, not silently dropped.
  *
  * @param {string} text raw CSV
- * @returns {{rows: object[], skipped: {nonWinnipeg: number, noRoll: number, unsold: number}}}
+ * @returns {{rows: object[], skipped: {nonWinnipeg: number, noRoll: number, unsold: number, businessOnly: number}}}
  */
 /** Excel writes a byte-order mark on these exports; left in place it
  *  rides along on the first header cell and LINC is never recognised. */
@@ -113,7 +113,7 @@ export function parseMlsText(text) {
   const iStatus = idxOf('status');
 
   const out = [];
-  const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0 };
+  const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0 };
   for (let i = 1; i < rows.length; i++) {
     const cells = rows[i];
     if (!cells || cells.every((c) => String(c ?? '').trim() === '')) continue;
@@ -135,6 +135,14 @@ export function parseMlsText(text) {
       if (!key) continue;
       row[key] = String(cells[j] ?? '').trim();
     }
+
+    // "Business Only for Sale" conveys a business, not the real estate
+    // (54 Watt Street: an auto body shop at $82,000). It is not a
+    // property sale, so it must neither fuse onto a SABRE registration in
+    // collapseCrossSource -- lending that deal its price and date -- nor
+    // stand alone as a comp. Dropped here, before the crosswalk, and
+    // counted (Jason, 2026-11-30).
+    if (/^\s*business only\b/i.test(row['Property Type'] || '')) { skipped.businessOnly++; continue; }
 
     const roll = lincToRoll(row['Parcel ID']);
     if (!roll) { skipped.noRoll++; continue; }

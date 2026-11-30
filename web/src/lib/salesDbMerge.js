@@ -221,14 +221,14 @@ export function mergeSalesFiles(files) {
   const list = (files || []).filter((f) => f && typeof f.csv === 'string');
   if (!list.length) {
     return { text: '', kept: 0, duplicates: 0, total: 0, fileCount: 0, collapsed: 0,
-      skipped: { nonWinnipeg: 0, noRoll: 0, unsold: 0 }, unreadable: [] };
+      skipped: { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0 }, unreadable: [] };
   }
 
   const all = [];
   const seen = new Set();
   let total = 0;
   let duplicates = 0;
-  const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0 };
+  const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0 };
   // Files that parsed to nothing. The first version of this function
   // THREW on a header it didn't recognise, which named the offending
   // file; two schemas make throwing impossible, so the name is reported

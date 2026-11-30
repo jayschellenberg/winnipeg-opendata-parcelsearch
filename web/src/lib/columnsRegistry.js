@@ -24,7 +24,7 @@ import {
 import {
   waterOf, waterLoaded, waterColor, waterCellText, waterTooltip, waterCsvCells,
 } from './water.js';
-import { pucsName, pucsCode, pucsCategory, UNCLASSIFIED_CATEGORY } from './pucs.js';
+import { pucsName, pucsCode, pucsCategory, shownSaleUseCode, UNCLASSIFIED_CATEGORY } from './pucs.js';
 import { assessmentPerDu } from './assessmentRates.js';
 import { properCaseAddress } from './addressFormat.js';
 
@@ -306,9 +306,20 @@ export const COLUMNS = [
     theadTitle: 'Par Use Code — Winnipeg property assessment use code (e.g. RESMC, RESRH, INWWH, CMRRE). '
       + 'Hover a cell for the code’s plain name; see Category for the grouping it rolls up into.',
     render: (a) => {
-      const cell = badgeTd(a._saleUseCode || null, pucsBadgeClass(a._salePropertyType));
-      const name = pucsName(a._saleUseCode);
-      if (name) cell.title = `${String(a._saleUseCode).toUpperCase()} — ${name}`;
+      // MLS-only and N1 sales carry no code of their own; those show the
+      // parcel's current roll code, marked so it is not read as SABRE's.
+      const { code, fromRoll } = shownSaleUseCode(a);
+      const cell = badgeTd(code || null, pucsBadgeClass(a._salePropertyType));
+      const name = pucsName(code);
+      if (name) cell.title = `${code} — ${name}`;
+      if (fromRoll) {
+        const badge = cell.firstElementChild || cell;
+        badge.classList.add('badge-from-roll');
+        cell.title = `${cell.title || code}
+`
+          + `From the CURRENT assessment roll — this sale (${a._source || 'not SABRE'}) carries no use code `
+          + `of its own, and the parcel may have changed since it sold.`;
+      }
       // A manual correction reads as one at a glance, and the tooltip says
       // what SABRE had and why it was changed.
       if (a._pucOverride) {
@@ -320,13 +331,19 @@ export const COLUMNS = [
       }
       return cell;
     },
-    csv: { header: 'PUCS', extract: (a) => a._saleUseCode } },
+    csv: [
+      { header: 'PUCS', extract: (a) => shownSaleUseCode(a).code },
+      { header: 'PUCS Source', extract: (a) => {
+        const { code, fromRoll } = shownSaleUseCode(a);
+        return code ? (fromRoll ? 'Current roll' : 'Sale') : '';
+      } },
+    ] },
 
   { key: 'useCodeName',  header: 'Use',           mode: 'sales',  sortable: true,
     theadTitle: 'What the Par Use Code means, in words — “Detached Single Dwelling”, “Multifamily Conversion”, '
       + '“Vehicle Service Related”. Taken from the City’s own published label for the code.',
-    render: (a) => td(pucsName(a._saleUseCode) || null),
-    csv: { header: 'Use', extract: (a) => pucsName(a._saleUseCode) } },
+    render: (a) => td(pucsName(shownSaleUseCode(a).code) || null),
+    csv: { header: 'Use', extract: (a) => pucsName(shownSaleUseCode(a).code) } },
 
   // Category. The grouping a comp search runs on, and the one column here
   // the roll alone cannot produce: a vacant-coded sale that already had a

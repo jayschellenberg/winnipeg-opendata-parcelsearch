@@ -3315,6 +3315,13 @@ body {
   color: #35423b;
   border-color: #d6ded7;
 }
+/* A sale with no use code of its own (MLS-only, N1) shows the parcel's
+   CURRENT roll code: dashed and italic so it never reads as SABRE's. */
+#results .badge.badge-from-roll {
+  background: transparent;
+  border-style: dashed;
+  font-style: italic;
+}
 
 #results .badge.badge-pt-residential {
   background: #e3f5e7;

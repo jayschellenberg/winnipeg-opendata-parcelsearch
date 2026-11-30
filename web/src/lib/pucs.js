@@ -396,6 +396,29 @@ export function pucsCode(value) {
   return s.replace(/\s*-.*$/, '').trim();
 }
 
+/**
+ * The use code the sales grid SHOWS for a sale, and where it came from.
+ *
+ * SABRE stamps a Par Use Code on every sale, but an MLS-only sale (one
+ * SABRE never recorded) and an N1-crosswalk sale arrive with none. The
+ * Category column already falls back to the parcel's CURRENT roll code
+ * for those (saleUseCodeOf in salesFilters.js), so the PUCS column did
+ * too little: Category read Retail-Commercial beside a blank PUCS.
+ *
+ * The fallback is labelled, not silent: the roll code is what the parcel
+ * is today, which is not necessarily what changed hands. A row with no
+ * live roll match has nothing to fall back on and stays blank.
+ *
+ * @param {object} p  joined sale feature properties
+ * @returns {{code: string, fromRoll: boolean}}  code '' when neither exists
+ */
+export function shownSaleUseCode(p) {
+  const own = pucsCode(p?._saleUseCode);
+  if (own) return { code: own, fromRoll: false };
+  const live = p?._noLiveMatch ? '' : pucsCode(p?.property_use_code);
+  return live ? { code: live, fromRoll: true } : { code: '', fromRoll: false };
+}
+
 /** Plain name for a code, or '' when we have never seen the code. */
 export function pucsName(value) {
   return PUCS_NAMES[pucsCode(value)] || '';

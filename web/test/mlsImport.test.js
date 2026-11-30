@@ -97,6 +97,19 @@ test('parseMlsText — anything not sold is left out', () => {
   assert.equal(skipped.unsold, 1);
 });
 
+test('parseMlsText — Business Only sales are dropped before the SABRE crosswalk, and counted', () => {
+  // A business sale conveys no real estate: it must not fuse onto a SABRE
+  // registration nor stand alone as a comp. "Business and Property" stays.
+  const { rows, skipped } = parseMlsText(csv(
+    row(),
+    row({ Type: 'Business Only for Sale', MLS: '4' }),
+    row({ Type: 'Business and Property for Sale', MLS: '5' }),
+  ));
+  assert.equal(rows.length, 2);
+  assert.equal(skipped.businessOnly, 1);
+  assert.ok(!rows.some((r) => r['MLS #'] === '4'));
+});
+
 test('parseMlsText — a quoted cell containing commas survives intact', () => {
   const { rows } = parseMlsText(csv(row({ SiteInfl: 'Corner, High Traffic, Street Exposure' })));
   assert.equal(rows[0]['Site Influences'], 'Corner, High Traffic, Street Exposure');

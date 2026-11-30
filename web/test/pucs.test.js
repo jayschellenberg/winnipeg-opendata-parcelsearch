@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import {
   PUCS_CATEGORY_ORDER, PUCS_NAMES, PUCS_CATEGORIES,
-  pucsCode, pucsName, pucsCategory, saleCategory,
+  pucsCode, pucsName, pucsCategory, saleCategory, shownSaleUseCode,
   UNCLASSIFIED_CATEGORY,
 } from '../src/lib/pucs.js';
 
@@ -336,6 +336,19 @@ test('UNCLASSIFIED_CATEGORY — one spelling, shared by the filter, the column a
   // It must NOT collide with a real category, or unknown codes would be
   // silently folded into a real bucket.
   assert.ok(!PUCS_CATEGORY_ORDER.includes(UNCLASSIFIED_CATEGORY));
+});
+
+test('shownSaleUseCode — sale code first, current roll as a labelled fallback', () => {
+  // SABRE row: its own code, even when the roll now says something else.
+  assert.deepEqual(shownSaleUseCode({ _saleUseCode: 'CMCMU', property_use_code: 'RESSD - DETACHED SINGLE DWELLING' }),
+    { code: 'CMCMU', fromRoll: false });
+  // MLS-only row (no code of its own): the roll's bare code, flagged.
+  assert.deepEqual(shownSaleUseCode({ _saleUseCode: null, property_use_code: 'CMRRE - RESTAURANT' }),
+    { code: 'CMRRE', fromRoll: true });
+  // No live match: nothing to fall back on, even if a stale field lingers.
+  assert.deepEqual(shownSaleUseCode({ _saleUseCode: '', _noLiveMatch: true, property_use_code: 'CMRRE' }),
+    { code: '', fromRoll: false });
+  assert.deepEqual(shownSaleUseCode(null), { code: '', fromRoll: false });
 });
 
 console.log(`${passed}/${passed + failed} passed`);
