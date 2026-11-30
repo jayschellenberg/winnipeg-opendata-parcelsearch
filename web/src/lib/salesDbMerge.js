@@ -167,6 +167,57 @@ function rollKey(value) {
 }
 
 /**
+ * Drop rows that another row of the same sale already contains.
+ *
+ * SABRE sometimes lists one registration twice in the SAME export, the
+ * copies differing only in a cell one of them left blank: 1925 Ness
+ * (instrument 5216417, Sept 2020) appears once with zoning R1M and once
+ * without. The whole-row dedupe cannot see that as one sale, and 1,459
+ * (roll, instrument) keys in the published file carried such a twin,
+ * each counted twice and its living area summed twice by
+ * dedupAndGroupSales.
+ *
+ * Within one (roll, instrument), a row is dropped only when another row
+ * holds every non-blank value it has, with the same value. The
+ * components of a multi-building sale differ in area or year built, so
+ * neither contains the other and both survive, as they must. Rows with
+ * no instrument are left alone: nothing ties them to one sale.
+ *
+ * @param {object[]} rows canonical rows
+ * @returns {{rows: object[], subsumed: number}}
+ */
+export function dropSubsumedRows(rows) {
+  const groups = new Map();
+  rows.forEach((row, i) => {
+    const inst = String(row['Instrument Number'] ?? '').trim();
+    const roll = rollKey(row['Parcel ID']);
+    if (!inst || !roll) return;
+    const k = `${roll}${SEP}${inst}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(i);
+  });
+  // The roll compares as its 11-digit key: Excel drops the leading zero
+  // in some exports and not others.
+  const norm = (c, v) => (c === 'Parcel ID' ? rollKey(v) : String(v ?? '').trim());
+  const filled = (row) => Object.entries(row)
+    .map(([k, v]) => [k, norm(k, v)])
+    .filter(([, v]) => v !== '');
+  const drop = new Set();
+  for (const idx of groups.values()) {
+    if (idx.length < 2) continue;
+    // Fullest first, so each row is tested against the rows that could contain it.
+    const order = idx.map((i) => ({ i, cells: filled(rows[i]) }))
+      .sort((a, b) => b.cells.length - a.cells.length || a.i - b.i);
+    const kept = [];
+    for (const cand of order) {
+      const inside = kept.some((k) => cand.cells.every(([c, v]) => norm(c, rows[k.i][c]) === v));
+      if (inside) drop.add(cand.i); else kept.push(cand);
+    }
+  }
+  return { rows: rows.filter((_, i) => !drop.has(i)), subsumed: drop.size };
+}
+
+/**
  * Fuse the same transaction reported by both sources into one row.
  *
  * Matched on roll + identical price, with SABRE registering no more than
@@ -249,10 +300,12 @@ export function collapseCrossSource(rows) {
  *   1. exact duplicate rows within a source (the same pull exported
  *      twice, including the ISO/MM-DD-YYYY date-format variants that
  *      once doubled July 2022);
- *   2. the same transaction seen by both sources (collapseCrossSource);
- *   3. nothing else — component rows of a multi-building sale are
- *      genuine and must survive, which is why the first pass compares
- *      whole rows and not (roll, instrument).
+ *   2. a row another row of the same (roll, instrument) already contains,
+ *      blanks aside (dropSubsumedRows) -- SABRE's in-export twins;
+ *   3. the same transaction seen by both sources (collapseCrossSource);
+ *   4. nothing else — component rows of a multi-building sale are
+ *      genuine and must survive, which is why neither pass reduces to
+ *      (roll, instrument) alone.
  *
  * @param {Array<{name: string, csv: string}>} files
  * @param {{mlsRolls?: Map<string, {roll: string, method?: string}>}} [opts]
@@ -310,7 +363,11 @@ export function mergeSalesFiles(files, { mlsRolls } = {}) {
     }
   }
 
-  const { rows: fused, collapsed } = collapseCrossSource(all);
+  // Before the cross-source fuse, so an MLS row fuses onto the one copy
+  // that survives rather than leaving its blank-celled twin behind.
+  const { rows: whole, subsumed } = dropSubsumedRows(all);
+  duplicates += subsumed;
+  const { rows: fused, collapsed } = collapseCrossSource(whole);
 
   // Emit the union of columns so neither source loses a field, with the
   // canonical SABRE columns first so a human reading the export sees
@@ -326,6 +383,7 @@ export function mergeSalesFiles(files, { mlsRolls } = {}) {
     text: rowsToCsv(out),
     kept: fused.length,
     duplicates,
+    subsumed,
     total,
     fileCount: list.length,
     collapsed,

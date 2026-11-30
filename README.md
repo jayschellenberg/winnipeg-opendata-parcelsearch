@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: review the 151 N1 records awaiting review; check N1 duplicates 8031/17100 (1925 Ness) and 14377/3976 (250 Marion #101) | Blocked: none | Updated: 2026-11-30
+Status: Active | Next: review the 160 N1 records awaiting review | Blocked: none | Updated: 2026-11-30
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.

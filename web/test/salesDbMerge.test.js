@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {
   analyzeSalesCsv, mergeSalesFiles, rowSignature, csvCell, rowsToCsv,
-  collapseCrossSource, CROSS_SOURCE_DAYS, CROSS_SOURCE_LAG_DAYS,
+  collapseCrossSource, CROSS_SOURCE_DAYS, CROSS_SOURCE_LAG_DAYS, dropSubsumedRows,
 } from '../src/lib/salesDbMerge.js';
 import { parseSalesText } from '../src/lib/salesImport.js';
 import { dedupAndGroupSales } from '../src/lib/sales.js';
@@ -317,6 +317,38 @@ test('mergeSalesFiles — a file with no Source column still defaults to SABRE',
   ].join('\n');
   const { rows } = parseSalesText(mergeSalesFiles([{ name: 's.csv', csv }]).text);
   assert.equal(rows[0].Source, 'SABRE');
+});
+
+test('dropSubsumedRows: a twin that only lacks a cell is the same sale', () => {
+  // 1925 Ness, instrument 5216417: listed twice in one export, once without zoning.
+  const a = { 'Parcel ID': '7041315000', 'Instrument Number': '5216417', 'Sold Price': '350000', 'Living Area': '1144', Zoning: 'R1M' };
+  const b = { ...a, Zoning: '' };
+  const { rows, subsumed } = dropSubsumedRows([b, a]);
+  assert.equal(subsumed, 1);
+  assert.deepEqual(rows, [a]);
+});
+
+test('dropSubsumedRows: building sections of one sale all survive', () => {
+  const base = { 'Parcel ID': '06050342000', 'Instrument Number': '999', 'Sold Price': '2000000' };
+  const s1 = { ...base, 'Living Area': '12000', 'Year Built': '1975' };
+  const s2 = { ...base, 'Living Area': '4000', 'Year Built': '1990' };
+  const s3 = { ...base, 'Living Area': '4000', 'Year Built': '' }; // same area, blank year: contained in s2
+  const { rows, subsumed } = dropSubsumedRows([s1, s2]);
+  assert.equal(subsumed, 0);
+  assert.equal(rows.length, 2);
+  assert.equal(dropSubsumedRows([s1, s2, s3]).subsumed, 1);
+});
+
+test('dropSubsumedRows: a roll without its leading zero is the same roll', () => {
+  const a = { 'Parcel ID': '06050342000', 'Instrument Number': '1', Zoning: 'M2' };
+  const b = { 'Parcel ID': '6050342000', 'Instrument Number': '1', Zoning: '' };
+  assert.equal(dropSubsumedRows([a, b]).subsumed, 1);
+});
+
+test('dropSubsumedRows: rows with no instrument are left alone', () => {
+  const a = { 'Parcel ID': '06050342000', 'Instrument Number': '', Zoning: 'M2' };
+  const b = { ...a, Zoning: '' };
+  assert.equal(dropSubsumedRows([a, b]).subsumed, 0);
 });
 
 console.log('');
