@@ -255,13 +255,18 @@ export function collapseCrossSource(rows) {
  *      whole rows and not (roll, instrument).
  *
  * @param {Array<{name: string, csv: string}>} files
- * @returns {{text, kept, duplicates, total, fileCount, collapsed, skipped}}
+ * @param {{mlsRolls?: Map<string, {roll: string, method?: string}>}} [opts]
+ *   MLS number -> roll for MLS rows whose LINC holds no Winnipeg roll,
+ *   found by address offline (mao-scrape wpg_mls_rolls.R). The browser
+ *   passes none: it reads the published file, already placed.
+ * @returns {{text, kept, duplicates, total, fileCount, collapsed, skipped, placed}}
  */
-export function mergeSalesFiles(files) {
+export function mergeSalesFiles(files, { mlsRolls } = {}) {
   const list = (files || []).filter((f) => f && typeof f.csv === 'string');
   if (!list.length) {
     return { text: '', kept: 0, duplicates: 0, total: 0, fileCount: 0, collapsed: 0,
-      skipped: { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0, notWinnipegRoll: 0 }, unreadable: [] };
+      skipped: { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0, notWinnipegRoll: 0 },
+      placed: 0, unreadable: [] };
   }
 
   const all = [];
@@ -269,6 +274,7 @@ export function mergeSalesFiles(files) {
   let total = 0;
   let duplicates = 0;
   const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0, notWinnipegRoll: 0 };
+  let placed = 0;
   // Files that parsed to nothing. The first version of this function
   // THREW on a header it didn't recognise, which named the offending
   // file; two schemas make throwing impossible, so the name is reported
@@ -279,8 +285,9 @@ export function mergeSalesFiles(files) {
     const firstRow = tokenizeRows(file.csv, ',')[0] || [];
     let rows;
     if (isMlsHeader(firstRow)) {
-      const parsed = parseMlsText(file.csv);
+      const parsed = parseMlsText(file.csv, { rollByMls: mlsRolls });
       rows = parsed.rows;
+      placed += parsed.placed || 0;
       for (const k of Object.keys(skipped)) skipped[k] += parsed.skipped[k] || 0;
     } else {
       // `|| 'SABRE'`, not a blanket assignment: a file in the SABRE schema
@@ -323,6 +330,7 @@ export function mergeSalesFiles(files) {
     fileCount: list.length,
     collapsed,
     skipped,
+    placed,
     unreadable,
   };
 }

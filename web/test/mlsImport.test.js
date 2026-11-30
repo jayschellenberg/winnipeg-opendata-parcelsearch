@@ -131,6 +131,22 @@ test('parseMlsText — "Winnipeg" rows whose LINC is not a Winnipeg roll are dro
   assert.equal(skipped.notWinnipegRoll, 2);
 });
 
+test('parseMlsText — a roll placed by address takes in a row whose LINC has none', () => {
+  // 364 Young St carries 8959000151677, which is not a roll.
+  const rollByMls = new Map([['8', { roll: '13071459200', method: 'address' }],
+                             ['9', { roll: '59000149063', method: 'map point' }]]);
+  const { rows, skipped, placed } = parseMlsText(csv(
+    row({ LINC: '8959000151677', MLS: '8' }),
+    row({ LINC: '8959000149063', MLS: '9' }),    // a "placed" roll that is not a City roll
+    row({ LINC: '121R094695000', MLS: '6' }),    // rural, nothing placed
+  ), { rollByMls });
+  assert.equal(placed, 1);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]['Parcel ID'], '13071459200');
+  assert.equal(rows[0]['Roll Source'], 'placed by address');
+  assert.equal(skipped.notWinnipegRoll, 2);
+});
+
 test('parseMlsText — a quoted cell containing commas survives intact', () => {
   const { rows } = parseMlsText(csv(row({ SiteInfl: 'Corner, High Traffic, Street Exposure' })));
   assert.equal(rows[0]['Site Influences'], 'Corner, High Traffic, Street Exposure');

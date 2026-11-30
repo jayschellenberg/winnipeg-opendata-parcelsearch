@@ -114,7 +114,9 @@ function isoDate(v) {
  * therefore join anything here. They are counted, not silently dropped.
  *
  * @param {string} text raw CSV
- * @returns {{rows: object[], skipped: {nonWinnipeg: number, noRoll: number, unsold: number, businessOnly: number, notWinnipegRoll: number}}}
+ * @param {{rollByMls?: Map<string, {roll: string, method?: string}>}} [opts] rolls placed
+ *   by address for rows whose LINC holds no Winnipeg roll (mao-scrape wpg_mls_rolls.R)
+ * @returns {{rows: object[], skipped: {nonWinnipeg: number, noRoll: number, unsold: number, businessOnly: number, notWinnipegRoll: number}, placed: number}}
  */
 /** Excel writes a byte-order mark on these exports; left in place it
  *  rides along on the first header cell and LINC is never recognised. */
@@ -122,7 +124,7 @@ function stripBom(s) {
   return s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s;
 }
 
-export function parseMlsText(text) {
+export function parseMlsText(text, { rollByMls } = {}) {
   // Excel writes a BOM on these exports; it would otherwise ride along
   // on the first header cell and stop LINC being recognised.
   const rows = tokenizeRows(stripBom(String(text ?? '')), ',');
@@ -134,6 +136,7 @@ export function parseMlsText(text) {
 
   const out = [];
   const skipped = { nonWinnipeg: 0, noRoll: 0, unsold: 0, businessOnly: 0, notWinnipegRoll: 0 };
+  let placed = 0;
   for (let i = 1; i < rows.length; i++) {
     const cells = rows[i];
     if (!cells || cells.every((c) => String(c ?? '').trim() === '')) continue;
@@ -164,10 +167,23 @@ export function parseMlsText(text) {
     // counted (Jason, 2026-11-30).
     if (/^\s*business only\b/i.test(row['Property Type'] || '')) { skipped.businessOnly++; continue; }
 
-    const roll = lincToRoll(row['Parcel ID']);
-    if (!roll) { skipped.noRoll++; continue; }
-    // Labelled Winnipeg, but the LINC is a rural roll or no roll at all.
-    if (!isWinnipegRoll(roll)) { skipped.notWinnipegRoll++; continue; }
+    let roll = lincToRoll(row['Parcel ID']);
+    if (!roll || !isWinnipegRoll(roll)) {
+      // No Winnipeg roll in the LINC. A roll found for this MLS number by
+      // address or map point (mao-scrape wpg_mls_rolls.R, handed in as
+      // rollByMls) places it; it is marked so nobody mistakes it for one
+      // MLS supplied. Without one the row is left out, as before.
+      const hit = rollByMls?.get?.(String(row['MLS #'] ?? '').trim());
+      if (hit && isWinnipegRoll(hit.roll)) {
+        roll = hit.roll;
+        row['Roll Source'] = `placed by ${hit.method || 'address'}`;
+        placed++;
+      } else if (!roll) { skipped.noRoll++; continue; }
+      else {
+        // Labelled Winnipeg, but the LINC is a rural roll or no roll at all.
+        skipped.notWinnipegRoll++; continue;
+      }
+    }
     row['Parcel ID'] = roll;
 
     const sold = isoDate(row['Sale Dates']);
@@ -183,5 +199,5 @@ export function parseMlsText(text) {
     row['Source'] = 'MLS';
     out.push(row);
   }
-  return { rows: out, skipped };
+  return { rows: out, skipped, placed };
 }
