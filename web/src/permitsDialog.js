@@ -126,12 +126,19 @@ function sourceBadge(source) {
   return s;
 }
 
+/** A demolition permit, by the open data's work type or the portal's
+ *  own description (portal-only permits carry no work type). */
+function isDemolitionPermit(r) {
+  return /demoli/i.test(r.od?.workType || '') || /demoli/i.test(r.description || '');
+}
+
 function renderBuilding(allRows) {
   const $tb = $('permits-building-rows');
   $tb.textContent = '';
   const mode = $('permits-building-filter').value;
   const trade = allRows.filter((r) => isTradePermit(r.number)).length;
   const rows = mode === 'all' ? allRows
+    : mode === 'demolition' ? allRows.filter(isDemolitionPermit)
     : allRows.filter((r) => isTradePermit(r.number) === (mode === 'trade'));
   for (const r of rows) {
     const tr = document.createElement('tr');
@@ -426,6 +433,11 @@ export function openPermitsDialog(assessment, { focus = null } = {}) {
   wire();
   const $b = $('permits-building-block');
   const $o = $('permits-occupancy-block');
+  // 'demolition' is the building block, filtered to demolition permits.
+  const $filter = $('permits-building-filter');
+  if (focus === 'demolition') $filter.value = 'demolition';
+  else if ($filter.value === 'demolition') $filter.value = 'all';
+  if (focus === 'demolition') focus = 'building';
   $b.open = focus !== 'occupancy';
   $o.open = focus !== 'building';
   if (focus) {

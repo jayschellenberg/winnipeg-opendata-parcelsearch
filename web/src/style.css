@@ -6631,3 +6631,39 @@ body:not(.phone) .sidebar .overlay-grid .range-field input[type="number"]::-webk
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Sales tab: one-property Sales history lookup (salesHistoryDialog.js). */
+.sales-history-lookup {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.sales-history-lookup input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  border: 1px solid var(--color-neutral-300, #d4d4d8);
+  border-radius: var(--ui-radius, 6px);
+  background: #fff;
+}
+.sales-history-lookup button { flex: 0 0 auto; }
+.sales-history-table td { white-space: nowrap; }
+.sales-history-table td:nth-child(3) { white-space: normal; min-width: 180px; }
+#sales-history-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin: 4px 0; }
+#sales-history-choices[hidden] { display: none; }
+
+/* Vacant Land Only moves Sale Price into 7th place (lib/columns.js
+   LAND_FRONT), where the positional left-align rule above would catch it.
+   Same specificity, later in the file, so it wins. */
+#results th[data-col="salePrice"],
+#results td[data-col="salePrice"] {
+  text-align: center;
+}
+
+/* Popup Permits row: Construction / Demolition once their counts are known
+   (map.js annotatePermitCounts). A demolition is a finding; none is quiet. */
+.parcel-count-link[data-count="demolition"].has-major { color: #b91c1c; font-weight: 600; }
+.parcel-count-link.has-major { font-weight: 600; }
+.parcel-count-link.no-permits { color: var(--ui-muted, #6b7280); }

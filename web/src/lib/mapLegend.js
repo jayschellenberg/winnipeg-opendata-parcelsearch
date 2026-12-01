@@ -34,10 +34,12 @@ export function readMapLegends(root, computed) {
   return [...root.querySelectorAll('.map-legend')]
     .filter((el) => !el.hidden && el.offsetParent !== null)
     .map((el) => ({
-      title: el.querySelector('strong')?.textContent.trim() || '',
-      items: [...el.querySelectorAll('li')]
+      title: (el.querySelector('strong') || el.querySelector('.map-legend-title'))?.textContent.trim() || '',
+      // <li> rows, or the div rows the Sales-by-category legend is built
+      // from (it was never drawn into a capture because it has no <li>).
+      items: [...el.querySelectorAll('li, .map-legend-row')]
         .map((li) => {
-          const sw = li.querySelector('.swatch, .line-swatch');
+          const sw = li.querySelector('.swatch, .line-swatch, .map-legend-swatch');
           return {
             color: sw && computed ? computed(sw).backgroundColor : null,
             label: li.textContent.replace(/\s+/g, ' ').trim(),
@@ -86,8 +88,13 @@ export function layoutMapLegends(legends, {
   let cursor = bottomY;
   for (const legend of legends) {
     const available = cursor - budgetTop;
-    // title line + at least two rows + padding, or it isn't worth drawing
-    const minH = pad * 2 + lineH * 3;
+    // Title line + at least two rows + padding, or it isn't worth drawing,
+    // but a legend that only HAS one row needs room for just that one.
+    // Requiring two dropped every one-row legend outright: Zoning in
+    // Selection mode over a single zone never reached the image, though
+    // the Include legend box was ticked (Jason, 2026-12-01).
+    const minRows = Math.min(2, legend.items.length);
+    const minH = pad * 2 + lineH * (1 + minRows);
     if (available < minH) break;
 
     const maxRows = Math.floor((available - pad * 2 - lineH) / lineH);
@@ -97,7 +104,7 @@ export function layoutMapLegends(legends, {
     // item — otherwise the box would overflow its own budget.
     const rows = hidden > 0 ? legend.items.slice(0, Math.max(0, fits - 1)) : legend.items;
     const more = hidden > 0 ? legend.items.length - rows.length : 0;
-    if (rows.length < 2) break;
+    if (rows.length < minRows) break;
 
     let textW = measureText(legend.title, true);
     for (const r of rows) textW = Math.max(textW, measureText(r.label, !!r.emphasis) + swatch + gap);

@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: review the 160 N1 records awaiting review | Blocked: none | Updated: 2026-11-30
+Status: Active | Next: review the 160 N1 records awaiting review | Blocked: none | Updated: 2026-12-01
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -384,6 +384,40 @@ Two things about the merge are load-bearing:
   so halve every `$/Bldg SF`.
 - Files are recognised by their **header**, not their filename, so a renamed
   export still imports and a stray CSV in the folder is ignored and counted.
+
+**Sales history for one property.** The parcel card's **Sales history**
+button (Property Search or a sales row) and the **Address or roll #** box at
+the top of the Sales tab open a dialog listing every sale of that property in
+the SABRE archive, newest first, one row per transaction. It deliberately
+bypasses the grid: a comp search's filters (dates, price, vacant/improved,
+radius…) would silently trim a property's history, and every grid load resets
+shapes and picks, so a lookup would cost the user their search. Nothing is
+filtered, so $0/$1 transfers show, and a multi-parcel deal says so (its price
+is the whole deal's). With no archive connected it reads the sales loaded on
+the tab and says so; the card button hides where there is neither. *Filter
+Sales grid to this property* applies the Import list filter when the user
+does want it in the grid. Rows: [`lib/salesHistory.js`](web/src/lib/salesHistory.js);
+dialog: [`salesHistoryDialog.js`](web/src/salesHistoryDialog.js).
+
+**Columns follow the Sales type.** *Vacant Land Only* switches the grid to
+a land column set of its own (default: the Land Sales preset) and moves
+`$/Lot SF`, Acres and `$/Acre` up beside Sale Price; any other Sales type
+uses the general set in registry order. Each set remembers its own gear
+changes, so switching back and forth costs neither. The headers are moved,
+not rebuilt, because their sort handlers are wired once at init
+(`orderColumns` / `setSalesView` in [`lib/columns.js`](web/src/lib/columns.js)).
+CSV export keeps the registry order.
+
+**Permit counts on the map popup.** The popup's Permits row reads
+*Construction · Occupancy · Demolition*, and once the pointer settles
+(350 ms, so sweeping across parcels fires nothing) Construction and
+Demolition show counts from every open-data permit at the address since
+2010: the same per-address query the Permits dialog runs. Sheds, garages and
+other accessory structures are counted but reported apart
+(`Demolition (1 + 2 shed/garage)`). The Sales grid's Demo and Built columns
+still leave accessory structures out on purpose: a shed coming down does not
+make a sale a teardown. Demolition opens the Permits dialog filtered to
+demolition permits. Counting: [`lib/permitCounts.js`](web/src/lib/permitCounts.js).
 
 **Rates.** `$/Lot SF` prices the dirt; `$/Bldg SF` prices the improvement
 (Living Area from the export, else the live record — withheld on a

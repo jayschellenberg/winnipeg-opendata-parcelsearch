@@ -600,6 +600,21 @@
             </div>
           </details>
 
+          <!-- One-property lookup: opens the Sales history dialog
+               (salesHistoryDialog.js) for an address or roll. It reads
+               the whole archive and leaves the comp search below alone —
+               no filter here, no reload of the grid. -->
+          <form class="sales-history-lookup" id="sales-history-lookup" autocomplete="off">
+            <input
+              type="text"
+              id="sales-history-lookup-input"
+              placeholder="Sales history: address or roll #"
+              aria-label="Look up the sales history of one property by address or roll number"
+              title="Every sale of one property in the SABRE archive, whatever the filters below say. Opens in a dialog; your current search is untouched."
+            />
+            <button type="submit" class="secondary">Look up</button>
+          </form>
+
           <!-- One-off import, folded away. The SABRE database above is
                the everyday path now; the dropzone, the paste modal and the
                recent-uploads replay are for a one-off file, which is a
@@ -1595,6 +1610,10 @@
               <a id="ps-open-assessment" class="ps-action" href="#" target="_blank" rel="noreferrer">Open Assessment</a>
               <a id="ps-report" class="ps-action" href="#" target="_blank" rel="noreferrer" hidden title="Open a one-page preliminary report for this parcel (assessment, zoning, permits, nearby, census) that prints or saves as PDF.">Preliminary Report</a>
               <button id="ps-open-permits" class="ps-action" type="button" title="Building, trade and occupancy permits at this address (City PP&amp;D portal + open data)">Permits</button>
+              <!-- Hidden until salesHistoryDialog finds a SABRE archive or
+                   loaded sales: on a browser with neither it could only
+                   say "no data". -->
+              <button id="ps-sales-history" class="ps-action" type="button" hidden title="Every sale of this property in your SABRE archive, unfiltered. Read locally — nothing is uploaded.">Sales history</button>
               <a id="ps-open-ppd" class="ps-action" href="https://legacy.winnipeg.ca/ppd/Mapping/PropertyMap/default.stm" target="_blank" rel="noreferrer">PP&amp;D Property Map</a>
               <a id="ps-open-dmis" class="ps-action" href="https://dmis.winnipeg.ca/" target="_blank" rel="noreferrer">DMIS</a>
               <a id="ps-open-zoning" class="ps-action" href="https://legacy.winnipeg.ca/ppd/zoning/bylaws.stm" target="_blank" rel="noreferrer">Zoning By-Laws</a>
@@ -2055,6 +2074,7 @@
               <option value="all" selected>All permits</option>
               <option value="building">Building &amp; development (hide electrical, plumbing, mechanical)</option>
               <option value="trade">Trade permits only</option>
+              <option value="demolition">Demolition permits only</option>
             </select>
           </label>
           <div class="permits-choices" id="permits-building-choices" hidden></div>
@@ -2082,6 +2102,38 @@
           <a href="https://data.winnipeg.ca/Development-Approvals-Building-Permits-Inspections/Detailed-Building-Permit-Data/it4w-cpf4" target="_blank" rel="noreferrer">Detailed Building Permit Data</a>
           (open data, building permits since 2010, joined on permit number).
           <button type="button" class="sales-modal-btn" id="permits-copy-csv">Copy as CSV</button>
+        </p>
+      </div>
+    </dialog>
+
+    <!-- Sales history for one property: every sale in the local SABRE
+         archive touching the roll(s), unfiltered. Opened from the parcel
+         card and from the Sales tab's lookup box. Filled by
+         salesHistoryDialog.js; nothing here leaves the browser. -->
+    <dialog id="sales-history-modal" class="sales-modal permits-modal" aria-labelledby="sales-history-title">
+      <div class="sales-modal-inner">
+        <header class="sales-modal-header">
+          <h2 class="sales-modal-title" id="sales-history-title">Sales history</h2>
+          <button type="button" id="sales-history-close" class="sales-modal-close" aria-label="Close sales history">×</button>
+        </header>
+        <form id="sales-history-form" class="permits-form" autocomplete="off">
+          <label>Address or roll #
+            <input id="sales-history-query" type="text" size="34" placeholder="e.g. 330 Selkirk Ave or 13088432000" />
+          </label>
+          <button type="submit" class="sales-modal-btn primary">Look up</button>
+        </form>
+        <p class="permits-status" id="sales-history-status" role="status" aria-live="polite"></p>
+        <div class="permits-choices" id="sales-history-choices" hidden></div>
+        <div class="data-status-scroll permits-scroll">
+          <table class="data-status-table permits-table sales-history-table">
+            <thead><tr><th>Sale date</th><th>Price</th><th>Address</th><th>Roll</th><th>Deal</th><th>Use</th><th>Land sf</th><th>Bldg sf</th><th>Built</th><th>Instrument</th></tr></thead>
+            <tbody id="sales-history-rows"></tbody>
+          </table>
+        </div>
+        <p class="permits-foot">
+          Every sale in your SABRE archive for this property, with no Sales Analysis filter applied —
+          $0/$1 transfers included. Price is the whole transaction's consideration; a multi-parcel deal says so under Deal.
+          <button type="button" class="sales-modal-btn" id="sales-history-filter-grid" hidden title="Narrow the sales already loaded in the Sales Analysis grid to this property (the same filter as Import list)">Filter Sales grid to this property</button>
         </p>
       </div>
     </dialog>

@@ -198,7 +198,9 @@ import { buildingLines, saleLines } from './lib/salePopupLines.js';
 import { assessFillOpacity } from './lib/assessFillOpacity.js';
 import { properCaseAddress } from './lib/addressFormat.js';
 import { openPermitsDialog } from './permitsDialog.js';
-import { parseCivicAddress } from './lib/ppdPermits.js';
+import { parseCivicAddress, sameStreet } from './lib/ppdPermits.js';
+import { fetchPermitsAtAddress } from './soda.js';
+import { permitCounts, countLabel } from './lib/permitCounts.js';
 import { reachZone } from './lib/hoverReach.js';
 import {
   INLINE_SLOT, badgeRadius, calloutOffset, inlineBadgeFits, solveCalloutSlots,
@@ -1285,18 +1287,32 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           'fill-outline-color': '#444',
         },
       });
+      // Zone boundaries. A thin grey line used to sit UNDER the citywide
+      // parcel lines and looked just like them, so where one zone met the
+      // next (RR5 against PR1) nothing on the map said so (Jason,
+      // 2026-12-01). Now a heavier violet line, a colour no parcel,
+      // result or subject layer uses, on a white casing so it also reads
+      // over the aerials. setZoningMode lifts both above the parcel lines.
+      map.addLayer({
+        id: 'zoning-line-casing',
+        type: 'line',
+        source: 'zoning',
+        layout: { visibility: 'none', 'line-join': 'round' },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 14, 4, 17, 6],
+          'line-opacity': 0.7,
+        },
+      });
       map.addLayer({
         id: 'zoning-line',
         type: 'line',
         source: 'zoning',
-        layout: { visibility: 'none' },
-        // Slightly darker + more opaque than the previous #444 @ 0.6,
-        // matching the Manitoba sister app for stronger boundary
-        // visibility on both basemaps.
+        layout: { visibility: 'none', 'line-join': 'round' },
         paint: {
-          'line-color': '#333',
-          'line-width': 0.6,
-          'line-opacity': 0.7,
+          'line-color': '#6d28d9',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 14, 2.2, 17, 3.5],
+          'line-opacity': 0.95,
         },
       });
       // Zoning code label, placed at the polygon centroid by default.
@@ -3965,7 +3981,13 @@ export function setZoningMode(map, mode) {
   const lineLabel = mode === 'off' || mode === 'selection' ? 'none' : 'visible';
   if (mode !== 'selection') setParcelZoneColoring(map, null);
   if (map.getLayer('zoning-fill')) map.setLayoutProperty('zoning-fill', 'visibility', fill);
-  if (map.getLayer('zoning-line')) map.setLayoutProperty('zoning-line', 'visibility', lineLabel);
+  for (const id of ['zoning-line-casing', 'zoning-line']) {
+    if (!map.getLayer(id)) continue;
+    map.setLayoutProperty(id, 'visibility', lineLabel);
+    // Above the citywide parcel lines (which would otherwise hide the zone
+    // edge under every lot line), below the results and the subject.
+    if (lineLabel === 'visible' && map.getLayer('assess-context-fill')) map.moveLayer(id, 'assess-context-fill');
+  }
   if (map.getLayer('zoning-label')) map.setLayoutProperty('zoning-label', 'visibility', lineLabel);
   // While the district colours are showing, the yellow result highlight
   // drops to a faint wash so the zoning shading reads through the subject
@@ -4672,19 +4694,86 @@ const OBLIQUE_LINK = '<a href="#" class="parcel-oblique-link" target="_blank" re
 function permitLinksHtml(fullAddress) {
   if (!parseCivicAddress(fullAddress)) return '';
   const a = escapeHtml(String(fullAddress));
-  return `<strong>Permits:</strong> <a href="#" class="parcel-permits-link" role="button" data-permits="building" data-address="${a}"`
+  // The Construction and Demolition links get counts once the pointer has
+  // settled (annotatePermitCounts): new buildings and demolitions at the
+  // address, sheds and garages counted separately (Jason, 2026-12-01).
+  return `<strong>Permits:</strong> <a href="#" class="parcel-permits-link parcel-count-link" role="button" data-permits="building" data-count="construction" data-address="${a}"`
     + ' title="Building and trade permits at this address (City PP&amp;D portal + open data)">Construction</a>'
     + ` &nbsp;·&nbsp; <a href="#" class="parcel-permits-link" role="button" data-permits="occupancy" data-address="${a}"`
-    + ' title="Occupancy permits at this address (City PP&amp;D portal)">Occupancy</a>';
+    + ' title="Occupancy permits at this address (City PP&amp;D portal)">Occupancy</a>'
+    + ` &nbsp;·&nbsp; <a href="#" class="parcel-permits-link parcel-count-link" role="button" data-permits="demolition" data-count="demolition" data-address="${a}"`
+    + ' title="Demolition permits at this address (open data since 2010, sheds and garages included; the dialog also searches the City portal)">Demolition</a>';
+}
+
+/*
+ * Open-data permits at one address, for the popup's counts: the same
+ * per-address query the Permits dialog runs (soda.js
+ * fetchPermitsAtAddress, every permit since 2010, accessory structures
+ * included), trimmed to the parcel's own street type and direction.
+ * Memoised per address for the session; a failure is forgotten so the
+ * next popup retries.
+ */
+const PERMIT_COUNT_SETTLE_MS = 350;
+const permitRowsByAddress = new Map();
+function permitRowsAt(addr) {
+  const key = `${addr.number}|${addr.name}|${addr.type}|${addr.direction}`;
+  if (!permitRowsByAddress.has(key)) {
+    const p = fetchPermitsAtAddress({ number: addr.number, name: addr.name })
+      .then((rows) => rows.filter((r) => sameStreet(addr, r)))
+      .catch((err) => { console.warn('Permit counts unavailable', err); permitRowsByAddress.delete(key); return null; });
+    permitRowsByAddress.set(key, p);
+  }
+  return permitRowsByAddress.get(key);
+}
+
+/**
+ * Fill in the counts on a popup's Construction / Demolition links. Waits
+ * for the pointer to settle first: a hover popup is rebuilt on every
+ * parcel crossed, and one request per parcel swept over would be waste.
+ */
+function annotatePermitCounts(anchors) {
+  if (!anchors.length) return;
+  const addr = parseCivicAddress(anchors[0].dataset.address);
+  if (!addr) return;
+  setTimeout(() => {
+    if (!anchors.some((el) => el.isConnected)) return;
+    permitRowsAt(addr).then((rows) => {
+      if (!rows) return;
+      const counts = permitCounts(rows);
+      for (const el of anchors) {
+        if (!el.isConnected) continue;
+        const kind = el.dataset.count;
+        const t = counts[kind];
+        const word = kind === 'demolition' ? 'Demolition' : 'Construction';
+        el.textContent = countLabel(word, t, { mainWord: kind === 'construction' ? 'new' : '' });
+        el.classList.toggle('has-major', t.main > 0);
+        el.classList.toggle('has-accessory', !t.main && t.accessory > 0);
+        el.classList.toggle('no-permits', !t.main && !t.accessory);
+        const what = kind === 'demolition' ? 'demolition' : 'new-construction';
+        el.title = t.lines.length
+          ? `${t.lines.join('\n')}\nOpen data since 2010. Click for every permit at this address.`
+          : `No ${what} permit at this address in open data since 2010. Click to search the City portal too.`;
+      }
+    });
+  }, PERMIT_COUNT_SETTLE_MS);
 }
 
 function wirePermitLinks(popup) {
-  for (const anchor of popup?.getElement?.()?.querySelectorAll('.parcel-permits-link') || []) {
+  const links = [...(popup?.getElement?.()?.querySelectorAll('.parcel-permits-link') || [])];
+  // A popup over stacked parcels can carry several addresses: one batch each.
+  const byAddress = new Map();
+  for (const anchor of links) {
+    if (anchor.dataset.count) {
+      const k = anchor.dataset.address;
+      if (!byAddress.has(k)) byAddress.set(k, []);
+      byAddress.get(k).push(anchor);
+    }
     anchor.addEventListener('click', (e) => {
       e.preventDefault();
       openPermitsDialog({ full_address: anchor.dataset.address }, { focus: anchor.dataset.permits });
     });
   }
+  for (const group of byAddress.values()) annotatePermitCounts(group);
 }
 
 function wireRollCopy(popup) {

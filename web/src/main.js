@@ -36,7 +36,10 @@ import {
 import './lib/tailwind.css';
 import { initChipInput } from './lib/chipInput.js';
 import { initInfoIcons } from './lib/infoIcon.js';
-import { initColumns, applyVisibility as applyColumnVisibility, setMode as setColumnMode } from './lib/columns.js';
+import {
+  initColumns, applyVisibility as applyColumnVisibility, setMode as setColumnMode,
+  setSalesView as setColumnSalesView, orderColumns,
+} from './lib/columns.js';
 import { formatSqFt } from './lib/format.js';
 import { encodeState, decodeState } from './lib/urlState.js';
 import { initSidebarTabs, setActiveTab, onTabChange, getActiveTab } from './lib/tabs.js';
@@ -56,6 +59,7 @@ import { judgedVerdict, judgedAssembly, saleJudgement } from './lib/saleJudgemen
 import { loadRiseLookup, stampRise } from './lib/riseLookup.js';
 import { initDataStatusDialog, initStalenessBanner } from './dataStatusDialog.js';
 import { initSalesDbPanel } from './salesDbPanel.js';
+import { initSalesHistory, openSalesHistory, salesHistoryAvailable } from './salesHistoryDialog.js';
 import bbox from '@turf/bbox';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import {
@@ -1464,6 +1468,21 @@ const $parcelSummary = document.getElementById('parcel-summary');
 let parcelSummaryRecord = null;
 document.getElementById('ps-open-permits')?.addEventListener('click', () => {
   openPermitsDialog(parcelSummaryRecord);
+});
+// Sales history: the card's roll, every sale in the local SABRE archive.
+// The Sales tab's lookup box opens the same dialog for a typed address.
+document.getElementById('ps-sales-history')?.addEventListener('click', () => {
+  const roll = parcelSummaryRecord?.roll_number;
+  if (!roll) return;
+  openSalesHistory({
+    rolls: [String(roll)],
+    label: properCaseAddress(parcelSummaryRecord?.full_address) || `Roll ${roll}`,
+  });
+});
+document.getElementById('sales-history-lookup')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const $in = document.getElementById('sales-history-lookup-input');
+  openSalesHistory({ query: $in?.value || '' });
 });
 const $psClose = document.getElementById('ps-close');
 if ($psClose && $parcelSummary) {
@@ -4599,7 +4618,10 @@ function renderTable(rows) {
     // so a column can't drift between its header and its cells. Adding a
     // column is now ONE edit (in the registry); the columnsRegistry test
     // additionally fails CI if SORT_KEYS / PRESETS lose track.
-    for (const col of COLUMNS) {
+    // In the active view's order (lib/columns.js orderColumns): the
+    // registry's, except Vacant Land Only, which leads with the land
+    // rates. applyOrder() in columns.js moves the <th>s to match.
+    for (const col of orderColumns(COLUMNS)) {
       const cell = col.render(a, s);
       // Same data-col + conditional classes the <th> carries. Without
       // this the `.sales-only` / `.subj-col` display:none rules hide a
@@ -4757,6 +4779,17 @@ function showParcelSummary(a, s) {
   if ($report) {
     $report.hidden = !roll;
     if (roll) $report.href = `./report.html?${new URLSearchParams({ roll })}`;
+  }
+  // Sales history shows only where there is sales data to read (the
+  // SABRE archive is per-browser and subscriber-only). Async: IndexedDB.
+  const $hist = document.getElementById('ps-sales-history');
+  if ($hist) {
+    $hist.hidden = true;
+    if (roll) {
+      salesHistoryAvailable(() => salesData).then((ok) => {
+        if (parcelSummaryRecord === (a ?? null)) $hist.hidden = !ok;
+      });
+    }
   }
 
   // Verify-this checklist: restore the saved ticks for this roll,
@@ -6903,6 +6936,20 @@ function wireSalesTab() {
     ?.addEventListener('click', () => parcelListModal.open({ mode: 'property' }));
   document.getElementById('parcel-list-trigger-sales')
     ?.addEventListener('click', () => parcelListModal.open({ mode: 'sales' }));
+  // The Sales history dialog's "Filter Sales grid to this property":
+  // the same pre-join list filter Import list sets.
+  initSalesHistory({
+    getLoadedSales: () => salesData,
+    onFilterGrid: async (rolls) => {
+      salesListFilter = {
+        rolls: new Set(rolls),
+        label: `${rolls.length} parcel${rolls.length === 1 ? '' : 's'} from Sales history`,
+      };
+      renderSalesListFilter();
+      setActiveTab('sales', { skipFocus: true });
+      await runSalesAnalysis();
+    },
+  });
   document.getElementById('sales-list-filter-clear')
     ?.addEventListener('click', async () => {
       salesListFilter = null;
@@ -7871,6 +7918,8 @@ async function runSalesAnalysis() {
   document.body.classList.add('sales-mode');
   // Swap the column-visibility set to the Sales Analysis default
   // (or whatever the user's persisted sales-mode customization is).
+  // Vacant Land Only has a set and a column order of its own.
+  setColumnSalesView(vacantMode);
   setColumnMode('sales');
 
   let assessFc;

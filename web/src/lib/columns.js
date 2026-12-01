@@ -35,6 +35,11 @@
 
 const STORAGE_KEY_PROPERTY = 'wps_table_columns_v1';
 const STORAGE_KEY_SALES    = 'wps_table_columns_sales_v1';
+// Its own set for Vacant Land Only (Jason, 2026-12-01): a land comp search
+// wants the rates up front and has no use for Living Area or Year Built,
+// and switching Sales type back and forth must not cost either set the
+// user's own gear tweaks, so each is remembered separately.
+const STORAGE_KEY_SALES_LAND = 'wps_table_columns_sales_land_v1';
 
 /*
  * Columns added AFTER a user's stored sales visible-set may have been
@@ -151,7 +156,7 @@ const COMMERCIAL_SALES = [
 // Bare-land comp set: the lot, its rate, water influence and zoning;
 // building columns are noise on a land sale.
 const LAND_SALES = [
-  'roll', 'address', 'cluster', 'saleDate', 'salePrice', 'swornValue',
+  'roll', 'address', 'cluster', 'saleDate', 'salePrice', 'swornValue', 'useCode',
   'area', 'saleLandSf', 'saleAcres', 'pricePerSf', 'pricePerAcre', 'pricePerLot',
   // The column that keeps finished houses out of a land comp set.
   'built', 'builtDate',
@@ -173,6 +178,21 @@ const MLS_SALES = [
 
 export const DEFAULT_VISIBLE = new Set(QUICK_LOOKUP);
 
+/*
+ * Column ORDER for the land view. Visibility alone cannot help here: the
+ * registry puts $/Lot SF, Acres and $/Acre near the far right, so hiding
+ * the building columns still left them a scroll away. In the land view
+ * these keys lead, in this order, and every other column follows in its
+ * registry order. The first six keep the general view's positions
+ * (`pucs` is property-only but still a cell), so the positional
+ * alignment rules in style.css keep landing on the same columns.
+ */
+export const LAND_FRONT = [
+  'seq', 'select', 'roll', 'address', 'pucs', 'saleDate',
+  'salePrice', 'pricePerSf', 'saleAcres', 'pricePerAcre',
+  'area', 'saleLandSf', 'pricePerLot',
+];
+
 export const PRESETS = {
   'Quick lookup':    new Set(QUICK_LOOKUP),
   'Residential':     new Set(RESIDENTIAL),
@@ -187,13 +207,23 @@ export const PRESETS = {
 // Per-mode visible sets. Each entry can be null (Full detail =
 // everything visible) or a Set of column keys.
 let mode = 'property';
+// Which sales set is live: 'land' while the Sales type picker says Vacant
+// Land Only, else 'general'. Only matters in sales mode.
+let salesView = 'general';
 const visibleByMode = {
-  property: new Set(QUICK_LOOKUP),
-  sales:    new Set(SALES_DEFAULT),
+  property:  new Set(QUICK_LOOKUP),
+  sales:     new Set(SALES_DEFAULT),
+  salesLand: new Set(LAND_SALES),
 };
+
+/** The visibleByMode key in force: mode, split by sales view. */
+function activeKey() {
+  return mode === 'sales' && salesView === 'land' ? 'salesLand' : mode;
+}
 const listeners = new Set();
 
 function storageKeyForMode(m) {
+  if (m === 'salesLand') return STORAGE_KEY_SALES_LAND;
   return m === 'sales' ? STORAGE_KEY_SALES : STORAGE_KEY_PROPERTY;
 }
 
@@ -210,15 +240,15 @@ function readStored(key) {
 
 function writeStored() {
   try {
-    const v = visibleByMode[mode];
+    const v = visibleByMode[activeKey()];
     const payload = v == null ? null : [...v];
-    localStorage.setItem(storageKeyForMode(mode), JSON.stringify(payload));
+    localStorage.setItem(storageKeyForMode(activeKey()), JSON.stringify(payload));
   } catch { /* localStorage quota or disabled — silently no-op */ }
 }
 
 function emit() {
   for (const fn of listeners) {
-    try { fn(visibleByMode[mode]); } catch (err) { console.warn('columns listener failed', err); }
+    try { fn(visibleByMode[activeKey()]); } catch (err) { console.warn('columns listener failed', err); }
   }
 }
 
@@ -227,11 +257,80 @@ export function setMode(name) {
   if (name !== 'sales' && name !== 'property') return;
   if (mode === name) return;
   mode = name;
+  applyOrder();
   applyVisibility();
   emit();
 }
 
 export function getMode() { return mode; }
+
+/**
+ * Pick the sales column set from the Sales type picker's value:
+ * 'vacant' gives the land view, anything else the general one. Called by
+ * runSalesAnalysis before it renders, so the grid it draws is already in
+ * the right order. Idempotent.
+ */
+export function setSalesView(vacantMode) {
+  const view = vacantMode === 'vacant' ? 'land' : 'general';
+  if (view === salesView) return;
+  salesView = view;
+  applyOrder();
+  applyVisibility();
+  emit();
+}
+
+export function getSalesView() { return salesView; }
+
+/**
+ * `cols` (anything with a `.key`) in the order the active view shows
+ * them: registry order, except in the land view, where LAND_FRONT leads.
+ * Array.prototype.sort is stable, so the rest keep their registry order.
+ */
+export function orderColumns(cols, key = activeKey()) {
+  if (key !== 'salesLand') return cols;
+  const rank = new Map(LAND_FRONT.map((k, i) => [k, i]));
+  return [...cols].sort((a, b) => (rank.get(a.key) ?? 1e6) - (rank.get(b.key) ?? 1e6));
+}
+
+// The <th> order buildThead produced, captured at init, so the general
+// view can be restored after the land view moved things.
+let registryOrder = null;
+function registryIndex(key) {
+  const i = registryOrder?.get(key);
+  return i == null ? 1e6 : i;
+}
+function captureRegistryOrder() {
+  if (registryOrder || typeof document === 'undefined') return;
+  const ths = document.querySelectorAll('#results thead tr th');
+  if (!ths.length) return;
+  registryOrder = new Map([...ths].map((th, i) => [th.dataset.col, i]));
+}
+
+/**
+ * Move the existing <th>s, and the cells of any rows already drawn, into
+ * the active view's order. Moved, not rebuilt: the headers carry sort
+ * handlers, the tick-all box and info icons wired once at init. Rows are
+ * re-ordered too so a header switch never sits over a body still in the
+ * old order; renderTable draws new rows in the same order through
+ * orderColumns().
+ */
+function applyOrder() {
+  if (typeof document === 'undefined') return;
+  const tr = document.querySelector('#results thead tr');
+  if (!tr) return;
+  captureRegistryOrder();
+  const land = activeKey() === 'salesLand';
+  const reorder = (row) => {
+    const cells = [...row.children].map((el) => ({ key: el.dataset.col, el }));
+    const target = land
+      ? orderColumns(cells, 'salesLand')
+      : cells.slice().sort((a, b) => registryIndex(a.key) - registryIndex(b.key));
+    if (target.every((c, i) => c.el === row.children[i])) return;
+    for (const { el } of target) row.appendChild(el);
+  };
+  reorder(tr);
+  for (const row of document.querySelectorAll('#results tbody tr')) reorder(row);
+}
 
 /**
  * Enumerate every column key from the thead. Multiple ths can
@@ -257,14 +356,15 @@ export function isColumnVisible(key) {
   // their visibility (see UNGOVERNED).
   if (UNGOVERNED.has(key)) return true;
   // `null` set = full-detail mode; treat as everything visible.
-  const v = visibleByMode[mode];
+  const v = visibleByMode[activeKey()];
   return v == null ? true : v.has(key);
 }
 
 export function setColumnVisible(key, on) {
-  if (visibleByMode[mode] == null) visibleByMode[mode] = new Set();
-  if (on) visibleByMode[mode].add(key);
-  else visibleByMode[mode].delete(key);
+  const k = activeKey();
+  if (visibleByMode[k] == null) visibleByMode[k] = new Set();
+  if (on) visibleByMode[k].add(key);
+  else visibleByMode[k].delete(key);
   writeStored();
   applyVisibility();
   emit();
@@ -273,7 +373,7 @@ export function setColumnVisible(key, on) {
 export function applyPreset(name) {
   const preset = PRESETS[name];
   if (preset === undefined) return; // unknown
-  visibleByMode[mode] = preset == null ? null : new Set(preset);
+  visibleByMode[activeKey()] = preset == null ? null : new Set(preset);
   writeStored();
   applyVisibility();
   emit();
@@ -320,6 +420,9 @@ export function initColumns() {
   if (storedProperty !== undefined) visibleByMode.property = storedProperty;
   const storedSales = readStored(STORAGE_KEY_SALES);
   if (storedSales !== undefined) visibleByMode.sales = storedSales;
+  const storedLand = readStored(STORAGE_KEY_SALES_LAND);
+  if (storedLand !== undefined) visibleByMode.salesLand = storedLand;
+  captureRegistryOrder();
 
   // One-time adoption of columns newer than the stored sales set. Writes
   // STORAGE_KEY_SALES directly rather than via writeStored(): the active

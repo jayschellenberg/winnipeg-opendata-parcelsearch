@@ -1,0 +1,261 @@
+/*
+ * Sales history dialog — every sale on one property, from the local
+ * SABRE archive, with no comp-search filter applied.
+ *
+ * Two ways in:
+ *   - the parcel card's "Sales history" button (Property Search or a
+ *     Sales row): opened with the card's roll, runs at once;
+ *   - the Sales Analysis "Address or roll #" lookup box: opened with
+ *     whatever was typed, resolved the same way Import list resolves a
+ *     row (lib/parcelListParse.js + lib/parcelListResolve.js).
+ *
+ * WHERE THE SALES COME FROM. The connected SABRE database first — the
+ * whole archive, so the history is not cut by whatever date range the
+ * last comp search used. It is merged and grouped once and cached until
+ * the archive changes. With no database connected, the sales currently
+ * loaded on the Sales tab (a one-off CSV) are used instead, and the
+ * status line says so and gives their date span. Nothing is fetched
+ * over the network except the address → roll lookup, and the sale data
+ * itself never leaves the browser (it is subscriber data).
+ *
+ * The Sales grid is deliberately left alone (see lib/salesHistory.js):
+ * a lookup must not cost the user their comp search.
+ */
+
+import { salesHistoryFor, saleDateSpan } from './lib/salesHistory.js';
+import { parseParcelList } from './lib/parcelListParse.js';
+import { resolveParcelList } from './lib/parcelListResolve.js';
+import { parseSalesText } from './lib/salesImport.js';
+import { dedupAndGroupSales, normalizeRoll } from './lib/sales.js';
+import { salesDbAvailable, describeImport, buildMergedCsv } from './lib/salesStore.js';
+import { properCaseAddress } from './lib/addressFormat.js';
+
+const $ = (id) => document.getElementById(id);
+
+let wired = false;
+let runId = 0;
+let hooks = { getLoadedSales: () => null, onFilterGrid: null };
+let currentRolls = [];
+// The grouped archive, keyed by what describeImport says about it so a
+// Reload (new files, new rows) invalidates it.
+let archiveCache = { key: null, data: null };
+
+const money = (v) => (v ? `$${Math.round(v).toLocaleString('en-CA')}` : '$0');
+const num = (v) => (v ? Math.round(v).toLocaleString('en-CA') : '—');
+
+function setStatus(msg) { $('sales-history-status').textContent = msg || ''; }
+
+/** True when there is anything to look in: an archive or loaded sales. */
+export async function salesHistoryAvailable(getLoadedSales = hooks.getLoadedSales) {
+  if (getLoadedSales?.()?.sales?.length) return true;
+  if (!salesDbAvailable()) return false;
+  const info = await describeImport().catch(() => ({ present: false }));
+  return !!info.present;
+}
+
+async function loadSource() {
+  if (salesDbAvailable()) {
+    const info = await describeImport().catch(() => ({ present: false }));
+    if (info.present) {
+      const key = `${info.files}|${info.rows}|${info.newestFileMs}|${info.imported_at}`;
+      if (archiveCache.key !== key) {
+        const payload = await buildMergedCsv();
+        if (payload) {
+          const parsed = parseSalesText(payload.text);
+          archiveCache = { key, data: dedupAndGroupSales(parsed.rows) };
+        }
+      }
+      if (archiveCache.data) {
+        return { data: archiveCache.data, label: 'SABRE archive' };
+      }
+    }
+  }
+  const loaded = hooks.getLoadedSales?.();
+  if (loaded?.sales?.length) return { data: loaded, label: 'the sales loaded on the Sales tab' };
+  return null;
+}
+
+/** Address text or roll → { rolls, note } or { choices } / { error }. */
+async function resolveQuery(text) {
+  const parsed = parseParcelList(text);
+  const row = parsed.rows[0];
+  if (!row || row.kind === 'unparseable') {
+    return { error: 'Couldn’t read that as an address or a roll number.' };
+  }
+  if (row.kind === 'roll') {
+    const roll = normalizeRoll(row.roll);
+    return roll ? { rolls: [roll], label: `Roll ${roll}` } : { error: 'That roll number isn’t valid.' };
+  }
+  const res = await resolveParcelList([row]);
+  const r = res.rows[0];
+  if (!r || !r.matches?.length) {
+    return { error: `No parcel found for “${text}”.` };
+  }
+  if (r.status === 'ambiguous' || r.matches.length > 1) {
+    return { choices: r.matches };
+  }
+  const m = r.matches[0];
+  return { rolls: [m.roll], label: properCaseAddress(m.address) || `Roll ${m.roll}` };
+}
+
+function renderChoices(matches) {
+  const $c = $('sales-history-choices');
+  $c.textContent = '';
+  if (!matches?.length) { $c.hidden = true; return; }
+  const p = document.createElement('span');
+  p.textContent = 'Several parcels match — pick one, or ';
+  $c.appendChild(p);
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.className = 'sales-modal-btn';
+  all.textContent = `all ${matches.length}`;
+  all.addEventListener('click', () => showFor(matches.map((m) => m.roll), `${matches.length} parcels`));
+  $c.appendChild(all);
+  for (const m of matches) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sales-modal-btn';
+    b.textContent = `${properCaseAddress(m.address) || '(no address)'} · ${m.roll}`;
+    b.addEventListener('click', () => showFor([m.roll], properCaseAddress(m.address) || `Roll ${m.roll}`));
+    $c.appendChild(b);
+  }
+  $c.hidden = false;
+}
+
+function renderRows(entries) {
+  const $body = $('sales-history-rows');
+  $body.textContent = '';
+  for (const e of entries) {
+    const tr = document.createElement('tr');
+    const price = e.salePrice > 1
+      ? money(e.salePrice)
+      : (e.swornValue > 1 ? `${money(e.salePrice)} (sworn ${money(e.swornValue)})` : money(e.salePrice));
+    const addr = e.addresses.map((a) => properCaseAddress(a) || a).join('; ')
+      + (e.unitLabel ? ` · unit ${e.unitLabel}` : '');
+    const deal = e.dealParcels > 1
+      ? `${e.dealParcels} parcels`
+      : 'single';
+    const cells = [
+      e.saleDate || '—', price, addr || '—', e.rolls.join(', '), deal,
+      e.useCode || '—', num(e.landSf), num(e.livingArea), e.yearBuilt || '—', e.instrument,
+    ];
+    for (const c of cells) {
+      const td = document.createElement('td');
+      td.textContent = c;
+      tr.appendChild(td);
+    }
+    if (e.dealParcels > 1) {
+      tr.title = `One transaction covering rolls ${e.dealRolls.join(', ')} — the price is for all of them.`;
+    }
+    $body.appendChild(tr);
+  }
+}
+
+async function showFor(rolls, label) {
+  const my = ++runId;
+  currentRolls = rolls.slice();
+  renderChoices(null);
+  renderRows([]);
+  $('sales-history-title').textContent = label ? `Sales history — ${label}` : 'Sales history';
+  setStatus('Reading the sales archive…');
+  let src;
+  try {
+    src = await loadSource();
+  } catch (err) {
+    if (my !== runId) return;
+    setStatus(`Couldn’t read the sales archive: ${err?.message || err}`);
+    return;
+  }
+  if (my !== runId) return;
+  if (!src) {
+    setStatus('No sales data here. Connect the SABRE export folder on the Sales Analysis tab first — it stays on this device.');
+    $('sales-history-filter-grid').hidden = true;
+    return;
+  }
+  const entries = salesHistoryFor(src.data, rolls);
+  renderRows(entries);
+  const span = saleDateSpan(src.data);
+  const spanText = span.min ? ` (${span.min} → ${span.max})` : '';
+  setStatus(entries.length
+    ? `${entries.length} sale${entries.length === 1 ? '' : 's'} in ${src.label}${spanText}.`
+    : `No sales for this property in ${src.label}${spanText}.`);
+  const loaded = hooks.getLoadedSales?.();
+  $('sales-history-filter-grid').hidden = !(hooks.onFilterGrid && loaded?.sales?.length && entries.length);
+}
+
+async function runQuery(text) {
+  const q = String(text || '').trim();
+  if (!q) { setStatus('Enter an address or a roll number.'); return; }
+  const my = ++runId;
+  renderChoices(null);
+  renderRows([]);
+  setStatus('Finding the parcel…');
+  let r;
+  try {
+    r = await resolveQuery(q);
+  } catch (err) {
+    if (my !== runId) return;
+    setStatus(`Lookup failed: ${err?.message || err}`);
+    return;
+  }
+  if (my !== runId) return;
+  if (r.error) { setStatus(r.error); return; }
+  if (r.choices) {
+    setStatus('');
+    renderChoices(r.choices);
+    return;
+  }
+  await showFor(r.rolls, r.label);
+}
+
+function wire() {
+  if (wired) return;
+  wired = true;
+  $('sales-history-close').addEventListener('click', () => $('sales-history-modal').close());
+  $('sales-history-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runQuery($('sales-history-query').value);
+  });
+  $('sales-history-filter-grid').addEventListener('click', () => {
+    if (!currentRolls.length || !hooks.onFilterGrid) return;
+    $('sales-history-modal').close();
+    hooks.onFilterGrid(currentRolls.slice());
+  });
+}
+
+/**
+ * @param {Object} h
+ * @param {() => ({sales: Array, groups: Map}|null)} h.getLoadedSales
+ *   the Sales tab's current data, the fallback source
+ * @param {(rolls: string[]) => void} [h.onFilterGrid] narrow the Sales
+ *   grid to these rolls (the Import list filter)
+ */
+export function initSalesHistory(h = {}) {
+  hooks = { ...hooks, ...h };
+}
+
+/**
+ * Open the dialog. Pass `rolls` (from the parcel card) to run at once,
+ * or `query` (typed text) to resolve it first. Neither = empty form.
+ */
+export function openSalesHistory({ rolls = null, query = '', label = '' } = {}) {
+  const $modal = $('sales-history-modal');
+  if (!$modal) return;
+  wire();
+  if (!$modal.open) $modal.showModal();
+  const $q = $('sales-history-query');
+  if (rolls?.length) {
+    $q.value = rolls.length === 1 ? rolls[0] : '';
+    showFor(rolls, label);
+  } else if (query) {
+    $q.value = query;
+    runQuery(query);
+  } else {
+    $q.value = '';
+    $('sales-history-title').textContent = 'Sales history';
+    renderChoices(null);
+    renderRows([]);
+    setStatus('');
+    $q.focus();
+  }
+}

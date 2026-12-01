@@ -76,6 +76,13 @@ test('a box with room for fewer than two rows is dropped, not stubbed', () => {
   assert.equal(boxes.length, 0);
 });
 
+test('a one-row legend is drawn (Zoning Selection over a single zone)', () => {
+  const boxes = layoutMapLegends([legend('Zoning', 1)], BASE);
+  assert.equal(boxes.length, 1);
+  assert.equal(boxes[0].rows.length, 1);
+  assert.equal(boxes[0].more, 0);
+});
+
 test('later legends are dropped once the budget is spent', () => {
   const many = [legend('A', 12), legend('B', 12), legend('C', 12), legend('D', 12), legend('E', 12)];
   const boxes = layoutMapLegends(many, BASE);
