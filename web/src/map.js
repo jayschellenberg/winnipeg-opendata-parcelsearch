@@ -5125,14 +5125,15 @@ function combinedPopupHtml(primary, context, { actions: withActions = false, poi
     // Sales history for the parcel (Jason, 2026-12-01: the parcel card's
     // button was too hidden, the popup is where a parcel gets looked at).
     // Drawn hidden; wireSalesHistory shows it only where this browser has
-    // sales to read (a SABRE archive or loaded sales).
+    // sales to read (a SABRE archive or loaded sales). Its own line under
+    // the link row, and a rule before Permits (Jason, 2026-12-01).
     const histRoll = rolls[0];
     const hist = histRoll
-      ? `<span class="parcel-sales-history-wrap" hidden> &nbsp;·&nbsp; <a href="#" class="parcel-sales-history" role="button"`
+      ? `<div class="parcel-sales-history-wrap" hidden><a href="#" class="parcel-sales-history" role="button"`
         + ` data-roll="${escapeHtml(histRoll)}" data-address="${escapeHtml(String(address || ''))}"`
-        + ' title="Every sale of this property in your SABRE archive, unfiltered (read locally)">Sales history</a></span>'
+        + ' title="Every sale of this property in your SABRE archive, unfiltered (read locally)">Sales history</a></div>'
       : '';
-    blocks.push(`<div style="margin-top:4px">${actions.join(' &nbsp;·&nbsp; ')}${hist}${permits ? `<br>${permits}` : ''}</div>`);
+    blocks.push(`<div style="margin-top:4px">${actions.join(' &nbsp;·&nbsp; ')}${hist}${permits ? `${POPUP_RULE}${permits}` : ''}</div>`);
   }
   return blocks.join(POPUP_RULE);
 }
