@@ -67,3 +67,25 @@ export function reachZone(pt, rect, origin, margin = 32) {
   }
   return 'out';
 }
+
+/**
+ * reachZone, but only while the pointer is actually GETTING CLOSER to the
+ * popup: its distance to the popup now must be at least `progress` px less
+ * than from where the popup was placed. Without that, a pointer that merely
+ * wobbled inside the 32 px margin, or moved back onto the parcel it wanted,
+ * stayed "near" and the popup held on to the wrong (adjacent) parcel
+ * indefinitely (Jason, 2026-12-01). Net progress since placement, not
+ * per-move direction: the per-move test was too strict (see top of file).
+ * A pointer touching the popup's edge (within `touch` px) always holds.
+ *
+ * @returns {'near'|'funnel'|'out'}
+ */
+export function reachHold(pt, rect, origin, { margin = 32, progress = 4, touch = 3 } = {}) {
+  const zone = reachZone(pt, rect, origin, margin);
+  if (zone === 'out') return 'out';
+  const dNow = rectDistance(pt, rect);
+  if (dNow <= touch) return zone;
+  if (!origin) return 'out';
+  const d0 = rectDistance(origin, rect);
+  return dNow <= d0 - progress ? zone : 'out';
+}

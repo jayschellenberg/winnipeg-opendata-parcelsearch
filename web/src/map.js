@@ -201,7 +201,11 @@ import { openPermitsDialog } from './permitsDialog.js';
 import { parseCivicAddress, sameStreet } from './lib/ppdPermits.js';
 import { fetchPermitsAtAddress } from './soda.js';
 import { permitCounts, countLabel } from './lib/permitCounts.js';
-import { reachZone } from './lib/hoverReach.js';
+import { reachHold } from './lib/hoverReach.js';
+import { openSalesHistory, salesHistoryAvailable } from './salesHistoryDialog.js';
+
+/** The subject parcel's colour: outline, marker, radius ring, legend. */
+export const SUBJECT_RED = '#d32f2f';
 import {
   INLINE_SLOT, badgeRadius, calloutOffset, inlineBadgeFits, solveCalloutSlots,
 } from './lib/calloutPlacement.js';
@@ -1653,8 +1657,8 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           // Barely there. The ring's job is to show WHERE the edge is;
           // shading its whole interior at any strength would tint every
           // comp inside the search — the opposite of helpful.
-          'fill-color': '#1e6fd9',
-          'fill-opacity': 0.05,
+          'fill-color': SUBJECT_RED,
+          'fill-opacity': 0.04,
         },
       });
       map.addLayer({
@@ -1663,10 +1667,10 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         source: 'subject-radius',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
-          // Dashed, and in the subject's own blue: dashes read as "a
+          // Dashed, and in the subject's own red: dashes read as "a
           // boundary I drew" rather than as a feature on the ground, and
           // the colour ties the ring to the parcel it is measured from.
-          'line-color': '#1e6fd9',
+          'line-color': SUBJECT_RED,
           'line-width': 2,
           'line-opacity': 0.85,
           'line-dasharray': [3, 2],
@@ -1685,22 +1689,79 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
       });
+      // Subject RED, not blue (Jason, 2026-12-01): the old blue fill and
+      // navy outline matched the Land category's blue, so a subject among
+      // land sales read as one more result. Red is the usual subject colour
+      // in an appraisal exhibit, no sale category uses it, and the Addenda
+      // Pack already draws the subject's perimeter in it. A light wash, a
+      // white halo under the line so it holds on the aerials, and a marker
+      // (subject-point, below) because at city zoom the outline is a
+      // sliver while the sales become dots.
       map.addLayer({
         id: 'subject-fill',
         type: 'fill',
         source: 'subject',
         paint: {
-          'fill-color': '#1e6fd9',
-          'fill-opacity': 0.32,
+          'fill-color': SUBJECT_RED,
+          'fill-opacity': 0.14,
+        },
+      });
+      map.addLayer({
+        id: 'subject-line-halo',
+        type: 'line',
+        source: 'subject',
+        layout: { 'line-join': 'round' },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 6.5,
+          'line-opacity': 0.9,
         },
       });
       map.addLayer({
         id: 'subject-line',
         type: 'line',
         source: 'subject',
+        layout: { 'line-join': 'round' },
         paint: {
-          'line-color': '#0c3a78',
+          'line-color': SUBJECT_RED,
           'line-width': 3.5,
+        },
+      });
+      // Subject marker: a red dot and a "Subject" tag at the parcel's
+      // middle, visible at every zoom. Fed by setSubjectData. Lifted to the
+      // top of the stack there, so sale dots never cover it.
+      map.addSource('subject-point', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
+      map.addLayer({
+        id: 'subject-point-circle',
+        type: 'circle',
+        source: 'subject-point',
+        paint: {
+          'circle-radius': 7,
+          'circle-color': SUBJECT_RED,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2.5,
+        },
+      });
+      map.addLayer({
+        id: 'subject-point-label',
+        type: 'symbol',
+        source: 'subject-point',
+        layout: {
+          'text-field': 'Subject',
+          'text-font': ['Open Sans Semibold'],
+          'text-size': 13,
+          'text-anchor': 'bottom',
+          'text-offset': [0, -0.9],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: {
+          'text-color': SUBJECT_RED,
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 2,
         },
       });
 
@@ -2284,6 +2345,10 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         className: 'hover-popup',
         closeButton: false,
         closeOnClick: false,
+        // A little clear of the pointer, so the pointer is not already
+        // inside the reach margin the moment the popup appears (which is
+        // what let it cling to the wrong parcel; see reachHold).
+        offset: 12,
       });
       // ---- Reachable hover popup ---------------------------------------
       // The popup used to follow the cursor and be rebuilt on every
@@ -2303,6 +2368,22 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // Permits), wired on every rebuild.
       const HOVER_LINGER_MS = 1000;
       const HOVER_REACH_PX = 32;
+      // Results first (Jason, 2026-12-01). A result parcel within
+      // RESULT_SNAP_PX of the pointer counts as under it, and a background
+      // (citywide / survey) parcel has to stay under the pointer for
+      // NON_RESULT_DWELL_MS before it replaces a result's popup, so
+      // brushing a neighbour's edge no longer swaps the parcel you were
+      // reading.
+      const RESULT_SNAP_PX = 6;
+      const NON_RESULT_DWELL_MS = 300;
+      let hoverIsResult = false;   // is the shown popup a result parcel?
+      let dwellTimer = null;
+      let dwellHtml = '';
+      const clearDwell = () => {
+        if (dwellTimer) clearTimeout(dwellTimer);
+        dwellTimer = null;
+        dwellHtml = '';
+      };
       let hoverHtml = '';       // what the popup is showing now
       let overPopup = false;
       let lingerTimer = null;
@@ -2322,6 +2403,8 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       };
       const hideHover = () => {
         clearLinger();
+        clearDwell();
+        hoverIsResult = false;
         pendingHover = null;
         hoverHtml = '';
         overPopup = false;
@@ -2338,8 +2421,10 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         popup.options.anchor = `${below >= pos.y ? 'top' : 'bottom'}-${pos.x < W / 2 ? 'left' : 'right'}`;
         popup.setLngLat(lngLat);
       };
-      const placeHover = ({ html, lngLat, geom }) => {
+      const placeHover = ({ html, lngLat, geom, isResult = false }) => {
+        clearDwell();
         hoverHtml = html;
+        hoverIsResult = !!isResult;
         popup.setLngLat(lngLat).setHTML(html).addTo(map);
         const el = popup.getElement();
         // Fit inside the map, whose height varies with the layout: a tall
@@ -2371,7 +2456,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           if (next) {
             placeHover(next);
             hoverOrigin = map.project(next.lngLat);
-          } else { hoverHtml = ''; popup.remove(); }
+          } else { hoverHtml = ''; hoverIsResult = false; popup.remove(); }
         }, HOVER_LINGER_MS);
       }
       /** Route one mousemove: `next` is { html, lngLat, geom } for what is
@@ -2380,14 +2465,18 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         if (overPopup) return;
         if (!popup.isOpen()) {
           clearLinger();
+          clearDwell();
           pendingHover = null;
           if (next) { placeHover(next); hoverOrigin = pt; }
           return;
         }
-        const zone = reachZone(pt, popupCanvasRect(), hoverOrigin, HOVER_REACH_PX);
+        // Held only while the pointer is closing on the popup (reachHold);
+        // hovering back onto the parcel you wanted lets go at once.
+        const zone = reachHold(pt, popupCanvasRect(), hoverOrigin, { margin: HOVER_REACH_PX });
         if (next && next.html === hoverHtml) {
           // Same parcel: follow the cursor unless it is on its way over.
           clearLinger();
+          clearDwell();
           pendingHover = null;
           if (zone === 'out') { fitHover(next.lngLat); hoverOrigin = pt; }
           return;
@@ -2396,9 +2485,27 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           pendingHover = null;
           if (next) {
             clearLinger();
+            // A background parcel only takes over from a result after a
+            // short dwell; result-to-result and anything-to-result stay
+            // instant, so scanning the comps is unchanged.
+            if (hoverIsResult && !next.isResult) {
+              if (dwellHtml !== next.html) {
+                clearDwell();
+                dwellHtml = next.html;
+                dwellTimer = setTimeout(() => {
+                  dwellTimer = null;
+                  dwellHtml = '';
+                  if (overPopup) return;
+                  placeHover(next);
+                  hoverOrigin = map.project(next.lngLat);
+                }, NON_RESULT_DWELL_MS);
+              }
+              return;
+            }
             placeHover(next);
             hoverOrigin = pt;
           } else {
+            clearDwell();
             startLinger();   // off every parcel: linger, then close
           }
           return;
@@ -2406,6 +2513,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         // On its way to the popup across another parcel (or bare map):
         // hold what is shown. Right beside it, hold for as long as the
         // pointer stays; further out in the funnel, for the linger time.
+        clearDwell();
         pendingHover = next;
         if (zone === 'near') clearLinger();
         else startLinger();
@@ -2470,15 +2578,27 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           .flatMap((id) => map.queryRenderedFeatures(e.point, { layers: [id] }));
         if (dwellingHits.length) {
           map.getCanvas().style.cursor = 'pointer';
-          hoverTo({ html: dwellingUnitHtml(dwellingHits[0].properties), lngLat: e.lngLat, geom: null }, e.point);
+          hoverTo({ html: dwellingUnitHtml(dwellingHits[0].properties), lngLat: e.lngLat, geom: null, isResult: true }, e.point);
           return;
         }
-        const primaryHits = map.getLayer('parcel-fill')
+        let primaryHits = map.getLayer('parcel-fill')
           ? map.queryRenderedFeatures(e.point, { layers: ['parcel-fill'] })
           : [];
-        const contextHits = map.getLayer('assess-context-fill')
+        let contextHits = map.getLayer('assess-context-fill')
           ? map.queryRenderedFeatures(e.point, { layers: ['assess-context-fill'] })
           : [];
+        // Snap: nothing from the results right under the pointer, but one
+        // within RESULT_SNAP_PX: that one wins over whatever background
+        // parcel the pointer has just strayed onto.
+        if (!primaryHits.length && !contextHits.length) {
+          const box = [[e.point.x - RESULT_SNAP_PX, e.point.y - RESULT_SNAP_PX],
+            [e.point.x + RESULT_SNAP_PX, e.point.y + RESULT_SNAP_PX]];
+          if (map.getLayer('parcel-fill')) primaryHits = map.queryRenderedFeatures(box, { layers: ['parcel-fill'] });
+          if (map.getLayer('assess-context-fill')) contextHits = map.queryRenderedFeatures(box, { layers: ['assess-context-fill'] });
+          // One parcel, not a mix of two: keep whichever layer answered.
+          if (primaryHits.length && contextHits.length) contextHits = [];
+        }
+        const onResult = primaryHits.length > 0 || contextHits.length > 0;
         // Light the hovered parcel's whole sale group. Runs before the
         // early returns below so moving off a parcel onto an overlay
         // still clears it.
@@ -2524,6 +2644,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           }),
           lngLat: e.lngLat,
           geom: hoverGeom,
+          isResult: onResult,
         }, e.point);
       });
       map.on('mouseout', (e) => {
@@ -2533,6 +2654,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         const to = e.originalEvent?.relatedTarget;
         if (to && popup.getElement()?.contains(to)) return;
         pendingHover = null;
+        clearDwell();
         if (popup.isOpen()) startLinger();
       });
 
@@ -3649,8 +3771,23 @@ function clearAssessGroupState(map) {
  * even when the subject roll is itself one of the loaded sales.
  */
 export function setSubjectData(map, fc) {
+  const empty = { type: 'FeatureCollection', features: [] };
   const src = map.getSource('subject');
-  if (src) src.setData(fc || { type: 'FeatureCollection', features: [] });
+  if (src) src.setData(fc || empty);
+  // The marker at each subject polygon's middle (bbox midpoint, as the
+  // popups use), so the subject is findable at a zoom where its outline
+  // is a sliver.
+  const pts = (fc?.features || [])
+    .map((f) => polygonBboxMidpoint(f.geometry))
+    .filter(Boolean)
+    .map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }));
+  const ptSrc = map.getSource('subject-point');
+  if (ptSrc) ptSrc.setData(pts.length ? { type: 'FeatureCollection', features: pts } : empty);
+  if (pts.length) {
+    for (const id of ['subject-point-circle', 'subject-point-label']) {
+      if (map.getLayer(id)) map.moveLayer(id);
+    }
+  }
 }
 
 /**
@@ -4780,6 +4917,28 @@ function wireRollCopy(popup) {
   for (const anchor of popup?.getElement?.()?.querySelectorAll('.parcel-roll-copy') || []) {
     wireCopyAnchor(anchor, anchor.dataset.roll || '');
   }
+  // Rides along here because every popup that wires Copy Roll draws the
+  // Sales history link beside it.
+  wireSalesHistory(popup);
+}
+
+/** Show and wire the popup's Sales history link where there are sales. */
+function wireSalesHistory(popup) {
+  for (const anchor of popup?.getElement?.()?.querySelectorAll('.parcel-sales-history') || []) {
+    anchor.addEventListener('click', (e) => {
+      e.preventDefault();
+      const roll = anchor.dataset.roll;
+      if (!roll) return;
+      openSalesHistory({
+        rolls: [roll],
+        label: properCaseAddress(anchor.dataset.address) || `Roll ${roll}`,
+      });
+    });
+    salesHistoryAvailable().then((ok) => {
+      const wrap = anchor.closest('.parcel-sales-history-wrap');
+      if (wrap && anchor.isConnected) wrap.hidden = !ok;
+    });
+  }
 }
 
 /**
@@ -4963,7 +5122,17 @@ function combinedPopupHtml(primary, context, { actions: withActions = false, poi
     // survey lot alone draws no permit line.
     const address = [primary, context].map((p) => p?.full_address).find((a) => a);
     const permits = permitLinksHtml(address);
-    blocks.push(`<div style="margin-top:4px">${actions.join(' &nbsp;·&nbsp; ')}${permits ? `<br>${permits}` : ''}</div>`);
+    // Sales history for the parcel (Jason, 2026-12-01: the parcel card's
+    // button was too hidden, the popup is where a parcel gets looked at).
+    // Drawn hidden; wireSalesHistory shows it only where this browser has
+    // sales to read (a SABRE archive or loaded sales).
+    const histRoll = rolls[0];
+    const hist = histRoll
+      ? `<span class="parcel-sales-history-wrap" hidden> &nbsp;·&nbsp; <a href="#" class="parcel-sales-history" role="button"`
+        + ` data-roll="${escapeHtml(histRoll)}" data-address="${escapeHtml(String(address || ''))}"`
+        + ' title="Every sale of this property in your SABRE archive, unfiltered (read locally)">Sales history</a></span>'
+      : '';
+    blocks.push(`<div style="margin-top:4px">${actions.join(' &nbsp;·&nbsp; ')}${hist}${permits ? `<br>${permits}` : ''}</div>`);
   }
   return blocks.join(POPUP_RULE);
 }

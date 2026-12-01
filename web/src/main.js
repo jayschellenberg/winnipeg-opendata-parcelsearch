@@ -124,7 +124,7 @@ import {
   setDimensions, setDimensionsVisible, setTrafficData, setTrafficVisible,
   setCitywideParcelsVisible, setCitywideSurveyVisible, CITYWIDE_SURVEY_MIN_ZOOM, surveyTilesUrl, setDwellingUnitsVisible, probeCitywideParcels, parcelTilesUrl,
   setContamData, setContamVisible, setWaterInfluenceVisible,
-  setSubjectData, setSubjectRadiusData, setSalesPointsData,
+  setSubjectData, setSubjectRadiusData, setSalesPointsData, SUBJECT_RED,
   setParcelNumberData, setParcelNumbersVisible, setResultPin, setSubjectPerimeter, setCommunityMask,
   setHistoricalTileSnapshot, setHistoricalVisible, setHistoricalLineageProvider,
   setHistoricalZoningVisible,
@@ -3227,7 +3227,25 @@ function renderCategoryLegend() {
     row.appendChild(label);
     rows.appendChild(row);
   }
-  box.hidden = list.length === 0;
+  // The subject, last, as an outlined red swatch like the parcel itself, so
+  // a capture says which outline is the subject (runSalesAnalysis re-renders
+  // this once the subject roll resolves).
+  const subject = document.body.classList.contains('sales-mode')
+    && document.body.classList.contains('subject-set');
+  if (subject) {
+    const row = document.createElement('div');
+    row.className = 'map-legend-row map-legend-subject';
+    const sw = document.createElement('span');
+    sw.className = 'map-legend-swatch map-legend-swatch-subject';
+    sw.style.background = SUBJECT_RED;
+    const label = document.createElement('span');
+    label.className = 'map-legend-label';
+    label.textContent = 'Subject';
+    row.appendChild(sw);
+    row.appendChild(label);
+    rows.appendChild(row);
+  }
+  box.hidden = list.length === 0 && !subject;
 }
 
 /*
@@ -7972,6 +7990,7 @@ async function runSalesAnalysis() {
     }
   }
   document.body.classList.toggle('subject-set', subjectCentroid != null);
+  renderCategoryLegend();
   lastChartSubject = chartSubjectOf(subjectFeature);
 
   // Paint the subject parcel as a blue highlight over the yellow

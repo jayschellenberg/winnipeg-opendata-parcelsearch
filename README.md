@@ -385,8 +385,8 @@ Two things about the merge are load-bearing:
 - Files are recognised by their **header**, not their filename, so a renamed
   export still imports and a stray CSV in the folder is ignored and counted.
 
-**Sales history for one property.** The parcel card's **Sales history**
-button (Property Search or a sales row) and the **Address or roll #** box at
+**Sales history for one property.** A **Sales history** link on the map
+popup's action row (beside Copy Roll), the parcel card's button, and the **Address or roll #** box at
 the top of the Sales tab open a dialog listing every sale of that property in
 the SABRE archive, newest first, one row per transaction. It deliberately
 bypasses the grid: a comp search's filters (dates, price, vacant/improved,
@@ -418,6 +418,20 @@ other accessory structures are counted but reported apart
 still leave accessory structures out on purpose: a shed coming down does not
 make a sale a teardown. Demolition opens the Permits dialog filtered to
 demolition permits. Counting: [`lib/permitCounts.js`](web/src/lib/permitCounts.js).
+
+**The subject is red.** Outline on a white halo, a light red wash, a
+*Subject* marker at the parcel's middle that stays visible at every zoom, the
+radius ring in the same red, and a *Subject* row in the Sales-by-category
+legend (so a capture says which outline it is). It used to be blue, the same
+blue as the Land category, and read as one more result.
+
+**Hover favours the results.** A result parcel within 6 px of the pointer
+counts as under it; a background (citywide or survey) parcel has to stay under
+the pointer 300 ms before it replaces a result's popup; and the popup holds
+still only while the pointer is actually closing on it (`reachHold` in
+[`lib/hoverReach.js`](web/src/lib/hoverReach.js)), so moving back onto the
+parcel you wanted lets go of a neighbour at once. The popup also sits 12 px
+clear of the pointer.
 
 **Rates.** `$/Lot SF` prices the dirt; `$/Bldg SF` prices the improvement
 (Living Area from the export, else the live record — withheld on a
