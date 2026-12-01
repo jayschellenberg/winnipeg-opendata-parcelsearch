@@ -325,6 +325,43 @@ test('buildSaleFeatures — a resale renders BOTH transactions, not just the las
   assert.equal(live.properties._saleInstrument, undefined);
 });
 
+test('buildSaleFeatures — one instrument dated differently across its parcels is flagged on every parcel', () => {
+  // 343 / 353 / 355 Sherbrook: one $1.4M transfer, three SABRE dates.
+  const { sales, groups } = dedupAndGroupSales([
+    row({ 'Parcel ID': '13050036200', 'Instrument Number': '5648379', 'Sale Dates': '2024-06-15' }),
+    row({ 'Parcel ID': '13050040000', 'Instrument Number': '5648379', 'Sale Dates': '2024-06-13' }),
+    row({ 'Parcel ID': '13050041000', 'Instrument Number': '5648379', 'Sale Dates': '2024-06-16' }),
+  ]);
+  const features = buildSaleFeatures(sales, liveMap(), groups);
+  assert.equal(features.length, 3);
+  for (const f of features) {
+    assert.equal(f.properties._saleDateFlag, true);
+    assert.match(f.properties._saleDateTitle, /3 different dates \(2024-06-13, 2024-06-15, 2024-06-16\)/);
+  }
+  // Each parcel keeps its own SABRE date: flagged, not rewritten.
+  assert.deepEqual(features.map((f) => f.properties._saleDate).sort(), ['2024-06-13', '2024-06-15', '2024-06-16']);
+});
+
+test('buildSaleFeatures — two copies of one record on different dates are flagged', () => {
+  const { sales, groups } = dedupAndGroupSales([
+    row({ 'Instrument Number': '5784801', 'Sale Dates': '2025-08-14' }),
+    row({ 'Instrument Number': '5784801', 'Sale Dates': '2025-08-28' }),
+  ]);
+  const [f] = buildSaleFeatures(sales, liveMap(), groups);
+  assert.equal(f.properties._saleDateFlag, true);
+  assert.match(f.properties._saleDateTitle, /2025-08-14, 2025-08-28/);
+});
+
+test('buildSaleFeatures — a multi-parcel sale on one date is not flagged', () => {
+  const { sales, groups } = dedupAndGroupSales([
+    row({ 'Parcel ID': '13040635000', 'Instrument Number': '5399420', 'Sale Dates': '2022-02-18' }),
+    row({ 'Parcel ID': '14022505000', 'Instrument Number': '5399420', 'Sale Dates': '2022-02-18' }),
+  ]);
+  for (const f of buildSaleFeatures(sales, liveMap(), groups)) {
+    assert.equal(f.properties._saleDateFlag, undefined);
+  }
+});
+
 test('buildSaleFeatures — sale with no live match becomes a synthetic _noLiveMatch row', () => {
   const { sales, groups } = dedupAndGroupSales([
     row({ 'Parcel ID': '9999999999', 'Street Number': '55', 'Street Name': 'NOWHERE RD' }),

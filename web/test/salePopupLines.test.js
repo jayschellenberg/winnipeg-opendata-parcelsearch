@@ -111,6 +111,11 @@ test('saleLines — a land sale gets $/Lot SF + $/Acre and NOT $/Bldg SF', () =>
   ]);
 });
 
+test('saleLines — a flagged date says it needs review', () => {
+  const lines = saleLines({ _saleDate: '2024-06-15', _salePrice: 1400000, _saleDateFlag: true }, money);
+  assert.deepEqual(lines[0], { label: 'Sale Date', value: '2024-06-15 ⚠ dates disagree, needs review' });
+});
+
 test('saleLines — a parcel with no sale contributes nothing (Property tab)', () => {
   assert.deepEqual(saleLines({ roll_number: '123', year_built: 1950 }, money), []);
   assert.deepEqual(saleLines({}, money), []);

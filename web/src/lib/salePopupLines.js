@@ -101,7 +101,9 @@ export function saleLines(p = {}, money = (v) => (v == null ? null : String(v)))
   // The date is worth showing even with no price: a $0/$1 nominal
   // transfer is still a recorded conveyance, and its DATE is the thing
   // that tells you the roll changed hands at all.
-  if (date) out.push({ label: 'Sale Date', value: date });
+  // A flagged date says so on the popup too, not only in the grid: SABRE
+  // gave this instrument more than one date (see lib/sales.js).
+  if (date) out.push({ label: 'Sale Date', value: p._saleDateFlag ? `${date} ⚠ dates disagree, needs review` : date });
   if (price) out.push({ label: 'Sale Price', value: price });
   if (!date && !price) return out;
 

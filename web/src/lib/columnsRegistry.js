@@ -294,9 +294,25 @@ export const COLUMNS = [
     ] },
 
   { key: 'saleDate',     header: 'Sale Date',     mode: 'sales',  sortable: true,
-    theadTitle: 'Sale date from the uploaded CSV',
-    render: (a) => td(a._saleDate || null),
-    csv: { header: 'Sale Date', extract: (a) => a._saleDate } },
+    theadTitle: 'Sale date from the uploaded CSV. ⚠ date: SABRE gives this instrument more than one date '
+      + '(across its parcels, or two copies of one record), so the true date needs review against title.',
+    render: (a) => {
+      const cell = td(a._saleDate || null);
+      // Same ⚠ badge as the land-area caveat: shown, never silently fixed.
+      if (a._saleDateFlag) {
+        const mark = document.createElement('span');
+        mark.className = 'far-flung-badge';
+        mark.textContent = ' ⚠ date';
+        mark.title = a._saleDateTitle || 'SABRE gives this sale more than one date.';
+        cell.appendChild(mark);
+        cell.classList.remove('empty');
+      }
+      return cell;
+    },
+    csv: [
+      { header: 'Sale Date', extract: (a) => a._saleDate },
+      { header: 'Sale Date Flag', extract: (a) => (a._saleDateFlag ? a._saleDateTitle : '') },
+    ] },
 
   // PUCS. The code is what SABRE gives us and what fits a badge, but
   // "RESMC" reads as nothing on its own, so the plain name rides on the

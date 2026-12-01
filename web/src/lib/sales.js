@@ -327,6 +327,11 @@ export function dedupAndGroupSales(rows) {
     // record's first row and the merge branch never accumulates.
     const saleLivingArea = distinctLivingArea(components);
     const saleUnitLabels = unitLabelsOf(components);
+    // Every date SABRE gives this roll + instrument, read off the raw rows
+    // (not the twin-collapsed ones, which could hide a second date). More
+    // than one is a discrepancy: buildSaleFeatures flags it rather than
+    // picking a winner.
+    const saleDates = [...new Set(saleRows.map((r) => String(r['Sale Dates'] ?? '').trim()).filter(Boolean))].sort();
     for (const r of components) {
       const existing = merged.get(key);
       // 'Number of Unit' is a suite identifier, not a count — see
@@ -339,6 +344,7 @@ export function dedupAndGroupSales(rows) {
           roll,
           instrument: inst,
           saleDate: r['Sale Dates'] || null,
+          saleDates,
           salePrice: numOrZero(r['Sold Price']),
           // Value declared for land-transfer purposes. Carried separately
           // from salePrice and never substituted into it: a $1 Sold Price
@@ -571,6 +577,18 @@ export function buildSaleFeatures(visibleSales, liveByRoll, groups) {
     const group = groups.get(sale.instrument) || [sale];
     const isMulti = group.length > 1;
     p._saleDate = sale.saleDate;
+    // An instrument registers on ONE date, but SABRE sometimes dates the
+    // parcels of one transaction (or two copies of one record) days to
+    // weeks apart. Settling which is right takes a paid title search, so
+    // the sale is flagged for review instead (Jason, 2026-12-01).
+    const groupDates = [...new Set(group.flatMap((g) => g.saleDates || []))].sort();
+    if (groupDates.length > 1) {
+      p._saleDateFlag = true;
+      p._saleDateTitle = `Date discrepancy: SABRE gives instrument ${sale.instrument} `
+        + `${groupDates.length} different dates (${groupDates.join(', ')}). `
+        + 'A transfer registers on one date, so at least one is wrong. '
+        + 'Needs review against title before the date is relied on.';
+    }
     p._salePrice = sale.salePrice > 0 ? sale.salePrice : null;
     p._saleInstrument = sale.instrument;
     // Stamped so post-join verdicts (category, neighbourhood) can be read
