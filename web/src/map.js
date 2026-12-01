@@ -5126,10 +5126,12 @@ function combinedPopupHtml(primary, context, { actions: withActions = false, poi
     // button was too hidden, the popup is where a parcel gets looked at).
     // Drawn hidden; wireSalesHistory shows it only where this browser has
     // sales to read (a SABRE archive or loaded sales). Its own line under
-    // the link row, and a rule before Permits (Jason, 2026-12-01).
+    // the link row, ruled off above so it stands out, and a rule before
+    // Permits (Jason, 2026-12-01). The top rule is the div's own border, so
+    // it hides with the link wherever there are no sales (public users).
     const histRoll = rolls[0];
     const hist = histRoll
-      ? `<div class="parcel-sales-history-wrap" hidden><a href="#" class="parcel-sales-history" role="button"`
+      ? `<div class="parcel-sales-history-wrap" hidden style="margin-top:6px;padding-top:6px;border-top:1px solid #ddd"><a href="#" class="parcel-sales-history" role="button"`
         + ` data-roll="${escapeHtml(histRoll)}" data-address="${escapeHtml(String(address || ''))}"`
         + ' title="Every sale of this property in your SABRE archive, unfiltered (read locally)">Sales history</a></div>'
       : '';
