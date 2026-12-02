@@ -800,6 +800,73 @@
               />
             </div>
 
+            <!-- Refine filters ported from the Manitoba app (2026-12-02).
+                 $/Lot SF is the city's unit for Manitoba's $/Acre range.
+                 Parcels per sale, Condo and Max Sale/Asmt are properties of
+                 the whole transaction. Sale/Asmt is in percent here. -->
+            <div class="sales-range-row">
+              <span class="sales-range-label">$/Lot SF:</span>
+              <input
+                type="number" min="0" step="0.01"
+                id="sales-ppsf-low" class="sales-range-input"
+                placeholder="Min" aria-label="Minimum sale price per square foot of lot"
+                title="Minimum sale price per square foot of lot (the $/Lot SF column). Empty = no lower limit. A sale with no rate (no land area, or a mixed sale) is excluded while this is set."
+              />
+              <span class="sales-range-sep" aria-hidden="true">–</span>
+              <input
+                type="number" min="0" step="0.01"
+                id="sales-ppsf-high" class="sales-range-input"
+                placeholder="Max" aria-label="Maximum sale price per square foot of lot"
+                title="Maximum sale price per square foot of lot. Empty = no upper limit."
+              />
+            </div>
+            <div class="sales-filter-pair sales-refine-pair">
+              <div class="sales-n1-row">
+                <span class="sales-range-label">Parcels:</span>
+                <select
+                  id="sales-groupsize-filter"
+                  aria-label="Parcels per sale filter"
+                  title="Parcels per sale. Single = one-parcel sales only; Multi = sales of two or more parcels. Counted over the whole transaction, not the rows left after other filters."
+                >
+                  <option value="any" selected>Any</option>
+                  <option value="single">Single</option>
+                  <option value="multi">Multi</option>
+                </select>
+              </div>
+              <div class="sales-n1-row">
+                <span class="sales-range-label">Condo:</span>
+                <select
+                  id="sales-condo-filter"
+                  aria-label="Condo units filter"
+                  title="Condominium sales, read from the assessor's CN use codes (the export's Par Use Code, else the live record). Only = sales with a condo-coded parcel; Exclude = drop them."
+                >
+                  <option value="any" selected>Any</option>
+                  <option value="only">Only</option>
+                  <option value="exclude">Exclude</option>
+                </select>
+              </div>
+            </div>
+            <div class="sales-n1-row sales-asmt-max-row">
+              <span class="sales-range-label">Max Sale/Asmt:</span>
+              <select
+                id="sale-asmt-max"
+                aria-label="Maximum sale price as a percentage of assessment"
+                title="Drop sales priced above this percentage of the assessed value (the Sale/Asmt % column): a quick screen for land that sold with a building or approvals the assessment does not carry. A sale with no assessment stays."
+              >
+                <option value="" selected>No cap</option>
+                <option value="50">50%</option>
+                <option value="75">75%</option>
+                <option value="100">100%</option>
+                <option value="125">125%</option>
+                <option value="150">150%</option>
+                <option value="175">175%</option>
+                <option value="200">200%</option>
+                <option value="300">300%</option>
+                <option value="400">400%</option>
+                <option value="500">500%</option>
+              </select>
+            </div>
+
             <!-- Far-Flung + N1 share one row at half width each. Far-Flung
                  wraps its threshold and its Keep/Exclude pill inside its own
                  column instead of spanning the panel.
@@ -1240,6 +1307,7 @@
           <button id="neighbourhoods-toggle" type="button" data-icon="🏘️" class="secondary" data-layer-set="reference" aria-pressed="false" title="Winnipeg neighbourhood boundaries. Click cycles: Off to Clusters to Neighbourhoods to Off. Click a polygon for the name and cluster.">Neighbourhoods</button>
           <button id="dimensions-toggle" type="button" data-icon="📏" class="secondary" data-layer-set="reference" aria-pressed="false" title="Label each parcel edge with its length in feet (visible at zoom 17+). Dimensions only show once a search is performed, and are approximate (based on survey parcel, which may not align with assessment parcel). Provided for general information only but should be verified and not relied upon.">Dimensions*</button>
           <button id="mls-toggle" type="button" data-icon="🏷️" class="secondary" data-layer-set="reference" aria-pressed="false" title="MLS Areas — the real-estate boards' MLS area boundaries: Winnipeg Regional Real Estate Board city (1A … 9A) and rural (R02 … R44) areas, plus Brandon's and Portage's. Click an area for its code and board.">MLS Areas</button>
+          <button id="unit-labels-toggle" type="button" data-icon="🔢" class="secondary" data-layer-set="reference" aria-pressed="false" title="Unit numbers and building footprints from Esri Canada Community Maps (municipal contributions). Unit numbers appear from zoom 16, footprints from zoom 15. Useful on multi-tenant and condominium sites; coverage depends on what the City has contributed.">Unit Labels</button>
 
           <!-- Planning is collapsed by default like Reference and Historical
                below. Closed <details> content stays in the DOM, so main.js
@@ -1403,6 +1471,20 @@
             </div>
           </details>
 
+          <!-- Flood overlays, ported from the Manitoba app (lib/flood.js,
+               lib/floodOverlay.js). Five independent extents from the
+               provincial flood mapping; the files already cover the city. -->
+          <details class="overlay-group-collapse" id="flood-group">
+            <summary class="overlay-group-title overlay-group-summary">Flood</summary>
+            <div class="overlay-group-body">
+          <button id="flood-dfa-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Designated Flood Areas under The Water Resources Administration Act: the statutory boundaries where a permit is needed to build. Screening layer, simplified for display; not a flood determination.">Designated Flood Areas</button>
+          <button id="flood-sma-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Red River Valley Special Management Area. Screening layer, simplified for display; not a flood determination.">Special Mgmt Area</button>
+          <button id="flood-f200-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="The modelled 1-in-200 year flood extent. Screening layer, simplified for display; not a flood determination.">1-in-200 Flood</button>
+          <button id="flood-hist-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Observed historical flood extents (for example 1950, 1997, 2011). Screening layer, simplified for display; not a flood determination.">Historical Floods</button>
+          <button id="flood-corridor-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="City of Winnipeg regulated waterway corridors (Waterway By-law): a permit is needed for work within them. Screening layer, simplified for display; not a flood determination.">Waterway Corridors</button>
+            </div>
+          </details>
+
           <!-- Historical is collapsed by default: it's a three-control
                group (Area, As of, toggle) that most sessions never
                touch, and leaving it open pushed Quick links below the
@@ -1460,10 +1542,19 @@
           <!-- Parcel Pack (Manitoba port, 2026-11-25): three close-up maps per
                result parcel; multi-parcel searches only. -->
           <button id="parcel-pack-btn" type="button" class="generate-map-btn generate-map-btn-pack" disabled title="Multi-parcel searches only: needs two or more parcels in the results. Close-up maps of EACH parcel (site map, site map with dimensions, aerial). For a single parcel, the Addenda Pack already covers these maps.">🧩 Parcel Pack (ZIP)</button>
+          <!-- Aerial Pack (Manitoba port, 2026-12-02): one close-up aerial per
+               parcel, or per sale on the Sales tab. -->
+          <button id="aerial-pack-btn" type="button" class="generate-map-btn generate-map-btn-pack" disabled title="Needs at least one result with a parcel outline. Search for properties or load sales first.">🛰️ Aerial Pack (ZIP)</button>
           <!-- Export CSV: one button serving both tabs; exportCsv picks its
                schema off body.sales-mode. An output action, so it sits with
                the packs at the foot of the sidebar, not beside Search. -->
           <button id="export" type="button" class="secondary export-btn">⬇ Export CSV</button>
+          <!-- Sales exports only (hidden otherwise): the working columns or
+               every column. Ported from the Manitoba app. -->
+          <select id="export-scope" class="export-scope sales-only" aria-label="CSV columns" title="Which columns a sales export writes. Full details = every column, including ones hidden in the Columns picker. Key fields = the working set: sale, price, rates, size, use, zoning, assessment and location. Applies to both Export CSV buttons.">
+            <option value="full" selected>Full details</option>
+            <option value="key">Key fields</option>
+          </select>
         </div>
         <p class="overlay-note">* Dimensions only show once a search is performed, and are approximate (based on survey parcel, which may not align with assessment parcel). Provided for general information only but should be verified and not relied upon.</p>
       </aside>
@@ -1585,6 +1676,8 @@
             <!-- Multi-Family. Rows built by main.js from UNITS_RAMP in
                  lib/multiFamily.js, so they follow the DU threshold. -->
             <div id="mf-legend" class="map-legend mf-legend" hidden></div>
+            <!-- Flood zones. Rows built by main.js for the groups switched on. -->
+            <div id="flood-legend" class="map-legend flood-legend" hidden></div>
           </div>
         </div>
 
@@ -1604,11 +1697,14 @@
               <div><dt>Lot size</dt><dd id="ps-area">—</dd></div>
               <div><dt>Zoning</dt><dd id="ps-zoning">—</dd></div>
               <div><dt>Assessment</dt><dd id="ps-asmt">—</dd></div>
+              <div id="ps-asmt-hist-row" hidden><dt>History</dt><dd id="ps-asmt-hist"></dd></div>
               <div><dt>Coordinates</dt><dd id="ps-coords">—</dd></div>
             </dl>
             <div class="parcel-summary-actions">
               <a id="ps-open-assessment" class="ps-action" href="#" target="_blank" rel="noreferrer">Open Assessment</a>
               <a id="ps-report" class="ps-action" href="#" target="_blank" rel="noreferrer" hidden title="Open a one-page preliminary report for this parcel (assessment, zoning, permits, nearby, census) that prints or saves as PDF.">Preliminary Report</a>
+              <button id="ps-copy-source" class="ps-action" type="button" title="Copy a one-sentence source note for this parcel (datasets, date, roll and address) for a report footnote or workfile">Copy Source Note</button>
+              <button id="ps-export-selected" class="ps-action" type="button" title="Download a CSV of this one parcel, with every column">Export Selected</button>
               <button id="ps-open-permits" class="ps-action" type="button" title="Building, trade and occupancy permits at this address (City PP&amp;D portal + open data)">Permits</button>
               <!-- Hidden until salesHistoryDialog finds a SABRE archive or
                    loaded sales: on a browser with neither it could only

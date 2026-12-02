@@ -27,6 +27,8 @@ import {
   saleClusterOf, passesClusterFilter, UNASSIGNED_CLUSTER, OUTSIDE_CITY_CLUSTER,
   saleBuildingSf, saleYearBuilt,
   parseRadiusKm, passesRadiusFilter,
+  isCondoUseCode, condoSaleGroups, passesCondoFilter, passesGroupSizeFilter,
+  passesSaleToAsmtCap, rateOutlierBounds,
 } from '../src/lib/salesFilters.js';
 
 let passed = 0;
@@ -782,6 +784,47 @@ test('passesRange over both — missing is excluded once a bound is set', () => 
   assert.equal(passesRange(saleBuildingSf(unknown), null, null), true);
 });
 
+
+test('refine: condo is a property of the whole sale', () => {
+  const sf = (inst, code) => ({ properties: { _saleInstrument: inst, _saleUseCode: code } });
+  const feats = [sf('A', 'CNRES - CONDO'), sf('A', 'RESSD'), sf('B', 'RESSD'), sf('C', 'cnvac')];
+  assert.equal(isCondoUseCode('CNCOM'), true);
+  assert.equal(isCondoUseCode('RESSD'), false);
+  const groups = condoSaleGroups(feats);
+  assert.deepEqual([...groups].sort(), ['A', 'C']);
+  assert.equal(passesCondoFilter(feats[1], 'only', groups), true);   // rides with its sale
+  assert.equal(passesCondoFilter(feats[2], 'only', groups), false);
+  assert.equal(passesCondoFilter(feats[0], 'exclude', groups), false);
+  assert.equal(passesCondoFilter(feats[2], 'exclude', groups), true);
+  assert.equal(passesCondoFilter(feats[2], 'any', groups), true);
+});
+
+test('refine: parcels per sale; an ungrouped row is single', () => {
+  const g = (n) => ({ properties: { _saleGroupSize: n } });
+  assert.equal(passesGroupSizeFilter(g(1), 'single'), true);
+  assert.equal(passesGroupSizeFilter(g(3), 'single'), false);
+  assert.equal(passesGroupSizeFilter(g(3), 'multi'), true);
+  assert.equal(passesGroupSizeFilter({ properties: {} }, 'single'), true);
+  assert.equal(passesGroupSizeFilter({ properties: {} }, 'multi'), false);
+  assert.equal(passesGroupSizeFilter(g(3), 'any'), true);
+});
+
+test('refine: Sale/Asmt cap is in percent and a missing ratio passes', () => {
+  const r = (v) => ({ properties: { _saleToAsmt: v } });
+  assert.equal(passesSaleToAsmtCap(r(120), 125), true);
+  assert.equal(passesSaleToAsmtCap(r(126), 125), false);
+  assert.equal(passesSaleToAsmtCap(r(null), 125), true);
+  assert.equal(passesSaleToAsmtCap(r(900), null), true);
+});
+
+test('refine: outlier bounds are mean +/- 2 sd, null under three values', () => {
+  assert.equal(rateOutlierBounds([10, 20]), null);
+  assert.equal(rateOutlierBounds([10, null, 0, 'x', 20]), null);
+  const b = rateOutlierBounds([10, 10, 10, 10, 10, 10, 10, 10, 10, 100]);
+  assert.equal(b.mean, 19);
+  assert.ok(b.hi < 100 && b.hi > 19);
+  assert.ok(b.lo < 10);
+});
 
 // NOTE: year built and building size are POST-JOIN ONLY, by Jason's call on
 // 2026-09-16. An earlier pass also cut them before the fetch; it was removed

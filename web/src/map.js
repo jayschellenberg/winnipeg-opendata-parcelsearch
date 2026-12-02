@@ -12,6 +12,8 @@
 
 import { DIMS_MIN_ZOOM, dimsSideFilter } from './lib/dimensionLabels.js';
 import { addMlsAreaLayers, mlsAreaHtml } from './lib/mlsAreas.js';
+import { addFloodLayers } from './lib/floodOverlay.js';
+import { addUnitLabelLayers } from './lib/unitLabels.js';
 import { loadMlsAreaLookup, mlsAreaAt } from './lib/mlsAreaLookup.js';
 import { addMultiFamilyLayers, MF_MIN_DU } from './lib/multiFamily.js';
 import maplibregl from 'maplibre-gl';
@@ -667,7 +669,9 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
     console.error('[map error]', e?.error?.message || e, e);
   });
 
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  // Half-step zoom buttons (ported from Manitoba): a whole level is too
+  // coarse between "the block" and "the lot".
+  map.addControl(new FineZoomControl(), 'top-right');
   // "Use my location": flies to the GPS fix, follows the user, and hands
   // the fix to main.js once so it can switch on the citywide parcel
   // fabric and tuck the phone sheet away.
@@ -2330,6 +2334,11 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
 
       // MLS area boundaries (lib/mlsAreas.js, shared with the Manitoba app).
       addMlsAreaLayers(map);
+      // Flood overlays and Unit Labels (ported from the Manitoba app). Flood
+      // extents are large background washes, so they sit under the citywide
+      // parcels and everything a search draws.
+      addFloodLayers(map, { beforeId: 'citywide-parcels-fill' });
+      addUnitLabelLayers(map, { footprintBeforeId: 'zoning-fill' });
       // Load the areas now, overlay on or off, so every parcel popup can
       // name its MLS area (lib/mlsAreaLookup.js).
       loadMlsAreaLookup();
@@ -5986,4 +5995,78 @@ export function setResultPin(map, points) {
   }
   map._resultPinOn = on;
   applyAssessFillOpacity(map);
+}
+
+const FINE_ZOOM_STEP = 0.5;
+
+/**
+ * Zoom + / - buttons with a configurable step, replacing MapLibre's
+ * NavigationControl (whose zoom step is fixed at ±1 and not exposed as
+ * an option). Reuses the stock control's class names so it inherits the
+ * native +/- icon styling and sits identically in the control stack;
+ * only the per-click increment differs.
+ *
+ * Buttons disable at the map's min / max zoom, mirroring NavigationControl,
+ * so a click at the limit isn't a silent no-op.
+ */
+class FineZoomControl {
+  constructor({ step = FINE_ZOOM_STEP } = {}) {
+    this._step = step;
+    this._onZoom = () => this._updateDisabled();
+  }
+
+  onAdd(map) {
+    this._map = map;
+    this._container = document.createElement('div');
+    this._container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+
+    this._zoomIn = this._button('maplibregl-ctrl-zoom-in', 'Zoom in', () => this._zoomBy(this._step));
+    this._zoomOut = this._button('maplibregl-ctrl-zoom-out', 'Zoom out', () => this._zoomBy(-this._step));
+    this._container.appendChild(this._zoomIn);
+    this._container.appendChild(this._zoomOut);
+
+    map.on('zoom', this._onZoom);
+    this._updateDisabled();
+    return this._container;
+  }
+
+  onRemove() {
+    this._map?.off('zoom', this._onZoom);
+    this._container?.remove();
+    this._map = undefined;
+  }
+
+  _button(cls, label, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    // Stock control class name (maplibregl-ctrl-zoom-in / -zoom-out) so
+    // the glyph and hover styling come from MapLibre's own stylesheet.
+    btn.className = cls;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    // The stock control renders its glyph via this inner span's
+    // background-image; reusing the class gives us the same + / - icon.
+    const icon = document.createElement('span');
+    icon.className = 'maplibregl-ctrl-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    btn.appendChild(icon);
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  _zoomBy(delta) {
+    if (!this._map) return;
+    // easeTo clamps to the map's min/max zoom on its own; the short
+    // duration keeps the step feeling like a button press, not a fly-to.
+    this._map.easeTo({ zoom: this._map.getZoom() + delta, duration: 200 });
+  }
+
+  _updateDisabled() {
+    if (!this._map) return;
+    const z = this._map.getZoom();
+    // A tiny epsilon so floating-point drift at the exact limit doesn't
+    // leave a button enabled that can't actually move.
+    this._zoomIn.disabled = z >= this._map.getMaxZoom() - 1e-6;
+    this._zoomOut.disabled = z <= this._map.getMinZoom() + 1e-6;
+  }
 }

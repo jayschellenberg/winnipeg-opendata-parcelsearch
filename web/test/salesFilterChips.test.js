@@ -19,6 +19,7 @@ function defaults(overrides = {}) {
     priceLow: '', priceHigh: '', sizeLow: '', sizeHigh: '', streetName: '',
     farFlungKm: '', farFlungExclude: false, n1: 'any',
     yearLow: '', yearHigh: '', bldgLow: '', bldgHigh: '',
+    ppsfLow: '', ppsfHigh: '', groupSize: 'any', condo: 'any', saleAsmtMax: '',
     ...overrides,
   };
 }
@@ -88,6 +89,18 @@ test('chips come out in control order, top of the disclosure to bottom', () => {
   }));
   assert.deepEqual(keys(chips), ['price', 'size', 'street', 'farFlung', 'n1']);
   assert.ok(chips.every((c) => c.active));
+});
+
+test('refine filters chip in control order, between Street and Far-Flung', () => {
+  const chips = salesFilterChips(defaults({
+    n1: 'matched', saleAsmtMax: '125', condo: 'exclude', groupSize: 'single',
+    ppsfLow: '5', ppsfHigh: '40', streetName: 'A',
+  }));
+  assert.deepEqual(keys(chips), ['street', 'ppsf', 'groupSize', 'condo', 'saleAsmtMax', 'n1']);
+  assert.equal(chips[1].label, '$/Lot SF $5–$40');
+  assert.equal(chips[4].label, 'Sale/Asmt ≤ 125%');
+  assert.ok(chips.every((c) => c.active));
+  assert.deepEqual(salesFilterChips(defaults({ saleAsmtMax: '0', condo: 'junk', groupSize: '' })), []);
 });
 
 test('salesFilterChipText joins the labels with a middot', () => {

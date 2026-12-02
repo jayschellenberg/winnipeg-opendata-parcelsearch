@@ -30,6 +30,12 @@
 // be combined in one SoQL where-clause.
 
 import { fetchMlsAreas, setMlsAreasData, setMlsAreasVisible } from './lib/mlsAreas.js';
+import { FLOOD_GROUPS } from './lib/flood.js';
+import { keyColumnIndexes, pickColumns, provenanceCsvLines, sourceNote } from './lib/csvExtras.js';
+import { snapshotRows, snapshotBarsSvg, snapshotSummary } from './lib/snapshotValues.js';
+import { fetchRollSnapshots, fetchRollNeighbourhood } from './lib/snapshotHistory.js';
+import { fetchFloodOverlay, setFloodData, setFloodVisible, floodLegendRows } from './lib/floodOverlay.js';
+import { setUnitLabelsVisible } from './lib/unitLabels.js';
 import {
   MF_MIN_DU, clampMinDu as clampMfMinDu, mfLegendSteps, setMultiFamilyVisible, setMultiFamilyMinDu,
 } from './lib/multiFamily.js';
@@ -184,6 +190,8 @@ import {
   passesRadiusFilter,
   csvGroupSaleType, passesPreJoinSaleTypeFilter,
   saleBuildingSf, saleYearBuilt, passesRange,
+  condoSaleGroups, passesCondoFilter, passesGroupSizeFilter, passesSaleToAsmtCap,
+  rateOutlierBounds,
 } from './lib/salesFilters.js';
 import {
   assignCategoryColors, colorForSlot, legendRows,
@@ -213,7 +221,7 @@ import {
 // render functions and never need to be imported here.
 import { stripZoningCode, formatPct, formatDollars, formatCoord } from './lib/cells.js';
 import { openPermitsDialog } from './permitsDialog.js';
-import { showBuildStamp } from './lib/buildStamp.js';
+import { showBuildStamp, buildStampText } from './lib/buildStamp.js';
 import {
   obliqueViewerUrl, viewerWindowFeatures, grabDisplayFrame, captureErrorMessage,
   surfaceWarning, heldForSubject, obliqueFileBase, obliqueListingNote, OBLIQUE_CREDIT,
@@ -287,6 +295,17 @@ const $newPlansLotsMin      = document.getElementById('new-plans-lots-min');
 const $newPlansLotsMax      = document.getElementById('new-plans-lots-max');
 const $newPlansYears        = document.getElementById('new-plans-years');
 const $mlsToggle            = document.getElementById('mls-toggle');
+const $floodDfaToggle = document.getElementById('flood-dfa-toggle');
+const $floodSmaToggle = document.getElementById('flood-sma-toggle');
+const $floodF200Toggle = document.getElementById('flood-f200-toggle');
+const $floodHistToggle = document.getElementById('flood-hist-toggle');
+const $floodCorridorToggle = document.getElementById('flood-corridor-toggle');
+const $unitLabelsToggle     = document.getElementById('unit-labels-toggle');
+const $floodLegend          = document.getElementById('flood-legend');
+// Flood groups whose file has been fetched this session. A Set, not a
+// flag per group: the five toggles share one handler.
+const floodLoaded = new Set();
+const FLOOD_BUTTONS = { dfa: $floodDfaToggle, sma: $floodSmaToggle, f200: $floodF200Toggle, hist: $floodHistToggle, corridor: $floodCorridorToggle };
 const $transitToggle        = document.getElementById('transit-toggle');
 const $neighbourhoodsToggle = document.getElementById('neighbourhoods-toggle');
 const $streetsToggle        = document.getElementById('streets-toggle');
@@ -881,6 +900,12 @@ for (const el of [$redevYears, $redevHomes]) if (el) el.addEventListener('change
 for (const el of [$newPlansLotsMin, $newPlansLotsMax]) if (el) el.addEventListener('change', onNewPlansLotsChange);
 if ($newPlansYears) $newPlansYears.addEventListener('change', onNewPlansLotsChange);
 if ($mlsToggle) $mlsToggle.addEventListener('click', toggleMls);
+$floodDfaToggle?.addEventListener('click', () => toggleFlood('dfa'));
+$floodSmaToggle?.addEventListener('click', () => toggleFlood('sma'));
+$floodF200Toggle?.addEventListener('click', () => toggleFlood('f200'));
+$floodHistToggle?.addEventListener('click', () => toggleFlood('hist'));
+$floodCorridorToggle?.addEventListener('click', () => toggleFlood('corridor'));
+$unitLabelsToggle?.addEventListener('click', toggleUnitLabels);
 if ($transitToggle) $transitToggle.addEventListener('click', toggleTransit);
 if ($neighbourhoodsToggle) $neighbourhoodsToggle.addEventListener('click', cycleNeighbourhoods);
 if ($streetsToggle) $streetsToggle.addEventListener('click', toggleStreets);
@@ -1111,6 +1136,15 @@ if ($locationMapModal) {
 // Alt+C: copy the current map view to the clipboard, no panel. e.code so a
 // non-QWERTY layout still finds it; skipped while a dialog is open.
 document.addEventListener('keydown', (e) => {
+  // Ctrl/Cmd+K: jump to the active tab's first search field (ported from
+  // Manitoba). On a phone the sheet is raised first so the field is seen.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK'
+      && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    ensureSheetVisible();
+    setActiveTab(getActiveTab(), { skipFocus: false });
+    return;
+  }
   if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyC'
       && !document.querySelector('dialog[open]')) {
     e.preventDefault();
@@ -1393,6 +1427,11 @@ function readSalesFilterState() {
     farFlungKm: v('far-flung-km'),
     farFlungExclude: !!document.getElementById('far-flung-exclude')?.checked,
     n1: v('sales-n1-filter'),
+    ppsfLow: v('sales-ppsf-low'),
+    ppsfHigh: v('sales-ppsf-high'),
+    groupSize: v('sales-groupsize-filter'),
+    condo: v('sales-condo-filter'),
+    saleAsmtMax: v('sale-asmt-max'),
 
   };
 }
@@ -1622,6 +1661,7 @@ function captureUrlState() {
     secondaryPlansToggle: false, infillToggle: false, mallsCorridorsToggle: false,
     airportToggle: false, transitWalkshedToggle: false, districtPlannersToggle: false,
     transitToggle: false, contamToggle: false, mlsToggle: false, dimensionsToggle: false,
+    floodDfaToggle: false, floodSmaToggle: false, floodF200Toggle: false, floodHistToggle: false, floodCorridorToggle: false, unitLabelsToggle: false,
     streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, redevToggle: false,
   };
   const buttons = {
@@ -1634,6 +1674,7 @@ function captureUrlState() {
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
+    floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
     newPlansToggle: $newPlansToggle, redevToggle: $redevToggle,
   };
@@ -1745,6 +1786,7 @@ function applyUrlState(state) {
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
+    floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
     newPlansToggle: $newPlansToggle, redevToggle: $redevToggle,
   };
@@ -1857,6 +1899,7 @@ for (const btn of [
   $neighbourhoodsToggle,
   $streetsToggle,
   $contamToggle, $mlsToggle, $dimensionsToggle,
+  $floodDfaToggle, $floodSmaToggle, $floodF200Toggle, $floodHistToggle, $floodCorridorToggle, $unitLabelsToggle,
   $publicNoticesToggle, $newPlansToggle, $redevToggle,
 ]) {
   if (btn) btn.addEventListener('click', queueUrlWrite);
@@ -2317,6 +2360,73 @@ async function toggleZoning() {
 // CSV (filtered to Winnipeg) on first toggle, then caches the FC
 // in IndexedDB for 7 days. Toggle is purely a layer-visibility flip
 // after the first load. Mirrors the toggleTraffic pattern.
+// Flood overlays (ported from the Manitoba app). Each group is a static
+// same-origin file fetched on first toggle, then a visibility flip. The
+// button's own aria-pressed is the state.
+async function toggleFlood(key) {
+  const btn = FLOOD_BUTTONS[key];
+  if (!btn) return;
+  const label = FLOOD_GROUPS.find((g) => g.key === key)?.label || 'Flood';
+  const on = btn.getAttribute('aria-pressed') !== 'true';
+  const paint = (v) => {
+    btn.setAttribute('aria-pressed', String(v));
+    btn.classList.toggle('active', v);
+    renderFloodLegend();
+  };
+  paint(on);
+  await mapReady;
+  if (on && !floodLoaded.has(key)) {
+    const text = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Loading...';
+    try {
+      setFloodData(map, key, await fetchFloodOverlay(key));
+      floodLoaded.add(key);
+    } catch (err) {
+      console.warn(`${label} overlay failed`, err);
+      paint(false);
+      setFloodVisible(map, key, false);
+      return;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = text;
+    }
+  }
+  setFloodVisible(map, key, btn.getAttribute('aria-pressed') === 'true');
+}
+
+function renderFloodLegend() {
+  if (!$floodLegend) return;
+  const active = Object.entries(FLOOD_BUTTONS)
+    .filter(([, b]) => b?.getAttribute('aria-pressed') === 'true').map(([k]) => k);
+  const rows = floodLegendRows(active);
+  $floodLegend.replaceChildren();
+  $floodLegend.hidden = rows.length === 0;
+  if (!rows.length) return;
+  const title = document.createElement('strong');
+  title.textContent = 'Flood zones';
+  const ul = document.createElement('ul');
+  for (const r of rows) {
+    const li = document.createElement('li');
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    sw.style.background = r.color;
+    li.append(sw, document.createTextNode(r.text));
+    ul.appendChild(li);
+  }
+  $floodLegend.append(title, ul);
+}
+
+// Unit Labels (ported from the Manitoba app): Esri Canada unit numbers and
+// building footprints. Vector tiles, nothing to fetch.
+async function toggleUnitLabels() {
+  const on = $unitLabelsToggle.getAttribute('aria-pressed') !== 'true';
+  $unitLabelsToggle.setAttribute('aria-pressed', String(on));
+  $unitLabelsToggle.classList.toggle('active', on);
+  await mapReady;
+  setUnitLabelsVisible(map, on);
+}
+
 // MLS Areas overlay (lib/mlsAreas.js, shared with the Manitoba app): a
 // static same-origin file fetched on first toggle, then a visibility flip.
 async function toggleMls() {
@@ -4559,6 +4669,18 @@ function renderTable(rows) {
       valueHeader.textContent = 'Assessment';
     }
   }
+  // Outlier highlight (ported from Manitoba): a sale whose $/Lot SF is more
+  // than two standard deviations from the mean of everything shown. Each
+  // sale counts once, however many parcels it has. Property rows carry no
+  // rate, so the bounds come back null and nothing is marked.
+  const outlierBounds = (() => {
+    const bySale = new Map();
+    for (const r of shown) {
+      const ap = r.assess?.properties;
+      if (ap?._pricePerSf != null) bySale.set(String(ap._saleInstrument ?? bySale.size), ap._pricePerSf);
+    }
+    return rateOutlierBounds([...bySale.values()]);
+  })();
   const frag = document.createDocumentFragment();
   for (let sortedIdx = 0; sortedIdx < sorted.length; sortedIdx++) {
     // Draw cap. One <tr> per row with no virtualization means a full
@@ -4648,6 +4770,11 @@ function renderTable(rows) {
       cell.dataset.col = col.key;
       for (const cls of columnCellClasses(col)) cell.classList.add(cls);
       tr.appendChild(cell);
+    }
+    if (outlierBounds && a._pricePerSf != null
+      && (a._pricePerSf < outlierBounds.lo || a._pricePerSf > outlierBounds.hi)) {
+      tr.classList.add('outlier');
+      tr.title = `Outlier: $/Lot SF is more than 2 standard deviations from the mean of the sales shown ($${outlierBounds.mean.toFixed(2)}).`;
     }
     // Row selection: the registry cell ships ticked; the state is ours.
     if (!rowIsSelected(row)) {
@@ -4750,6 +4877,35 @@ function wireRowSelection() {
 // Phase 5: populate the parcel-summary card from a clicked row's
 // assessment + survey property objects. Hidden card -> visible;
 // verify-this checklist persists per-roll to localStorage.
+// The card's History row (ported from the Manitoba card): the roll's total
+// assessed value at each semi-annual snapshot and today, as a strip of
+// bars. Two small fetches per parcel (its neighbourhood, then that
+// neighbourhood's snapshot files, which the browser caches); the row stays
+// hidden when there is nothing to compare or the card has moved on.
+async function fillSummaryAssessmentHistory(a) {
+  const $row = document.getElementById('ps-asmt-hist-row');
+  const $dd = document.getElementById('ps-asmt-hist');
+  if (!$row || !$dd) return;
+  $row.hidden = true;
+  $dd.replaceChildren();
+  const roll = a?.roll_number;
+  if (!roll) return;
+  try {
+    const found = await fetchRollSnapshots(roll, await fetchRollNeighbourhood(roll));
+    if (parcelSummaryRecord !== a) return;
+    const rows = snapshotRows(found, { total: a.total_assessed_value, year: a.current_assessment_year });
+    if (rows.length < 2) return;
+    $dd.innerHTML = snapshotBarsSvg(rows, { width: 220, height: 36 });
+    const note = document.createElement('div');
+    note.className = 'ps-hist-note';
+    note.textContent = snapshotSummary(rows);
+    $dd.appendChild(note);
+    $row.hidden = false;
+  } catch (err) {
+    console.warn('assessment history strip failed', err);
+  }
+}
+
 function showParcelSummary(a, s) {
   if (!$parcelSummary) return;
   const roll = a?.roll_number ?? s?.roll_number ?? '';
@@ -4809,6 +4965,8 @@ function showParcelSummary(a, s) {
       });
     }
   }
+
+  fillSummaryAssessmentHistory(a);
 
   // Verify-this checklist: restore the saved ticks for this roll,
   // and persist on change. Storage key includes the roll so each
@@ -4891,15 +5049,39 @@ function setExportEnabled(enabled) {
   if ($salesExport) $salesExport.disabled = !enabled;
 }
 
-function exportCsv() {
-  if (!currentRows.length) return;
+// Which columns a sales export writes (ported from Manitoba). Remembered
+// per browser; Full details is the default because that is what this
+// button has always written.
+const EXPORT_SCOPE_KEY = 'wps-export-scope';
+function exportScope() {
+  const el = document.getElementById('export-scope');
+  return el?.value === 'key' ? 'key' : 'full';
+}
+{
+  const el = document.getElementById('export-scope');
+  if (el) {
+    try { if (localStorage.getItem(EXPORT_SCOPE_KEY) === 'key') el.value = 'key'; } catch { /* storage off */ }
+    el.addEventListener('change', () => {
+      try { localStorage.setItem(EXPORT_SCOPE_KEY, exportScope()); } catch { /* storage off */ }
+    });
+  }
+}
+
+/**
+ * Write the CSV. With no argument (or a click event) it exports the ticked
+ * rows of the grid; with an array it exports exactly those rows, which is
+ * how the parcel card's Export Selected writes one parcel.
+ */
+function exportCsv(explicitRows) {
+  const single = Array.isArray(explicitRows);
+  if (!single && !currentRows.length) return;
   // Unticked rows leave the spreadsheet. Say so BEFORE writing the file —
   // an export that silently holds fewer rows than the grid shows is the
   // failure shape row selection could otherwise introduce, and the
   // recipient of the CSV has no way to notice.
-  const culled = deselectedCount(currentRows);
+  const culled = single ? 0 : deselectedCount(currentRows);
   if (culled > 0 && !confirmCulledExport(culled, currentRows.length, 'CSV export')) return;
-  const exportRows = currentRows.filter(rowIsSelected);
+  const exportRows = single ? explicitRows : currentRows.filter(rowIsSelected);
   if (!exportRows.length) return;
   // Schema + row extractors come from the columns registry — drives the
   // header order and adds the sales-mode columns to the export when sales
@@ -4908,12 +5090,26 @@ function exportCsv() {
   // The "#" column joins the export only when the set is actually
   // numbered — that's when it's the key tying the spreadsheet to the map
   // exhibit. Otherwise the export keeps the schema it has always had.
-  const { headers, cells } = csvSchemaForMode(mode, { numbering: numberingOn && numberable });
-  const lines = [headers.map(csvCell).join(',')];
+  const { headers, cells } = csvSchemaForMode(mode, { numbering: !single && numberingOn && numberable });
+  // Key fields: sales exports of the grid only. One parcel always gets
+  // every column.
+  const scope = mode === 'sales' && !single ? exportScope() : 'full';
+  const keep = scope === 'key' ? keyColumnIndexes(headers).idx : null;
+  const shape = (row) => (keep ? pickColumns(row, keep) : row);
+  const stamp = typeof __APP_COMMIT__ !== 'undefined'
+    ? buildStampText(__APP_COMMIT__, typeof __APP_BUILD_TIME__ !== 'undefined' ? __APP_BUILD_TIME__ : null).text
+    : '';
+  // Provenance first: what the file is, when it was made and from what,
+  // so a CSV found in a workfile a year on still says where it came from.
+  const lines = provenanceCsvLines({
+    generated: `${today()} ${new Date().toTimeString().slice(0, 5)}`, mode, rows: exportRows.length, culled, scope, single,
+    build: stamp && stamp !== 'dev' ? stamp : '',
+  }).map(csvCell);
+  lines.push(shape(headers).map(csvCell).join(','));
   for (const row of exportRows) {
     const s = row.survey?.properties || {};
     const a = row.assess?.properties || {};
-    lines.push(cells.map((extract) => csvCell(extract(a, s) ?? '')).join(','));
+    lines.push(shape(cells.map((extract) => extract(a, s) ?? '')).map(csvCell).join(','));
   }
   // BOM so Excel picks up UTF-8 correctly.
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], {
@@ -4922,12 +5118,36 @@ function exportCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `winnipeg-parcels-${nowStamp()}.csv`;
+  const roll = single ? (exportRows[0]?.assess?.properties?.roll_number || '') : '';
+  a.download = single && roll ? `winnipeg-parcel-${roll}-${nowStamp()}.csv` : `winnipeg-parcels-${nowStamp()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+// Parcel card: Export Selected and Copy Source Note (ported from Manitoba).
+// The card's record is matched back to its grid row so the export carries
+// the survey side too; a parcel no longer in the grid exports on its own.
+document.getElementById('ps-export-selected')?.addEventListener('click', () => {
+  const a = parcelSummaryRecord;
+  if (!a) return;
+  const row = currentRows.find((r) => r.assess?.properties === a) || { assess: { properties: a }, survey: null };
+  exportCsv([row]);
+});
+document.getElementById('ps-copy-source')?.addEventListener('click', async (e) => {
+  const a = parcelSummaryRecord;
+  if (!a) return;
+  const btn = e.currentTarget;
+  const text = sourceNote({ roll: a.roll_number, address: properCaseAddress(a.full_address), date: today() });
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+  } catch {
+    btn.textContent = 'Copy failed';
+  }
+  setTimeout(() => { btn.textContent = 'Copy Source Note'; }, 1500);
+});
 
 function csvCell(value) {
   if (value == null) return '';
@@ -6071,7 +6291,63 @@ function parcelPackFrames() {
   });
 }
 
+// ---------- Aerial Pack ----------
+//
+// Ported from the Manitoba app (2026-12-02): one close-up aerial per result,
+// for a comparables addendum. A property search gets one image per parcel;
+// a sales search gets one per SALE, every parcel of the sale on the same
+// image. Built by the Parcel Pack's own machinery (runParcelPack with
+// aerialOnly), so framing, credit, scale bar and the review pop-up match.
+const AERIAL_PACK_LABEL = '🛰️ Aerial Pack (ZIP)';
+// One capture each, but an aerial PNG runs to several MB and all are held
+// in memory until the ZIP is built.
+const AERIAL_PACK_MAX = 60;
+const AERIAL_PACK_TITLE_ON = 'One close-up aerial per result: per parcel for a property search, per sale '
+  + '(all its parcels on one image) for a sales search. Newest City aerial, else satellite; 1950 × 1050 PNG with '
+  + 'credit, scale bar and north arrow, the parcel highlighted. Unticked rows are left out.';
+const AERIAL_PACK_TITLE_OFF = 'Needs at least one result with a parcel outline. Search for properties or load sales first.';
+
+/** The Aerial Pack's subjects: arrays of assessment features, one per image. */
+function aerialPackSets() {
+  if (!document.body.classList.contains('sales-mode')) return parcelPackFrames().map((f) => f.members);
+  const bySale = new Map();
+  for (const r of currentRows || []) {
+    if (!rowIsSelected(r)) continue;
+    const f = r.assess?.geometry ? r.assess : null;
+    if (!f || !/Polygon$/.test(f.geometry.type || '')) continue;
+    const key = String(f.properties?._saleInstrument ?? f.properties?.roll_number ?? '');
+    if (!bySale.has(key)) bySale.set(key, []);
+    const members = bySale.get(key);
+    const roll = String(f.properties?.roll_number ?? '');
+    if (!members.some((m) => String(m.properties?.roll_number ?? '') === roll)) members.push(f);
+  }
+  return [...bySale.values()];
+}
+
+function updateAerialPackButton() {
+  const btn = document.getElementById('aerial-pack-btn');
+  if (!btn || parcelPackRunning) return;
+  const off = aerialPackSets().length < 1;
+  btn.disabled = off;
+  btn.classList.toggle('is-empty', off);
+  btn.title = off ? AERIAL_PACK_TITLE_OFF : AERIAL_PACK_TITLE_ON;
+}
+
+function handleAerialPack() {
+  if (parcelPackRunning) { parcelPackAbort = true; return; } // second click cancels
+  if (captureInFlight || $addendaPackBtn?.disabled) return;
+  const sets = aerialPackSets();
+  if (!sets.length) return;
+  if (sets.length > AERIAL_PACK_MAX) {
+    window.alert(`The aerial pack builds up to ${AERIAL_PACK_MAX} images at a time and there are ${sets.length} in the results. `
+      + 'Narrow the search, or untick rows in the grid, and try again.');
+    return;
+  }
+  runParcelPack(sets, { aerialOnly: true }).catch(parcelPackFailed);
+}
+
 function updateParcelPackButton() {
+  updateAerialPackButton();
   const btn = document.getElementById('parcel-pack-btn');
   if (!btn || parcelPackRunning) return;
   const off = parcelPackFrames().length < 2;
@@ -6084,6 +6360,7 @@ function wireParcelPack() {
   const btn = document.getElementById('parcel-pack-btn');
   const modal = document.getElementById('parcel-pack-modal');
   if (btn) btn.addEventListener('click', handleParcelPack);
+  document.getElementById('aerial-pack-btn')?.addEventListener('click', handleAerialPack);
   if (modal) {
     for (const el of modal.querySelectorAll('[data-close]')) el.addEventListener('click', () => modal.close());
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
@@ -6201,12 +6478,13 @@ function surveyLotsFor(members) {
 }
 
 /** Capture the three maps for each member list and download the ZIP. */
-async function runParcelPack(sets) {
-  const btn = document.getElementById('parcel-pack-btn');
+async function runParcelPack(sets, { aerialOnly = false } = {}) {
+  const btn = document.getElementById(aerialOnly ? 'aerial-pack-btn' : 'parcel-pack-btn');
   if (!btn || parcelPackRunning || captureInFlight || !sets.length) return;
+  const packName = aerialOnly ? 'Aerial Pack' : 'Parcel Pack';
   parcelPackRunning = true;
   parcelPackAbort = false;
-  btn.textContent = 'Parcel Pack: starting…';
+  btn.textContent = `${packName}: starting…`;
   if ($addendaPackBtn) $addendaPackBtn.disabled = true;
   await mapReady;
   const camera = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
@@ -6216,11 +6494,11 @@ async function runParcelPack(sets) {
   const citywideWas = citywideParcelsEnabled;
   const zoningWas = zoningMode;
   const withLegend = captureLegendWanted() && anyLegendVisible();
-  const total = sets.length * 3;
+  const total = sets.length * (aerialOnly ? 1 : 3);
   let n = 0;
   const step = () => {
     if (parcelPackAbort) throw new DOMException('Parcel pack cancelled', 'AbortError');
-    btn.textContent = `Parcel Pack ${++n}/${total}… (click to cancel)`;
+    btn.textContent = `${packName} ${++n}/${total}… (click to cancel)`;
   };
   // One subject on the map at a time: its parcels are the only highlight
   // and the only ones dimensioned.
@@ -6248,25 +6526,27 @@ async function runParcelPack(sets) {
     // two basemap changes for the whole pack instead of two per parcel.
     await setAddendaMarks({ pin: false, numbers: false, dims: false });
     if (zoningMode !== 'off') await cycleZoningTo('off');
-    await setCitywideParcels(true);
-    for (const s of subjects) {
-      step();
-      setSubject(s);
+    if (!aerialOnly) {
+      await setCitywideParcels(true);
+      for (const s of subjects) {
+        step();
+        setSubject(s);
+        setDimensionsVisible(map, false);
+        keep(s, 'site-map', await captureAddendaView(s.bounds, 'streets',
+          { withLegend, cornerLabel: 'Site Map — Assessment Parcels' }));
+        step();
+        setDimensionsVisible(map, true);
+        keep(s, 'site-map-dimensions', await captureAddendaView(s.bounds, 'streets',
+          { withLegend, cornerLabel: 'Site Map — Assessment Parcels',
+            scaleNote: 'Not a legal survey - site dimensions are approximate' }));
+      }
       setDimensionsVisible(map, false);
-      keep(s, 'site-map', await captureAddendaView(s.bounds, 'streets',
-        { withLegend, cornerLabel: 'Site Map — Assessment Parcels' }));
-      step();
-      setDimensionsVisible(map, true);
-      keep(s, 'site-map-dimensions', await captureAddendaView(s.bounds, 'streets',
-        { withLegend, cornerLabel: 'Site Map — Assessment Parcels',
-          scaleNote: 'Not a legal survey - site dimensions are approximate' }));
+      await setCitywideParcels(citywideWas);
     }
-    setDimensionsVisible(map, false);
-    await setCitywideParcels(citywideWas);
     for (const s of subjects) {
       step();
       setSubject(s);
-      keep(s, 'aerial-close', await captureAddendaView(s.bounds, aerialKey,
+      keep(s, aerialOnly ? 'aerial' : 'aerial-close', await captureAddendaView(s.bounds, aerialKey,
         { withLegend, cornerLabel: 'Aerial View — Close-up (Subject Highlighted)' }));
     }
   } catch (err) {
@@ -6285,10 +6565,10 @@ async function runParcelPack(sets) {
     parcelPackRunning = false;
     parcelPackAbort = false;
     if ($addendaPackBtn) $addendaPackBtn.disabled = false;
-    btn.innerHTML = PARCEL_PACK_LABEL;
+    btn.innerHTML = aerialOnly ? AERIAL_PACK_LABEL : PARCEL_PACK_LABEL;
     updateParcelPackButton();
   }
-  if (cancelled) { setCount('Parcel pack cancelled.'); return; }
+  if (cancelled) { setCount(`${packName} cancelled.`); return; }
   const attribEl = $mapEl.querySelector('.maplibregl-ctrl-attrib-inner') || $mapEl.querySelector('.maplibregl-ctrl-attrib');
   const credit = attribEl ? attribEl.innerText.replace(/\s+/g, ' ').trim() : '';
   const stamp = localDateStamp();
@@ -6300,7 +6580,20 @@ async function runParcelPack(sets) {
       + `${addr.length ? `, ${addr.slice(0, 3).join('; ')}` : ''}`
       + `${rolls.length > 1 ? ` (${rolls.length} parcels on one set of maps)` : ''}`;
   };
-  const readme = [
+  const readme = aerialOnly ? [
+    `Winnipeg Parcel Search — aerial pack, ${stamp}`,
+    '',
+    `${subjects.length} aerial${subjects.length === 1 ? '' : 's'}, one per ${document.body.classList.contains('sales-mode') ? 'sale (every parcel of the sale on one image)' : 'parcel'}:`,
+    `  -aerial.png   ${aerialName}, close-up, the parcel${document.body.classList.contains('sales-mode') ? 's' : ''} highlighted`,
+    '',
+    ...subjects.map(describe).map((l) => l.replace('-*.png', '-aerial.png')),
+    '',
+    `Every image is ${CAPTURE_W} x ${CAPTURE_H} px (6.5 x 3.5 in at 300 dpi) with a scale bar (measured at the map centre)`,
+    'and a north arrow.',
+    ...(stale.length ? ['', `Still loading when captured (rebuild if the imagery looks incomplete): ${stale.join(', ')}`] : []),
+    ...(credit ? ['', `Map data: ${credit}`] : []),
+    '',
+  ].join('\r\n') : [
     `Winnipeg Parcel Search — parcel pack, ${stamp}`,
     '',
     `${subjects.length} set${subjects.length === 1 ? '' : 's'} of three maps, each framed on its parcel and the lots adjoining it:`,
@@ -6318,9 +6611,11 @@ async function runParcelPack(sets) {
   ].join('\r\n');
   const files = subjects.flatMap((s) => s.files);
   files.push({ name: 'README.txt', data: new TextEncoder().encode(readme) });
-  const zipName = `${packFileStem(sets.flat())}parcel-pack-${stamp}.zip`;
-  openPackReview({ title: 'Parcel Pack', files, zipName, stale });
-  setCount(`Built ${total} parcel pack maps (${subjects.length} parcel set${subjects.length === 1 ? '' : 's'}): review them in the pop-up, then download.`);
+  const zipName = `${packFileStem(sets.flat())}${aerialOnly ? 'aerial' : 'parcel'}-pack-${stamp}.zip`;
+  openPackReview({ title: packName, files, zipName, stale });
+  setCount(aerialOnly
+    ? `Built ${total} aerial${total === 1 ? '' : 's'}: review them in the pop-up, then download.`
+    : `Built ${total} parcel pack maps (${subjects.length} parcel set${subjects.length === 1 ? '' : 's'}): review them in the pop-up, then download.`);
 }
 
 // ---------- Pack review ----------
@@ -7062,7 +7357,8 @@ function wireSalesTab() {
   // Sale/Asmt cap, vacant/improved, and the far-flung pair. All re-run
   // the analysis; the far-flung km field listens on 'input' too so the
   // tally tracks as you type rather than only on blur.
-  for (const id of ['vacant-improved', 'far-flung-exclude', 'far-flung-km']) {
+  for (const id of ['vacant-improved', 'far-flung-exclude', 'far-flung-km',
+    'sales-groupsize-filter', 'sales-condo-filter', 'sale-asmt-max']) {
     const el = document.getElementById(id);
     if (!el) continue;
     el.addEventListener('change', () => { if (salesData) runSalesAnalysis(); });
@@ -7126,7 +7422,8 @@ function wireSalesTab() {
   const $bldgLow  = document.getElementById('sales-bldg-low');
   const $bldgHigh = document.getElementById('sales-bldg-high');
   for (const el of [$sizeLow, $sizeHigh, $street, $priceLow, $priceHigh,
-    $yearLow, $yearHigh, $bldgLow, $bldgHigh]) {
+    $yearLow, $yearHigh, $bldgLow, $bldgHigh,
+    document.getElementById('sales-ppsf-low'), document.getElementById('sales-ppsf-high')]) {
     if (el) el.addEventListener('input', rerunSoon);
   }
 
@@ -8563,6 +8860,29 @@ async function runSalesAnalysis() {
     : afterYear.filter((f) => passesRange(saleBuildingSf(f), bldgLo, bldgHi));
   const bldgHidden = afterYear.length - afterBldg.length;
 
+  // Refine filters ported from the Manitoba app (2026-12-02): $/Lot SF
+  // range, parcels per sale, condo, Sale/Asmt cap. Post-join, like year
+  // and building size, because every one reads a figure only the join
+  // stamps. Condo is measured over the whole transaction (saleFc), for the
+  // reason vacancy is: a Category tick must not turn a condo sale into a
+  // non-condo one by removing its one condo row.
+  const ppsfLo = parseBound(document.getElementById('sales-ppsf-low')?.value);
+  const ppsfHi = parseBound(document.getElementById('sales-ppsf-high')?.value);
+  const groupSizeMode = document.getElementById('sales-groupsize-filter')?.value || 'any';
+  const condoMode = document.getElementById('sales-condo-filter')?.value || 'any';
+  const saleAsmtCap = parseBound(document.getElementById('sale-asmt-max')?.value);
+  const afterPpsf = (ppsfLo == null && ppsfHi == null)
+    ? afterBldg
+    : afterBldg.filter((f) => passesRange(f.properties._pricePerSf, ppsfLo, ppsfHi));
+  const ppsfHidden = afterBldg.length - afterPpsf.length;
+  const afterGroupSize = afterPpsf.filter((f) => passesGroupSizeFilter(f, groupSizeMode));
+  const groupSizeHidden = afterPpsf.length - afterGroupSize.length;
+  const condoGroups = condoMode === 'only' || condoMode === 'exclude' ? condoSaleGroups(saleFc.features) : null;
+  const afterCondo = condoGroups ? afterGroupSize.filter((f) => passesCondoFilter(f, condoMode, condoGroups)) : afterGroupSize;
+  const condoHidden = afterGroupSize.length - afterCondo.length;
+  const afterRefine = afterCondo.filter((f) => passesSaleToAsmtCap(f, saleAsmtCap));
+  const saleAsmtHidden = afterCondo.length - afterRefine.length;
+
   // Far-flung. The threshold MARKS; only the Exclude tick removes. The
   // span is a group property, so a flagged sale drops whole — never
   // part of one, which would silently corrupt its $/Lot SF.
@@ -8574,7 +8894,7 @@ async function runSalesAnalysis() {
   // collapses, clearing the very flag this exists to raise — and _farFlung
   // rides to the charts page, where "Drop far-flung" is on by default.
   const spanByGroup = groupSpreadKm(saleFc.features, featureCentroid, haversineKm);
-  for (const f of afterBldg) {
+  for (const f of afterRefine) {
     const span = spanByGroup.get(String(f.properties._saleInstrument ?? ''));
     f.properties._saleGroupSpanKm = span;
     f.properties._farFlung = isFarFlung(span, farFlungKm);
@@ -8582,13 +8902,13 @@ async function runSalesAnalysis() {
   // Tally off the PRE-exclusion set: counting what survived would report
   // "none flagged" at the moment six sales are being hidden.
   const flaggedSales = new Set(
-    afterBldg.filter((f) => f.properties._farFlung)
+    afterRefine.filter((f) => f.properties._farFlung)
       .map((f) => String(f.properties._saleInstrument ?? ''))
   ).size;
   const afterFarFlung = farFlungKm != null && farFlungExclude
-    ? afterBldg.filter((f) => !f.properties._farFlung)
-    : afterBldg;
-  const farFlungHidden = afterBldg.length - afterFarFlung.length;
+    ? afterRefine.filter((f) => !f.properties._farFlung)
+    : afterRefine;
+  const farFlungHidden = afterRefine.length - afterFarFlung.length;
   updateFarFlungCount(flaggedSales, farFlungKm, farFlungExclude);
 
   // Radius from the subject. Last, because it is the cut an appraiser
@@ -8682,6 +9002,10 @@ async function runSalesAnalysis() {
     (vacantHidden ? ` · ${vacantHidden} hidden by the ${SALE_TYPE_LABEL[vacantMode] || vacantMode} filter` : '') +
     (yearHidden ? ` · ${yearHidden} hidden by the year-built filter` : '') +
     (bldgHidden ? ` · ${bldgHidden} hidden by the building-size filter` : '') +
+    (ppsfHidden ? ` · ${ppsfHidden} hidden by the $/Lot SF filter` : '') +
+    (groupSizeHidden ? ` · ${groupSizeHidden} hidden by the parcels-per-sale filter` : '') +
+    (condoHidden ? ` · ${condoHidden} hidden by the condo filter` : '') +
+    (saleAsmtHidden ? ` · ${saleAsmtHidden} over the Sale/Asmt cap` : '') +
     (farFlungHidden ? ` · ${farFlungHidden} far-flung excluded` : '') +
     // Loud when the radius is set but can't run: the user typed a limit
     // and it is doing nothing, which is the one radius state they cannot

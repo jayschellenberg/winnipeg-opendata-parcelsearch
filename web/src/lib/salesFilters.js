@@ -781,3 +781,69 @@ export function passesPreJoinSaleTypeFilter(sale, verdicts, mode) {
   if (v == null) return true;
   return v === mode;
 }
+
+/* ------------------------------------------------------------------
+ * Refine filters (ported from the Manitoba app, 2026-12-02).
+ *
+ * All four are SALE properties, so each is read off the whole
+ * transaction: a condo sale is one where any parcel carries a
+ * condominium use code, and the group size is the instrument's own
+ * parcel count, not what survived the filters above.
+ * ------------------------------------------------------------------ */
+
+/** True for the assessor's condominium use codes (CNRES, CNCOM, CNVAC ...). */
+export function isCondoUseCode(code) {
+  return bareUseCode(code).startsWith('CN');
+}
+
+/** Instruments with at least one condominium-coded parcel. */
+export function condoSaleGroups(features) {
+  const out = new Set();
+  for (const f of features || []) {
+    if (isCondoUseCode(saleUseCodeOf(f))) out.add(String(f?.properties?._saleInstrument ?? ''));
+  }
+  return out;
+}
+
+/** mode: 'only' keeps condo sales, 'exclude' drops them, anything else is off. */
+export function passesCondoFilter(feature, mode, condoGroups) {
+  if (mode !== 'only' && mode !== 'exclude') return true;
+  const isCondo = !!condoGroups?.has?.(String(feature?.properties?._saleInstrument ?? ''));
+  return mode === 'only' ? isCondo : !isCondo;
+}
+
+/**
+ * mode: 'single' keeps one-parcel sales, 'multi' keeps sales of two or
+ * more, anything else is off. A row with no group size counts as single,
+ * as in Manitoba: it was never grouped with anything.
+ */
+export function passesGroupSizeFilter(feature, mode) {
+  if (mode !== 'single' && mode !== 'multi') return true;
+  const isMulti = Number(feature?.properties?._saleGroupSize) > 1;
+  return mode === 'multi' ? isMulti : !isMulti;
+}
+
+/**
+ * Cap on Sale/Asmt, in PERCENT (Winnipeg's _saleToAsmt is price / assessment
+ * x 100; Manitoba's cap is a plain ratio, so its 1.25 is 125 here).
+ * A sale with no ratio passes: it has no assessment to be out of line with.
+ */
+export function passesSaleToAsmtCap(feature, capPct) {
+  if (capPct == null || !Number.isFinite(capPct) || capPct <= 0) return true;
+  const v = feature?.properties?._saleToAsmt;
+  if (v == null || !Number.isFinite(Number(v))) return true;
+  return Number(v) <= capPct;
+}
+
+/**
+ * Mean +/- 2 standard deviations (population) of a set of rates, for the
+ * grid's outlier highlight. null with fewer than three usable values, when
+ * a spread means nothing.
+ */
+export function rateOutlierBounds(values) {
+  const v = (values || []).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  if (v.length < 3) return null;
+  const mean = v.reduce((a, b) => a + b, 0) / v.length;
+  const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+  return { mean, lo: mean - 2 * sd, hi: mean + 2 * sd };
+}

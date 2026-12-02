@@ -50,6 +50,11 @@ export const SCALAR_FIELDS = Object.freeze([
   { key: 'lot_sf_min',       id: 'sales-size-low' },
   { key: 'lot_sf_max',       id: 'sales-size-high' },
   { key: 'street',           id: 'sales-street-name' },
+  { key: 'price_per_lot_sf_min', id: 'sales-ppsf-low' },
+  { key: 'price_per_lot_sf_max', id: 'sales-ppsf-high' },
+  { key: 'parcels_per_sale', id: 'sales-groupsize-filter' },
+  { key: 'condo',            id: 'sales-condo-filter' },
+  { key: 'sale_asmt_max_pct', id: 'sale-asmt-max' },
   { key: 'far_flung_km',     id: 'far-flung-km' },
   { key: 'n1',               id: 'sales-n1-filter' },
 ]);
