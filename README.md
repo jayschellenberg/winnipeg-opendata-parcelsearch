@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: review the 160 N1 records awaiting review; try the Manitoba ports on the mb-sync-small-ports branch (refine filters, flood, Unit Labels, Aerial Pack, History strip, CSV extras) on real work, then merge; second pass is the charts extras, comp workflow and job file | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: review the 160 N1 records awaiting review; try the Manitoba ports (refine filters, flood, Unit Labels, Aerial Pack, History strip, CSV extras; merged to main 2026-12-02) on real work; second pass is the charts extras, comp workflow and job file | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
