@@ -274,6 +274,8 @@ export function logTrend(points) {
   const lo = yr(slope - t * se);
   const hi = yr(slope + t * se);
   return {
+    // perDay: the slope in log units per day, which timeAdjustLog applies.
+    perDay: slope,
     pctPerYear: yr(slope), lo, hi, significant: lo > 0 || hi < 0, n,
     predict: (ms) => Math.exp(icpt + slope * (ms / 86400000)),
   };
@@ -285,4 +287,85 @@ export function logTrendWords(lt) {
   const f = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
   const range = `(95%: ${f(lt.lo)} to ${f(lt.hi)})`;
   return lt.significant ? `${f(lt.pctPerYear)}/yr ${range}` : `no measurable trend ${range}`;
+}
+
+// --- Time adjustment and percentile trim (ported from the Manitoba app,
+// 2026-12-02) ------------------------------------------------------------
+//
+// Manitoba's versions read `record[metric]` and `record.dateMs`; a Winnipeg
+// chart record carries `date`, and the rate fields are named for the city's
+// units ($/Lot SF, $/Bldg SF, $/Lot, total price), so these take the value
+// and the date directly. The arithmetic is Manitoba's, line for line.
+
+const MS_PER_DAY = 86400000;
+
+/** A value carried from `dateMs` to `effMs` at a log trend's slope (log units per day). */
+export function timeAdjustLog(value, dateMs, logPerDay, effMs) {
+  if (!(Number(value) > 0)) return null;
+  if (!Number.isFinite(dateMs) || !Number.isFinite(effMs) || !Number.isFinite(logPerDay)) return Number(value);
+  return Number(value) * Math.exp(logPerDay * ((effMs - dateMs) / MS_PER_DAY));
+}
+
+/**
+ * A stated annual rate as a share: "5" and "0.05" both mean five percent, the
+ * land template's rule. Null for blank, zero or nonsense: no stated rate.
+ */
+export function normalizeOverrideRate(input) {
+  if (input === '' || input == null) return null;
+  const n = Number(input);
+  if (!Number.isFinite(n) || n === 0) return null;
+  return Math.abs(n) > 1 ? n / 100 : n;
+}
+
+/**
+ * A value carried to `effMs` at a stated percent per year, simple interest
+ * as the template's override does (`price * (1 + rate * days/365)`), clamped
+ * at zero: a steep fall over a long gap must not show a negative rate.
+ */
+export function timeAdjustStated(value, dateMs, rate, effMs) {
+  if (!(Number(value) > 0)) return null;
+  if (!Number.isFinite(dateMs) || !Number.isFinite(effMs) || !Number.isFinite(rate)) return Number(value);
+  return Math.max(0, Number(value) * (1 + rate * (((effMs - dateMs) / MS_PER_DAY) / 365)));
+}
+
+/**
+ * Sample quantile, R's default (type 7), so a trimmed set here and in the
+ * land template hold the same sales.
+ */
+export function quantile7(values, p) {
+  const xs = (values || []).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!xs.length || !Number.isFinite(p)) return null;
+  const q = Math.min(1, Math.max(0, p));
+  const h = (xs.length - 1) * q;
+  const lo = Math.floor(h);
+  const hi = Math.ceil(h);
+  return xs[lo] + (h - lo) * (xs[hi] - xs[lo]);
+}
+
+/** Below this many sales the trim does nothing: the template's `nrow(CMS1) > 5`. */
+export const TRIM_MIN_SALES = 6;
+
+/**
+ * The template's CMS2: the sales whose NOMINAL `field` sits inside the
+ * [loPct, hiPct] percentile band. Trimmed on the value as sold, since the
+ * time trend is refitted on what is left. Keyed by instrument.
+ *
+ * @returns {{applied, keep:Set<string>, qLo, qHi, n, removed}}
+ */
+export function percentileTrim(records, field, loPct, hiPct) {
+  const withValue = (records || []).filter((r) => Number(r?.[field]) > 0);
+  const all = new Set(withValue.map((r) => r.instrument));
+  const lo = Number(loPct);
+  const hi = Number(hiPct);
+  const bandOk = Number.isFinite(lo) && Number.isFinite(hi) && lo >= 0 && hi <= 100 && lo < hi;
+  if (withValue.length < TRIM_MIN_SALES || !bandOk) {
+    return { applied: false, keep: all, qLo: null, qHi: null, n: withValue.length, removed: 0 };
+  }
+  const vals = withValue.map((r) => Number(r[field]));
+  const qLo = quantile7(vals, lo / 100);
+  const qHi = quantile7(vals, hi / 100);
+  const keep = new Set(withValue
+    .filter((r) => { const v = Number(r[field]); return v >= qLo && v <= qHi; })
+    .map((r) => r.instrument));
+  return { applied: true, keep, qLo, qHi, n: withValue.length, removed: withValue.length - keep.size };
 }

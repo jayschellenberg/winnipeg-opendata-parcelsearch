@@ -189,5 +189,45 @@ test('annualTrendPct — slope per ms becomes a readable %/yr', () => {
 });
 
 console.log('');
+// --- time adjustment and trim (ported from Manitoba, 2026-12-02) ---
+const SC = await import('../src/lib/salesCharts.js');
+const DAY = 86400000;
+test('timeAdjustLog carries a value by exp(slope × days); a missing date leaves it nominal', () => {
+  const per = Math.log(1.1) / 365;   // +10% a year
+  const v = SC.timeAdjustLog(100, 0, per, 365 * DAY);
+  assert.ok(Math.abs(v - 110) < 1e-9);
+  assert.equal(SC.timeAdjustLog(100, NaN, per, 365 * DAY), 100);
+  assert.equal(SC.timeAdjustLog(0, 0, per, DAY), null);
+});
+test('logTrend exposes its slope per day, so the trend it draws is the one applied', () => {
+  const pts = [0, 365, 730, 1095].map((d, i) => ({ x: d * DAY, y: 100 * 1.05 ** i * (i % 2 ? 1.001 : 0.999) }));
+  const lt = SC.logTrend(pts);
+  assert.ok(Math.abs(Math.exp(lt.perDay * 365) - 1 - lt.pctPerYear) < 1e-12);
+});
+test('a stated rate: "5" and "0.05" agree; blank and zero mean none; clamped at zero', () => {
+  assert.equal(SC.normalizeOverrideRate('5'), 0.05);
+  assert.equal(SC.normalizeOverrideRate(0.05), 0.05);
+  assert.equal(SC.normalizeOverrideRate(''), null);
+  assert.equal(SC.normalizeOverrideRate('0'), null);
+  assert.ok(Math.abs(SC.timeAdjustStated(100, 0, 0.05, 365 * DAY) - 105) < 1e-9);
+  assert.equal(SC.timeAdjustStated(100, 0, -0.5, 4 * 365 * DAY), 0);
+});
+test('quantile7 matches R type 7', () => {
+  assert.equal(SC.quantile7([1, 2, 3, 4], 0.5), 2.5);
+  assert.equal(SC.quantile7([10, 20, 30, 40, 50], 0.05), 12);
+  assert.equal(SC.quantile7([], 0.5), null);
+});
+test('percentileTrim: by instrument, on the nominal field, off below six sales', () => {
+  const recs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 100].map((v, i) => ({ instrument: `I${i}`, pricePerSf: v }));
+  const t = SC.percentileTrim(recs, 'pricePerSf', 5, 95);
+  assert.equal(t.applied, true);
+  assert.equal(t.removed, 2, 'one off each end');
+  assert.ok(!t.keep.has('I0') && !t.keep.has('I9'));
+  const few = SC.percentileTrim(recs.slice(0, 5), 'pricePerSf', 5, 95);
+  assert.equal(few.applied, false);
+  assert.equal(few.keep.size, 5);
+  assert.equal(SC.percentileTrim(recs, 'pricePerSf', 90, 10).applied, false, 'a band that is not a band');
+});
+
 console.log(`${passed}/${passed + failed} passed`);
 if (failed > 0) process.exit(1);

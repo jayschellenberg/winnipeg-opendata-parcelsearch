@@ -40,6 +40,36 @@
       <span class="charts-status" id="charts-status"></span>
     </div>
 
+    <!-- The analysis settings ported from the Manitoba app (2026-12-02):
+         time adjustment to an effective date, the percentile trim (CMS page
+         only), Table view and the work file. -->
+    <div class="charts-bar analysis-bar">
+      <label class="charts-opt" title="The date every sale is carried to when time adjustment is on. Defaults to today; a date you pick stays until you clear it.">
+        <span>Effective date</span>
+        <input type="date" id="eff-date" />
+      </label>
+      <label class="charts-opt" title="Carry each sale's rate to the effective date. Applied only when the fitted trend is significant, or at the rate you state.">
+        <input type="checkbox" id="adj-on" />
+        <span>Time-adjust</span>
+      </label>
+      <select id="adj-basis" aria-label="Time adjustment basis" title="Fitted: the log trend of these sales. Stated: a rate you enter, simple per year.">
+        <option value="pct">Fitted trend</option>
+        <option value="stated">Stated rate</option>
+      </select>
+      <input type="number" id="adj-rate" step="0.1" min="-50" max="50" aria-label="Stated rate, percent per year" class="num-input" />
+      <span id="adj-rate-unit">% / yr</span>
+      <span class="charts-opt" id="trim-wrap">
+        <label><input type="checkbox" id="trim-on" /> <span>Trim</span></label>
+        <input type="number" id="trim-lo" min="0" max="49" step="1" aria-label="Lower percentile" class="num-input" />–<input type="number" id="trim-hi" min="51" max="100" step="1" aria-label="Upper percentile" class="num-input" />
+        <span>th pct</span>
+      </span>
+      <label class="charts-opt" title="List every sale on this page under the charts, with its status and Tag buttons.">
+        <input type="checkbox" id="show-table" />
+        <span>Table view</span>
+      </label>
+      <button type="button" id="workfile-open" class="charts-mode-btn" title="Download a zip: summary page, the sales CSVs and a PNG of each chart and map.">Work file…</button>
+    </div>
+
     <!-- The land dashboard's first two pages (2026-11-01): the near market,
          then the ticked comparables. -->
     <nav class="page-tabs" id="page-tabs" role="tablist" aria-label="Page">
@@ -50,6 +80,22 @@
     </nav>
 
     <main class="charts-pages" id="charts-grid"></main>
+
+    <!-- Comparables, Excluded records and the Filter waterfall (charts/main.js renderPanels). -->
+    <div class="charts-panels" id="charts-panels"></div>
+
+    <dialog id="workfile-dialog" class="workfile-dialog">
+      <h2>Work file</h2>
+      <p class="chart-note">A zip with summary.html, cms.csv, comps.csv, excluded.csv, the Land Set CSVs,
+        and a PNG of each chart and map ticked below. Maps are the ones on screen: pick another map tab to include its maps.</p>
+      <div id="workfile-list" class="workfile-list"></div>
+      <label class="charts-opt"><input type="checkbox" id="workfile-embed" /> <span>Embed the images in summary.html (one self-contained page)</span></label>
+      <p id="workfile-status" class="chart-note" aria-live="polite"></p>
+      <div class="workfile-actions">
+        <button type="button" id="workfile-go" class="charts-mode-btn is-on">Download zip</button>
+        <button type="button" id="workfile-close" class="charts-mode-btn">Close</button>
+      </div>
+    </dialog>
 
     <p class="charts-foot">
       Each point is one SALE, not one parcel — a multi-parcel assembly is a

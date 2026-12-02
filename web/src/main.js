@@ -202,6 +202,7 @@ import {
 } from './lib/trafficFlowMap.js';
 import { waterOf, waterLoaded, waterColor, waterSortRank } from './lib/water.js';
 import { normalizeRoll, dedupAndGroupSales, buildSaleFeatures, saleKey } from './lib/sales.js';
+import { createSalesWaterfall, waterfallSaleId } from './lib/salesWaterfall.js';
 import {
   saleCategory, pucsName, pucsCode, PUCS_CATEGORY_ORDER, UNCLASSIFIED_CATEGORY,
   pucsFilterOptions, pucsFilterCodes, pucsFilterLabel, shownSaleUseCode,
@@ -5635,7 +5636,7 @@ function chartsBus() {
   // so it asks; answer with whatever we last rendered.
   chartsChannel.addEventListener('message', (e) => {
     if (e.data?.type === 'request') {
-      chartsChannel.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject });
+      chartsChannel.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject, waterfall: salesWaterfall });
     }
   });
   return chartsChannel;
@@ -5694,7 +5695,7 @@ function publishSalesToCharts(rows) {
       },
     };
   });
-  try { chartsBus()?.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject }); } catch { /* no receiver */ }
+  try { chartsBus()?.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject, waterfall: salesWaterfall }); } catch { /* no receiver */ }
 }
 
 /** Whether any map legend is showing right now. */
@@ -7429,6 +7430,9 @@ function wrapToWidth(ctx, text, maxWidth) {
 // drops a CSV. The shape is:
 //   { sales: SaleRecord[], rolls: Set<string>, groups: Map<inst, SaleRecord[]> }
 let salesData = null;
+// The last sales run's filter waterfall (lib/salesWaterfall.js), for the
+// charts page. Replaced by every run.
+let salesWaterfall = null;
 
 /*
  * Post-join verdicts by sale key: what the last completed search decided a
@@ -8408,6 +8412,11 @@ async function runSalesAnalysis() {
   let visibleSales = hideSentinels
     ? salesData.sales.filter((s) => s.salePrice > 1)
     : salesData.sales.slice();
+  // The filter waterfall (lib/salesWaterfall.js): sales left after each
+  // filter below, for the charts page's Filter waterfall panel.
+  const wf = createSalesWaterfall(waterfallSaleId);
+  wf.start(salesData.sales);
+  wf.step('Nominal $0/$1 sales hidden', visibleSales);
   // SABRE writes a NOMINAL $1 Sold Price on non-arms-length transfers
   // while the sworn value carries the real figure — a $1 sale with a
   // $4.08M sworn value is a transfer worth knowing about, not noise.
@@ -8423,6 +8432,7 @@ async function runSalesAnalysis() {
   const dateTo   = (document.getElementById('sales-date-to')?.value || '').trim();
   if (dateFrom) visibleSales = visibleSales.filter((s) => s.saleDate && s.saleDate >= dateFrom);
   if (dateTo)   visibleSales = visibleSales.filter((s) => s.saleDate && s.saleDate <= dateTo);
+  wf.step('Sale date', visibleSales);
 
   // Lot-size range + street name (lib/salesFilters.js, unit-tested).
   // Applied here, pre-join, for the same reason the date and PUCS
@@ -8438,10 +8448,12 @@ async function runSalesAnalysis() {
       (s) => passesSizeFilter(s, salesData.groups, sizeLo, sizeHi)
     );
   }
+  wf.step('Lot size', visibleSales);
   const streetQuery = normalizeStreetQuery(document.getElementById('sales-street-name')?.value);
   if (streetQuery) {
     visibleSales = visibleSales.filter((s) => passesStreetFilter(s, streetQuery));
   }
+  wf.step('Street name', visibleSales);
 
   // Imported list, PRE-JOIN. An address list pasted on this tab is a comp
   // SELECTION — "these are the properties I care about" — so it narrows
@@ -8453,6 +8465,7 @@ async function runSalesAnalysis() {
   if (salesListFilter) {
     visibleSales = visibleSales.filter((s) => salesListFilter.rolls.has(s.roll));
   }
+  wf.step('Imported list', visibleSales);
 
   // Sale price — the whole transaction's consideration, so a
   // multi-parcel sale is tested once as one deal rather than per lot.
@@ -8462,6 +8475,7 @@ async function runSalesAnalysis() {
   if (priceActive) {
     visibleSales = visibleSales.filter((s) => passesPriceFilter(s, priceLo, priceHi));
   }
+  wf.step('Sale price', visibleSales);
 
   // Vacant / improved, PRE-JOIN — the cut that actually makes a search
   // faster. Every sale removed here is an assessment record never
@@ -8476,6 +8490,7 @@ async function runSalesAnalysis() {
     visibleSales = visibleSales.filter((s) => passesPreJoinSaleTypeFilter(s, csvVerdicts, vacantMode));
     preJoinVacantHidden = before - visibleSales.length;
   }
+  wf.step('Vacant / improved', visibleSales);
 
   // N1 crosswalk status. Row-level (one record per roll+instrument), so
   // a multi-parcel sale matched on some rolls only keeps exactly its
@@ -8485,6 +8500,7 @@ async function runSalesAnalysis() {
   if (n1Mode !== 'any') {
     visibleSales = visibleSales.filter((s) => (n1Mode === 'matched' ? !!s.n1Id : !s.n1Id));
   }
+  wf.step('N1 match', visibleSales);
 
   // PUCS multi-select, LAST in the pre-join chain so its counts can be
   // taken from what every other filter left — see rebuildPucsFilter.
@@ -8495,8 +8511,8 @@ async function runSalesAnalysis() {
   if (pucsSelected != null) {
     visibleSales = visibleSales.filter((s) => pucsSelected.has(s.useCode || '(blank)'));
   }
-
-
+  wf.step('PUCS', visibleSales);
+  salesWaterfall = wf.result();   // replaced below once the post-join filters have run
 
   if (!visibleSales.length) {
     let msg;
@@ -9095,6 +9111,7 @@ async function runSalesAnalysis() {
     ? saleFc.features
     : saleFc.features.filter((f) => categorySelected.has(saleCategoryOf(f)));
   const categoryHidden = saleFc.features.length - afterCategory.length;
+  wf.step('Category', afterCategory);
 
   // Neighbourhood cluster. Second, right after Category: together they
   // are the two cuts a comp search actually starts from — what it is and
@@ -9106,6 +9123,7 @@ async function runSalesAnalysis() {
     ? afterCategory
     : afterCategory.filter((f) => passesClusterFilter(f, clusterSelected));
   const clusterHidden = afterCategory.length - afterCluster.length;
+  wf.step('Cluster', afterCluster);
 
   rebuildClassFilter(saleFc.features);
   const classSelected = classFilter.getSelected();
@@ -9113,6 +9131,7 @@ async function runSalesAnalysis() {
     ? afterCluster
     : afterCluster.filter((f) => classSelected.has(saleClassOf(f)));
   const classHidden = afterCluster.length - afterClass.length;
+  wf.step('Class', afterClass);
 
   // Zoning. Options come off the FULL joined set (like Class) so
   // unticking a code never removes it from the list you need in order to
@@ -9123,6 +9142,7 @@ async function runSalesAnalysis() {
     ? afterClass
     : afterClass.filter((f) => passesZoningFilter(f, zoningSelected, stripZoningCode));
   const zoningHidden = afterClass.length - visibleFeatures.length;
+  wf.step('Zoning', visibleFeatures);
 
   // Vacant / improved, from the assessor's use code. Judged per SALE so
   // every parcel of a multi-parcel transaction passes or fails together
@@ -9145,6 +9165,7 @@ async function runSalesAnalysis() {
   // fetch — a filter must account for everything it removed, wherever it
   // happened to run.
   const vacantHidden = (visibleFeatures.length - afterVacant.length) + preJoinVacantHidden;
+  wf.step('Vacant / improved (after the roll join)', afterVacant);
 
   // Year built + building size. POST-JOIN ONLY, and deliberately not cut
   // before the fetch the way vacant/improved is (Jason, 2026-09-16). Two
@@ -9170,10 +9191,12 @@ async function runSalesAnalysis() {
     ? afterVacant
     : afterVacant.filter((f) => passesRange(saleYearBuilt(f), yearLo, yearHi));
   const yearHidden = afterVacant.length - afterYear.length;
+  wf.step('Year built', afterYear);
   const afterBldg = (bldgLo == null && bldgHi == null)
     ? afterYear
     : afterYear.filter((f) => passesRange(saleBuildingSf(f), bldgLo, bldgHi));
   const bldgHidden = afterYear.length - afterBldg.length;
+  wf.step('Building size', afterBldg);
 
   // Refine filters ported from the Manitoba app (2026-12-02): $/Lot SF
   // range, parcels per sale, condo, Sale/Asmt cap. Post-join, like year
@@ -9190,13 +9213,17 @@ async function runSalesAnalysis() {
     ? afterBldg
     : afterBldg.filter((f) => passesRange(f.properties._pricePerSf, ppsfLo, ppsfHi));
   const ppsfHidden = afterBldg.length - afterPpsf.length;
+  wf.step('$/Lot SF', afterPpsf);
   const afterGroupSize = afterPpsf.filter((f) => passesGroupSizeFilter(f, groupSizeMode));
   const groupSizeHidden = afterPpsf.length - afterGroupSize.length;
+  wf.step('Parcels per sale', afterGroupSize);
   const condoGroups = condoMode === 'only' || condoMode === 'exclude' ? condoSaleGroups(saleFc.features) : null;
   const afterCondo = condoGroups ? afterGroupSize.filter((f) => passesCondoFilter(f, condoMode, condoGroups)) : afterGroupSize;
   const condoHidden = afterGroupSize.length - afterCondo.length;
+  wf.step('Condo', afterCondo);
   const afterRefine = afterCondo.filter((f) => passesSaleToAsmtCap(f, saleAsmtCap));
   const saleAsmtHidden = afterCondo.length - afterRefine.length;
+  wf.step('Max sale/assessment', afterRefine);
 
   // Far-flung. The threshold MARKS; only the Exclude tick removes. The
   // span is a group property, so a flagged sale drops whole — never
@@ -9224,6 +9251,7 @@ async function runSalesAnalysis() {
     ? afterRefine.filter((f) => !f.properties._farFlung)
     : afterRefine;
   const farFlungHidden = afterRefine.length - afterFarFlung.length;
+  wf.step('Far-flung', afterFarFlung);
   updateFarFlungCount(flaggedSales, farFlungKm, farFlungExclude);
 
   // Radius from the subject. Last, because it is the cut an appraiser
@@ -9241,6 +9269,8 @@ async function runSalesAnalysis() {
     ? afterFarFlung.filter((f) => passesRadiusFilter(f, radiusKm))
     : afterFarFlung;
   const radiusHidden = afterFarFlung.length - finalFeatures.length;
+  wf.step('Radius from subject', finalFeatures);
+  salesWaterfall = wf.result();
   updateRadiusNote(radiusKm, subjectCentroid != null, radiusHidden);
 
   const teardownCount = finalFeatures.filter((f) => f.properties._demoVerdict === 'teardown').length;

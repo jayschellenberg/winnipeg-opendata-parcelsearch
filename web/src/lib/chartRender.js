@@ -161,13 +161,25 @@ export function drawChart({
   // Dots, then the trendline ON TOP. Drawn in that order deliberately:
   // with the fit underneath, the dots bury it exactly where the data is
   // densest, which is where the line most needs to be read.
+  // A point may be `hollow` (trimmed out of the fitted set: present, but
+  // fitted by nothing) and may carry a `tag`, the comp number or Land Set
+  // place drawn beside it (both ported from the Manitoba app, 2026-12-02).
   const dots = el('g');
+  const tags = el('g');
   for (const p of points) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    if (p.tag) {
+      const t = el('text', {
+        x: sx(p.x) + radius + 3, y: sy(p.y) - radius - 1, fill: '#7a3e00',
+        'font-size': 11, 'font-weight': 700, stroke: '#ffffff', 'stroke-width': 3, 'paint-order': 'stroke',
+      });
+      t.textContent = p.tag;
+      tags.appendChild(t);
+    }
     const c = el('circle', {
       cx: sx(p.x), cy: sy(p.y), r: radius,
       fill: p.farFlung ? INK.dotFar : INK.dot,
-      'fill-opacity': 0.55,
+      'fill-opacity': p.hollow ? 0 : 0.55,
       stroke: p.farFlung ? INK.dotFar : INK.dot,
       'stroke-opacity': 0.9,
       'stroke-width': 1,
@@ -180,6 +192,7 @@ export function drawChart({
     dots.appendChild(c);
   }
   svg.appendChild(dots);
+  svg.appendChild(tags);
 
   // A curved fit (the percent-per-year trend) as a sampled polyline, clipped
   // to the plot box.
