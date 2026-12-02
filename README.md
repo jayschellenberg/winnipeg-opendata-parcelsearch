@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: review the 160 N1 records awaiting review | Blocked: none | Updated: 2026-12-01
+Status: Active | Next: review the 160 N1 records awaiting review; try the Manitoba ports on the mb-sync-small-ports branch (refine filters, flood, Unit Labels, Aerial Pack, History strip, CSV extras) on real work, then merge; second pass is the charts extras, comp workflow and job file | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -147,6 +147,55 @@ by lot count (blank = no limit; 2 to 2 = lot splits). **Within** (1 / 2 / 3 / 5 
 a window that straddles the cutoff is kept whole and the legend says so.
 Until narrower windows accumulate, short cutoffs keep most plans. URL params
 `np=1`, `nl=<min>`, `nx=<max>`, `ny=<years>`. Code: `web/src/lib/newPlans.js`.
+
+## Ported from the Manitoba app (December 2026)
+
+Features the Manitoba Parcel Search had and this app lacked, brought across
+on 2026-12-02 so the two stay in step. Each keeps its Manitoba behaviour
+except where the City's data differs, noted below.
+
+- **Refine filters** (Sales tab, Additional filters): `$/Lot SF` range
+  (Manitoba's `$/Acre`, in the city's unit), Parcels per sale
+  (Single / Multi), Condo (Only / Exclude, read from the assessor's `CN`
+  use codes across the whole sale) and Max Sale/Asmt (a percentage here;
+  a sale with no assessment stays). Each is named in the Additional filters
+  badge and on the count line, and saved with the search criteria.
+  Manitoba's building-value threshold is not ported: the City publishes no
+  land / building split, and Vacant / Improved already reads the use code.
+  Unlike Manitoba, the Sale/Asmt cap applies to every sale, not only
+  vacant ones. `lib/salesFilters.js` (tested).
+- **Outlier highlight**: a sale whose `$/Lot SF` is more than two standard
+  deviations from the mean of the sales shown gets an orange row. Each
+  sale counts once, however many parcels it has.
+- **Flood overlays** (Map layers, Flood): Designated Flood Areas, the
+  Special Management Area, the 1-in-200 extent, historical flood extents
+  and the City's waterway corridors, with a legend and a click popup. The
+  files in `web/public/data/flood/` are copies of the Manitoba app's, which
+  builds them from the MBFloodMapping project; re-copy them when that
+  rebuilds. Screening layers, not a flood determination. `lib/flood.js`
+  (the Manitoba file, unchanged) and `lib/floodOverlay.js` (tested).
+- **Unit Labels**: Esri Canada unit numbers and building footprints
+  (`lib/unitLabels.js`, the Manitoba file). The CSP in `vercel.json` allows
+  `tiles.arcgis.com` for it.
+- **Aerial Pack**: one close-up aerial per parcel, or per sale on the
+  Sales tab (all the sale's parcels on one image), up to 60 at a time. Built
+  by the Parcel Pack's machinery, so it uses the newest City aerial and the
+  same review pop-up.
+- **History strip** on the parcel card: the roll's total assessed value at
+  each parcel-history snapshot and today, as bars, with the change. The
+  snapshots carry a total only, so it is not split into land and buildings
+  as Manitoba's is. `lib/snapshotValues.js`, `lib/snapshotHistory.js`.
+- **CSV extras**: provenance lines at the top of every export (what, when,
+  which datasets, which build); Key fields / Full details for sales exports
+  (Full details stays the default); Export Selected and Copy Source Note
+  on the parcel card. `lib/csvExtras.js` (tested).
+- **Half-step zoom buttons** and **Ctrl+K** (jump to the search field).
+
+Looked at and not ported: the draggable map / table divider (switched off
+in Manitoba itself) and "Jump to parcel in list" (clicking a parcel here
+already scrolls the table to its row). Still to come: the Charts window
+extras, the comp workflow, the job file, the Charts Water page and the New
+Multi-Family / New Condos layers.
 
 ## Address aliases
 

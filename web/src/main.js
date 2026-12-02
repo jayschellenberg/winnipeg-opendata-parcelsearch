@@ -6291,7 +6291,63 @@ function parcelPackFrames() {
   });
 }
 
+// ---------- Aerial Pack ----------
+//
+// Ported from the Manitoba app (2026-12-02): one close-up aerial per result,
+// for a comparables addendum. A property search gets one image per parcel;
+// a sales search gets one per SALE, every parcel of the sale on the same
+// image. Built by the Parcel Pack's own machinery (runParcelPack with
+// aerialOnly), so framing, credit, scale bar and the review pop-up match.
+const AERIAL_PACK_LABEL = '🛰️ Aerial Pack (ZIP)';
+// One capture each, but an aerial PNG runs to several MB and all are held
+// in memory until the ZIP is built.
+const AERIAL_PACK_MAX = 60;
+const AERIAL_PACK_TITLE_ON = 'One close-up aerial per result: per parcel for a property search, per sale '
+  + '(all its parcels on one image) for a sales search. Newest City aerial, else satellite; 1950 × 1050 PNG with '
+  + 'credit, scale bar and north arrow, the parcel highlighted. Unticked rows are left out.';
+const AERIAL_PACK_TITLE_OFF = 'Needs at least one result with a parcel outline. Search for properties or load sales first.';
+
+/** The Aerial Pack's subjects: arrays of assessment features, one per image. */
+function aerialPackSets() {
+  if (!document.body.classList.contains('sales-mode')) return parcelPackFrames().map((f) => f.members);
+  const bySale = new Map();
+  for (const r of currentRows || []) {
+    if (!rowIsSelected(r)) continue;
+    const f = r.assess?.geometry ? r.assess : null;
+    if (!f || !/Polygon$/.test(f.geometry.type || '')) continue;
+    const key = String(f.properties?._saleInstrument ?? f.properties?.roll_number ?? '');
+    if (!bySale.has(key)) bySale.set(key, []);
+    const members = bySale.get(key);
+    const roll = String(f.properties?.roll_number ?? '');
+    if (!members.some((m) => String(m.properties?.roll_number ?? '') === roll)) members.push(f);
+  }
+  return [...bySale.values()];
+}
+
+function updateAerialPackButton() {
+  const btn = document.getElementById('aerial-pack-btn');
+  if (!btn || parcelPackRunning) return;
+  const off = aerialPackSets().length < 1;
+  btn.disabled = off;
+  btn.classList.toggle('is-empty', off);
+  btn.title = off ? AERIAL_PACK_TITLE_OFF : AERIAL_PACK_TITLE_ON;
+}
+
+function handleAerialPack() {
+  if (parcelPackRunning) { parcelPackAbort = true; return; } // second click cancels
+  if (captureInFlight || $addendaPackBtn?.disabled) return;
+  const sets = aerialPackSets();
+  if (!sets.length) return;
+  if (sets.length > AERIAL_PACK_MAX) {
+    window.alert(`The aerial pack builds up to ${AERIAL_PACK_MAX} images at a time and there are ${sets.length} in the results. `
+      + 'Narrow the search, or untick rows in the grid, and try again.');
+    return;
+  }
+  runParcelPack(sets, { aerialOnly: true }).catch(parcelPackFailed);
+}
+
 function updateParcelPackButton() {
+  updateAerialPackButton();
   const btn = document.getElementById('parcel-pack-btn');
   if (!btn || parcelPackRunning) return;
   const off = parcelPackFrames().length < 2;
@@ -6304,6 +6360,7 @@ function wireParcelPack() {
   const btn = document.getElementById('parcel-pack-btn');
   const modal = document.getElementById('parcel-pack-modal');
   if (btn) btn.addEventListener('click', handleParcelPack);
+  document.getElementById('aerial-pack-btn')?.addEventListener('click', handleAerialPack);
   if (modal) {
     for (const el of modal.querySelectorAll('[data-close]')) el.addEventListener('click', () => modal.close());
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
@@ -6421,12 +6478,13 @@ function surveyLotsFor(members) {
 }
 
 /** Capture the three maps for each member list and download the ZIP. */
-async function runParcelPack(sets) {
-  const btn = document.getElementById('parcel-pack-btn');
+async function runParcelPack(sets, { aerialOnly = false } = {}) {
+  const btn = document.getElementById(aerialOnly ? 'aerial-pack-btn' : 'parcel-pack-btn');
   if (!btn || parcelPackRunning || captureInFlight || !sets.length) return;
+  const packName = aerialOnly ? 'Aerial Pack' : 'Parcel Pack';
   parcelPackRunning = true;
   parcelPackAbort = false;
-  btn.textContent = 'Parcel Pack: starting…';
+  btn.textContent = `${packName}: starting…`;
   if ($addendaPackBtn) $addendaPackBtn.disabled = true;
   await mapReady;
   const camera = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
@@ -6436,11 +6494,11 @@ async function runParcelPack(sets) {
   const citywideWas = citywideParcelsEnabled;
   const zoningWas = zoningMode;
   const withLegend = captureLegendWanted() && anyLegendVisible();
-  const total = sets.length * 3;
+  const total = sets.length * (aerialOnly ? 1 : 3);
   let n = 0;
   const step = () => {
     if (parcelPackAbort) throw new DOMException('Parcel pack cancelled', 'AbortError');
-    btn.textContent = `Parcel Pack ${++n}/${total}… (click to cancel)`;
+    btn.textContent = `${packName} ${++n}/${total}… (click to cancel)`;
   };
   // One subject on the map at a time: its parcels are the only highlight
   // and the only ones dimensioned.
@@ -6468,25 +6526,27 @@ async function runParcelPack(sets) {
     // two basemap changes for the whole pack instead of two per parcel.
     await setAddendaMarks({ pin: false, numbers: false, dims: false });
     if (zoningMode !== 'off') await cycleZoningTo('off');
-    await setCitywideParcels(true);
-    for (const s of subjects) {
-      step();
-      setSubject(s);
+    if (!aerialOnly) {
+      await setCitywideParcels(true);
+      for (const s of subjects) {
+        step();
+        setSubject(s);
+        setDimensionsVisible(map, false);
+        keep(s, 'site-map', await captureAddendaView(s.bounds, 'streets',
+          { withLegend, cornerLabel: 'Site Map — Assessment Parcels' }));
+        step();
+        setDimensionsVisible(map, true);
+        keep(s, 'site-map-dimensions', await captureAddendaView(s.bounds, 'streets',
+          { withLegend, cornerLabel: 'Site Map — Assessment Parcels',
+            scaleNote: 'Not a legal survey - site dimensions are approximate' }));
+      }
       setDimensionsVisible(map, false);
-      keep(s, 'site-map', await captureAddendaView(s.bounds, 'streets',
-        { withLegend, cornerLabel: 'Site Map — Assessment Parcels' }));
-      step();
-      setDimensionsVisible(map, true);
-      keep(s, 'site-map-dimensions', await captureAddendaView(s.bounds, 'streets',
-        { withLegend, cornerLabel: 'Site Map — Assessment Parcels',
-          scaleNote: 'Not a legal survey - site dimensions are approximate' }));
+      await setCitywideParcels(citywideWas);
     }
-    setDimensionsVisible(map, false);
-    await setCitywideParcels(citywideWas);
     for (const s of subjects) {
       step();
       setSubject(s);
-      keep(s, 'aerial-close', await captureAddendaView(s.bounds, aerialKey,
+      keep(s, aerialOnly ? 'aerial' : 'aerial-close', await captureAddendaView(s.bounds, aerialKey,
         { withLegend, cornerLabel: 'Aerial View — Close-up (Subject Highlighted)' }));
     }
   } catch (err) {
@@ -6505,10 +6565,10 @@ async function runParcelPack(sets) {
     parcelPackRunning = false;
     parcelPackAbort = false;
     if ($addendaPackBtn) $addendaPackBtn.disabled = false;
-    btn.innerHTML = PARCEL_PACK_LABEL;
+    btn.innerHTML = aerialOnly ? AERIAL_PACK_LABEL : PARCEL_PACK_LABEL;
     updateParcelPackButton();
   }
-  if (cancelled) { setCount('Parcel pack cancelled.'); return; }
+  if (cancelled) { setCount(`${packName} cancelled.`); return; }
   const attribEl = $mapEl.querySelector('.maplibregl-ctrl-attrib-inner') || $mapEl.querySelector('.maplibregl-ctrl-attrib');
   const credit = attribEl ? attribEl.innerText.replace(/\s+/g, ' ').trim() : '';
   const stamp = localDateStamp();
@@ -6520,7 +6580,20 @@ async function runParcelPack(sets) {
       + `${addr.length ? `, ${addr.slice(0, 3).join('; ')}` : ''}`
       + `${rolls.length > 1 ? ` (${rolls.length} parcels on one set of maps)` : ''}`;
   };
-  const readme = [
+  const readme = aerialOnly ? [
+    `Winnipeg Parcel Search — aerial pack, ${stamp}`,
+    '',
+    `${subjects.length} aerial${subjects.length === 1 ? '' : 's'}, one per ${document.body.classList.contains('sales-mode') ? 'sale (every parcel of the sale on one image)' : 'parcel'}:`,
+    `  -aerial.png   ${aerialName}, close-up, the parcel${document.body.classList.contains('sales-mode') ? 's' : ''} highlighted`,
+    '',
+    ...subjects.map(describe).map((l) => l.replace('-*.png', '-aerial.png')),
+    '',
+    `Every image is ${CAPTURE_W} x ${CAPTURE_H} px (6.5 x 3.5 in at 300 dpi) with a scale bar (measured at the map centre)`,
+    'and a north arrow.',
+    ...(stale.length ? ['', `Still loading when captured (rebuild if the imagery looks incomplete): ${stale.join(', ')}`] : []),
+    ...(credit ? ['', `Map data: ${credit}`] : []),
+    '',
+  ].join('\r\n') : [
     `Winnipeg Parcel Search — parcel pack, ${stamp}`,
     '',
     `${subjects.length} set${subjects.length === 1 ? '' : 's'} of three maps, each framed on its parcel and the lots adjoining it:`,
@@ -6538,9 +6611,11 @@ async function runParcelPack(sets) {
   ].join('\r\n');
   const files = subjects.flatMap((s) => s.files);
   files.push({ name: 'README.txt', data: new TextEncoder().encode(readme) });
-  const zipName = `${packFileStem(sets.flat())}parcel-pack-${stamp}.zip`;
-  openPackReview({ title: 'Parcel Pack', files, zipName, stale });
-  setCount(`Built ${total} parcel pack maps (${subjects.length} parcel set${subjects.length === 1 ? '' : 's'}): review them in the pop-up, then download.`);
+  const zipName = `${packFileStem(sets.flat())}${aerialOnly ? 'aerial' : 'parcel'}-pack-${stamp}.zip`;
+  openPackReview({ title: packName, files, zipName, stale });
+  setCount(aerialOnly
+    ? `Built ${total} aerial${total === 1 ? '' : 's'}: review them in the pop-up, then download.`
+    : `Built ${total} parcel pack maps (${subjects.length} parcel set${subjects.length === 1 ? '' : 's'}): review them in the pop-up, then download.`);
 }
 
 // ---------- Pack review ----------
