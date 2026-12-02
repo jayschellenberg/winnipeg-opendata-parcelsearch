@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: try the second-pass Manitoba ports (comp workflow, charts extras, Water tab, Save/Open job) and the New Condos layer on a real job; merged and pushed to main 2026-12-02, New Condos rebuilt with townhouses (local, not pushed) | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: try the second-pass Manitoba ports (comp workflow, charts extras, Water tab, Save/Open job) and the New Condos layer on a real job; merged and pushed to main 2026-12-02, New Condos now with townhouses | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
