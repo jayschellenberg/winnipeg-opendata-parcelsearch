@@ -1352,6 +1352,7 @@
           <details class="overlay-group-collapse" id="planning-group">
             <summary class="overlay-group-title overlay-group-summary">Planning</summary>
             <div class="overlay-group-body">
+          <div class="overlay-subhead" role="heading" aria-level="3">Plans and policy areas</div>
           <button id="secondary-plans-toggle" type="button" data-icon="📋" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Precincts + Major Redevelopment Sites (Secondary Plan areas)">Secondary Plans</button>
           <button id="infill-toggle" type="button" data-icon="🧱" class="secondary" data-layer-set="planning" aria-pressed="false" title="Where the City's Residential Infill Guidelines apply, split the way the City's Property Map splits it: Infill Guideline Area 1 (predominantly R1) and Area 2 (predominantly R2), each with Airport PDO and Secondary Plan variants, inside the OurWinnipeg Mature Community boundary. The split is traced from the City map at about 1 m; verify at the lot line.">Infill Area</button>
           <button id="malls-corridors-toggle" type="button" data-icon="🛍️" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Malls and Corridors PDO — Regional Mixed Use Centres + Urban + Regional Corridors">Malls/Corridors</button>
@@ -1365,6 +1366,7 @@
                planner's name, email and phone. From the legacy PP&D
                Property Map (web/scripts/build-legacy-map-geojson.mjs). -->
           <button id="district-planners-toggle" type="button" data-icon="👤" class="secondary" data-layer-set="planning" aria-pressed="false" title="The City's six planning districts, each with its district planner (name, email, phone). Click a district for the contact. Same boundaries as the PP&D Property Map's District Planners layer; planner contacts refreshed monthly.">District Planners</button>
+          <div class="overlay-subhead" role="heading" aria-level="3">Rezonings and notices</div>
           <!-- Zoning Changes — Off / Show / Filter (the Manitoba pattern).
                Show paints every parcel with a known rezoning by-law or a
                pending rezoning notice amber (citywide, and on the results);
@@ -1420,6 +1422,7 @@
             <span>to</span>
             <input type="number" id="public-notices-parcels-max" min="1" max="9999" step="1" placeholder="max" aria-label="Public Notices and Rezonings: maximum by-law parcel count" />
           </label>
+          <div class="overlay-subhead" role="heading" aria-level="3">New development</div>
           <!-- New Plans: survey plans that were not in the oldest archived
                survey snapshot (2025-03-14), dated to the window they first
                appeared in. Built offline by web/scripts/build-new-plans.mjs
@@ -1446,7 +1449,7 @@
                to 2016 or later, apartments and row-house condos apart. Built
                offline by web/scripts/build-new-condos.mjs into
                public/new-condos.geojson (lib/newCondos.js). -->
-          <button id="new-condos-toggle" type="button" data-icon="🏢" class="secondary" data-layer-set="planning" aria-pressed="false" title="New Condos — condominium developments whose units the assessor dates to 2016 or later, one dot per condo parcel (3+ units). Blue = condo apartments, orange = row-house condos (townhouses), by the City's own property use code; darker = newer, bigger = more units. Some apartment sites number their units 1, 2, 3 rather than by floor and may be stacked townhouses; their popup says so. Rental apartments are not included (the City gives them no year built). Click a dot for the type, year, unit count and median unit size.">New Condos</button>
+          <button id="new-condos-toggle" type="button" data-icon="🏢" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="New Condos — condominium developments whose units the assessor dates to 2016 or later, one dot per condo parcel (3+ units). Blue = condo apartments, orange = row-house condos (townhouses), by the City's own property use code; darker = newer, bigger = more units. Some apartment sites number their units 1, 2, 3 rather than by floor and may be stacked townhouses; their popup says so. Rental apartments are not included (the City gives them no year built). Click a dot for the type, year, unit count and median unit size.">New Condos</button>
           <label class="overlay-select-field" data-layer-set="planning">
             <span title="Show both kinds of condo, or one.">Type</span>
             <select id="new-condos-kind" aria-label="New Condos: type">
@@ -1468,6 +1471,7 @@
           <details class="overlay-group-collapse" id="reference-group">
             <summary class="overlay-group-title overlay-group-summary">Reference</summary>
             <div class="overlay-group-body">
+          <div class="overlay-subhead" role="heading" aria-level="3">Roads and transit</div>
           <button id="traffic-toggle" type="button" data-icon="🚗" class="secondary" data-layer-set="reference" aria-pressed="false" title="24-hour traffic volumes. City flow map (default): the City of Winnipeg 2024 Traffic Flow Map, average weekday traffic on every major street for one year, loads instantly. Count studies: the City's individual midblock counts and permanent stations, each block at its latest study year, with count history in the popup (slow to load the first time each month).">Traffic</button>
           <label class="overlay-select-field no-label-field" data-layer-set="reference">
             <span class="visually-hidden-label" title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Count studies: the latest individual count on each block, any year, with history.">Source</span>
@@ -1484,9 +1488,11 @@
               <option value="counts">Count studies</option>
             </select>
           </label>
-          <button id="contam-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Manitoba Contaminated Sites Registry — designated and impacted sites in Winnipeg. Click any circle for details + a link to the official registry record.">Environmentally Tracked Sites</button>
           <button id="transit-toggle" type="button" data-icon="🚌" class="secondary" data-layer-set="reference" aria-pressed="false" title="Winnipeg Transit bus route lines and stops. Routes use colours from the agency GTFS feed; stops appear from zoom 12+. Click a route or stop for details.">Transit</button>
+          <button id="streets-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Current City of Winnipeg street centrelines and names (Open Data Road Network). Automatically shown over City aerial imagery; turn off for a clean historical image. Street names appear from zoom 13.">Current Winnipeg Streets</button>
+          <div class="overlay-subhead" role="heading" aria-level="3">Housing and buildings</div>
           <button id="dwelling-units-toggle" type="button" data-icon="🏠" class="secondary" data-layer-set="reference" aria-pressed="false" title="Show dwelling-unit totals for qualifying residential assessment parcels. Condominium units are grouped by civic address and shown once at the group centroid. Multi-unit totals appear from zoom 13; ordinary parcels show 1 from zoom 16.">Dwelling Units</button>
+          <button id="unit-labels-toggle" type="button" data-icon="🔢" class="secondary" data-layer-set="reference" aria-pressed="false" title="Unit numbers and building footprints from Esri Canada Community Maps (municipal contributions). Unit numbers appear from zoom 16, footprints from zoom 15. Useful on multi-tenant and condominium sites; coverage depends on what the City has contributed.">Unit Labels</button>
           <!-- Multi-Family, ported from mb-parcelsearch (lib/multiFamily.js).
                The DU threshold sits right under the button it qualifies,
                the same way Historical's "As of" sits with its toggle. -->
@@ -1495,8 +1501,6 @@
             <span title="Show only parcels with at least this many dwelling units. 3 is the floor: 1- and 2-unit parcels are not multi-family.">DU &ge;</span>
             <input type="number" id="mf-min-du" min="3" max="9999" step="1" value="3" aria-label="Minimum dwelling units for Multi-Family" />
           </label>
-          <button id="streets-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Current City of Winnipeg street centrelines and names (Open Data Road Network). Automatically shown over City aerial imagery; turn off for a clean historical image. Street names appear from zoom 13.">Current Winnipeg Streets</button>
-          <button id="water-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Paint the result parcels by water influence — dark blue = adjacent to a river, creek or retention pond (frontage), pale blue = near water without frontage. From the City assessment record's property influences; a screening aid, not a measured distance.">Water Influence</button>
           <!-- Redevelopment permits (lib/redevelopmentPermits.js): Construct New
                and Demolish building permits as points, with a summary card
                for the subject's neighbourhood cluster and a 1 km ring. -->
@@ -1517,7 +1521,9 @@
               <option value="hide">Hide new areas</option>
             </select>
           </label>
-          <button id="unit-labels-toggle" type="button" data-icon="🔢" class="secondary" data-layer-set="reference" aria-pressed="false" title="Unit numbers and building footprints from Esri Canada Community Maps (municipal contributions). Unit numbers appear from zoom 16, footprints from zoom 15. Useful on multi-tenant and condominium sites; coverage depends on what the City has contributed.">Unit Labels</button>
+          <div class="overlay-subhead" role="heading" aria-level="3">Environment</div>
+          <button id="contam-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Manitoba Contaminated Sites Registry — designated and impacted sites in Winnipeg. Click any circle for details + a link to the official registry record.">Environmentally Tracked Sites</button>
+          <button id="water-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Paint the result parcels by water influence — dark blue = adjacent to a river, creek or retention pond (frontage), pale blue = near water without frontage. From the City assessment record's property influences; a screening aid, not a measured distance.">Water Influence</button>
             </div>
           </details>
 

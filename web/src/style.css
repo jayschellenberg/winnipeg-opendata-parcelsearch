@@ -6788,3 +6788,26 @@ body.sales-mode #results tbody tr.starred:hover { background: #f6e6c4; }
 /* Save / Open job's recent list (ported from the Manitoba app, 2026-12-02). */
 .job-recent-row[hidden] { display: none; }
 .job-recent-row select { max-width: 100%; }
+
+/* Labelled dividers inside the Planning and Reference groups: a short
+   sentence-case label with a rule running to the right edge, so each kind
+   of layer reads as its own block without adding more collapsible levels. */
+.sidebar .overlay-grid .overlay-group-body > .overlay-subhead {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ui-ink-soft, #64748b);
+}
+.sidebar .overlay-grid .overlay-group-body > .overlay-subhead:first-child { margin-top: 2px; }
+.sidebar .overlay-grid .overlay-group-body > .overlay-subhead::after {
+  content: '';
+  flex: 1 1 auto;
+  border-top: 1px solid var(--ui-line-strong, #cbd5e1);
+}
+/* A layer's button that must begin a new row, so it never sits beside the
+   previous layer's last option. */
+.sidebar .overlay-grid .overlay-group-body > .overlay-row-start { grid-column: 1; }
