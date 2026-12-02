@@ -40,6 +40,7 @@
 # Usage:
 #   Rscript r/build_historical_shards.R                       # every snapshot
 #   Rscript r/build_historical_shards.R --year 2026           # only 2026 snapshots
+#   Rscript r/build_historical_shards.R --snapshot 2024-03-15 # one snapshot
 #   Rscript r/build_historical_shards.R --neighbourhood RIVER-HEIGHTS  # one slug (fast test)
 #   Rscript r/build_historical_shards.R --index-only          # just rewrite the discovery index
 
@@ -95,6 +96,7 @@ ZONING_FIELDS <- c("zoning", "short_description", "long_description", "map_colou
 args      <- commandArgs(trailingOnly = TRUE)
 arg_val   <- function(flag) { i <- match(flag, args); if (is.na(i) || i == length(args)) NA_character_ else args[i + 1] }
 only_year <- arg_val("--year")
+only_snap <- arg_val("--snapshot")   # one snapshot id, YYYY-MM-DD
 only_slug <- arg_val("--neighbourhood")
 index_only <- "--index-only" %in% args
 
@@ -372,6 +374,7 @@ verify_snapshot_dir <- function(out_dir) {
 # ---- per-snapshot orchestration -------------------------------------
 process_snapshot <- function(snap, files) {
   if (!is.na(only_year) && substr(snap, 1, 4) != only_year) return(invisible())
+  if (!is.na(only_snap) && snap != only_snap) return(invisible())
   cat("\n=== Snapshot", snap, "===\n")
   out_dir <- file.path(OUTPUT_ROOT, snap)
   layers <- list()
@@ -492,6 +495,7 @@ if (index_only) {
     if (!is.null(err)) { failed_snaps <- c(failed_snaps, s); next }
     # Inline verify: catch missing/empty shards before they reach index.json.
     if (!is.na(only_year) && substr(s, 1, 4) != only_year) next
+    if (!is.na(only_snap) && s != only_snap) next
     if (!verify_snapshot_dir(file.path(OUTPUT_ROOT, s))) {
       failed_snaps <- c(failed_snaps, s)
       cat(sprintf("  !! snapshot %s flagged by verify; excluding from healthy index\n", s))

@@ -114,7 +114,7 @@ export function buildAgentsIndex({ history }, builtAt = new Date().toISOString()
         url_template: `${hist}/{date}/parcels/{NEIGHBOURHOOD_SLUG}.json`,
         key: 'snapshot date + neighbourhood slug; then roll_number', format: 'json',
         fields: ['roll_number', 'full_address', 'neighbourhood_area', 'market_region', 'zoning', 'assessed_land_area', 'total_assessed_value', 'property_use_code', 'detail_url'],
-        notes: 'Snapshots 2023-11-13, 2025-02-26, 2026-07-01 at this pin. One total value per snapshot; no class split.',
+        notes: 'Snapshots 2023-11-13, 2024-03-15, 2024-12-12, 2025-04-23, 2025-11-06, 2026-07-01, 2026-12-01 at this pin (about two a year; index_url lists them). One total value per snapshot; no class split.',
         vintage: `${hist}/{date}/manifest.json`,
         licence: OGL_WPG,
       },

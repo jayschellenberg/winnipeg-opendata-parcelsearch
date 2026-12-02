@@ -114,7 +114,8 @@ try {
 # to the asset refresh either way.
 #
 # SCHEDULE-AWARE, not a fixed age. This used to allow a flat 200 days, which
-# had a blind spot: the captures are semi-annual (Jun 1 / Dec 1) but the checks
+# had a blind spot: the captures are semi-annual (Jan 1 / Jul 1; Jun 1 / Dec 1
+# until 2026-12-02) but the checks
 # are quarterly, so the allowance had to cover a healthy 122-day gap, and a
 # snapshot taken off-cycle shrank the margin below one missed run. Concretely,
 # with the newest capture at 2026-07-01, a missed Dec 1 2026 download would be
@@ -138,13 +139,13 @@ try {
     $why = "snapshot heartbeat: NO canonical AssessmentParcels_*.gpkg found under $archiveRoot."
     Log "WARNING: $why"; Mail-Fail $why
   } else {
-    # Latest Jun 1 / Dec 1 that is at least $graceDays in the past. Two years
-    # of candidates so a January check still sees the previous December.
+    # Latest Jan 1 / Jul 1 that is at least $graceDays in the past. Two years
+    # of candidates so a check early in the year still sees the previous July.
     $cutoff = (Get-Date).Date.AddDays(-$graceDays)
     $due = @()
     foreach ($y in @($cutoff.Year, ($cutoff.Year - 1))) {
-      $due += (Get-Date -Year $y -Month 6  -Day 1).Date
-      $due += (Get-Date -Year $y -Month 12 -Day 1).Date
+      $due += (Get-Date -Year $y -Month 1  -Day 1).Date
+      $due += (Get-Date -Year $y -Month 7  -Day 1).Date
     }
     $expected = $due | Where-Object { $_ -le $cutoff } | Sort-Object -Descending | Select-Object -First 1
     $ageDays  = [int]((Get-Date) - $newest).TotalDays

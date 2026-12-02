@@ -51,32 +51,7 @@
         "rows": 241305,
         "built": "2026-12-02"
       }
-    },
-    "2025-02-26": {
-      "file": "wpg-hist-2025-02-26.pmtiles",
-      "bytes": 115264195,
-      "sha256": "980985da70cbac380fa931f69e57e04c399f14ba3244500f0844b8cafc7c23dd",
-      "built": "2026-12-02",
-      "layers": {
-        "parcels": 244006
-      },
-      "size_change": {
-        "same": 215755,
-        "minor": 8,
-        "major": 19,
-        "gone": 421,
-        "unknown": 27803
-      },
-      "size_change_vs": "2026-12-02",
-      "size_change_vs_rolls": 245465,
-      "search": {
-        "file": "wpg-hist-2025-02-26-search.json.gz",
-        "bytes": 2167873,
-        "sha256": "acc6ab4452b22b4b31dc07bd9474870e2ddcfe26fb872a1ad8be0985f9797c32",
-        "rows": 244006,
-        "built": "2026-12-02"
-      }
-    },
+    },
     "2025-03-14": {
       "file": "wpg-hist-2025-03-14.pmtiles",
       "bytes": 74455058,
@@ -88,20 +63,136 @@
       "size_change": null,
       "size_change_vs": "2026-12-02",
       "size_change_vs_rolls": 245465
+    },
+    "2024-03-15": {
+      "file": "wpg-hist-2024-03-15.pmtiles",
+      "bytes": 114582302,
+      "sha256": "1538ffc33f1b990874b8b0cb1943c4469a473ea977b470b78e779297d0510e54",
+      "built": "2026-12-02",
+      "layers": {
+        "parcels": 241978
+      },
+      "size_change": {
+        "same": 213619,
+        "minor": 23,
+        "major": 42,
+        "gone": 643,
+        "unknown": 27651
+      },
+      "search": {
+        "file": "wpg-hist-2024-03-15-search.json.gz",
+        "bytes": 2150123,
+        "sha256": "5bedded242aa1f587fd38a5c92227af81348782285cd2c3ab522620084cd67f8",
+        "rows": 241978,
+        "built": "2026-12-02"
+      },
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
+    },
+    "2024-12-12": {
+      "file": "wpg-hist-2024-12-12.pmtiles",
+      "bytes": 115255088,
+      "sha256": "8c678bb3d88388cf3afffd79653d16b77074e57279c8587d869f7093c8d52695",
+      "built": "2026-12-02",
+      "layers": {
+        "parcels": 243582
+      },
+      "size_change": {
+        "same": 215289,
+        "minor": 9,
+        "major": 19,
+        "gone": 451,
+        "unknown": 27814
+      },
+      "search": {
+        "file": "wpg-hist-2024-12-12-search.json.gz",
+        "bytes": 2164162,
+        "sha256": "76303d95064a99de00e4f50696eb8ab0a5bf67b86cbe692112b0bf0675415d07",
+        "rows": 243582,
+        "built": "2026-12-02"
+      },
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
+    },
+    "2025-04-23": {
+      "file": "wpg-hist-2025-04-23.pmtiles",
+      "bytes": 115410441,
+      "sha256": "658255aea4b85813acdce98893195264d3bbcfa9d3cb32cd40595631c8263f82",
+      "built": "2026-12-02",
+      "layers": {
+        "parcels": 244068
+      },
+      "size_change": {
+        "same": 215778,
+        "minor": 8,
+        "major": 15,
+        "gone": 419,
+        "unknown": 27848
+      },
+      "search": {
+        "file": "wpg-hist-2025-04-23-search.json.gz",
+        "bytes": 2168345,
+        "sha256": "a60c7c8e54701b80b543f1c1441e2ebcaa91747f76a1cc8655d3d0dba611625c",
+        "rows": 244068,
+        "built": "2026-12-02"
+      },
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
+    },
+    "2025-11-06": {
+      "file": "wpg-hist-2025-11-06.pmtiles",
+      "bytes": 102891961,
+      "sha256": "a796b10b65fc076ec852ed97ee83e71dc03ac2896911fcc4c4b060677f700364",
+      "built": "2026-12-02",
+      "layers": {
+        "parcels": 244576
+      },
+      "size_change": {
+        "same": 216057,
+        "minor": 7,
+        "major": 12,
+        "gone": 265,
+        "unknown": 28235
+      },
+      "search": {
+        "file": "wpg-hist-2025-11-06-search.json.gz",
+        "bytes": 2172642,
+        "sha256": "82ba309a9fc60512065949623ac915df2e1fa50db6cad7b73fcc71cac06dba21",
+        "rows": 244576,
+        "built": "2026-12-02"
+      },
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
+    },
+    "2026-12-01": {
+      "file": "wpg-hist-2026-12-01.pmtiles",
+      "bytes": 197456467,
+      "sha256": "954d21350761e47aa7a99f5a2ef672a98a4ac3227515fab137a7d798bbea5a6d",
+      "built": "2026-12-02",
+      "layers": {
+        "parcels": 245292,
+        "survey": 262957,
+        "zoning": 18532
+      },
+      "size_change": {
+        "same": 216852,
+        "minor": 0,
+        "major": 0,
+        "gone": 0,
+        "unknown": 28440
+      },
+      "search": {
+        "file": "wpg-hist-2026-12-01-search.json.gz",
+        "bytes": 2180098,
+        "sha256": "382e14465dedf16eb3ce447a5d58dbdec15f32661703873808054fde8b5cbeab",
+        "rows": 245292,
+        "built": "2026-12-02"
+      },
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
     }
   },
   "built": "2026-12-02",
-  "archive_generated": "2026-07-10T10:45:26-0500",
-  "tippecanoe_flags": [
-    "--maximum-zoom=18",
-    "--minimum-zoom=11",
-    "--simplification=2",
-    "--full-detail=14",
-    "--no-feature-limit",
-    "--drop-densest-as-needed",
-    "--maximum-tile-bytes=2000000",
-    "--force",
-    "--drop-rate=1",
-    "--quiet"
-  ]
+  "archive_generated": "2026-12-02T17:33:29-0500",
+  "tippecanoe_flags": ["--maximum-zoom=18", "--minimum-zoom=11", "--simplification=2", "--full-detail=14", "--no-feature-limit", "--drop-densest-as-needed", "--maximum-tile-bytes=2000000", "--force", "--drop-rate=1", "--quiet"]
 }

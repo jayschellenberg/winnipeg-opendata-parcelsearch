@@ -187,6 +187,9 @@ write_meta <- function(dest, layer, dataset, source_url, retrieved_at, inferred)
                                   "only — resolve acreage/boundary evidence back to this file. Compute",
                                   "areas geodesically / in a metric CRS (EPSG:26914), never planar on lon/lat.")
   )
+  # Set by r/import_csv_snapshot.R for a capture that came in as a CSV export:
+  # the CSV's name, size and sha256. Carried through every refresh.
+  if (!is.null(prior$converted_from)) meta$converted_from <- prior$converted_from
   jsonlite::write_json(meta, meta_path, auto_unbox = TRUE, pretty = TRUE, null = "null")
   invisible(meta)
 }

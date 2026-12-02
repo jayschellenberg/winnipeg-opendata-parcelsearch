@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: try the Find as of that date box (historical search by roll or address, lookups on R2, pushed 2026-12-02), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: run r\setup_schedule.ps1 from an elevated PowerShell so the snapshot download moves to Jan 1 + Jul 1; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try the Find as of that date box, the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -979,7 +979,7 @@ principal back and says loudly which one it got.
 | Job | When | Rebuilds | Stores history? |
 |---|---|---|---|
 | `WpgParcelTilesMonthly` | 2nd of each month, 03:00 | `parcels.pmtiles` — the Show All Parcels / Dwelling Units overlays. Fetches d4mq-wa44 live, tiles via WSL tippecanoe, publishes the release asset, commits the checksum, auto-deploys. Then `wpg-survey-parcels.pmtiles` (All Survey Parcels), on even months the historical per-snapshot archives, and the District Planners / Transit Walkshed GeoJSON from the legacy Property Map (planner names change). | No |
-| `WpgOpenDataSemiAnnualDownload` | Jun 1 + Dec 1, 03:00 | Downloads the `r/wpg_datasets.R` layers into the WpgSnapshots archive. | **Yes** — the only job that does |
+| `WpgOpenDataSemiAnnualDownload` | Jan 1 + Jul 1, 03:00 | Downloads the `r/wpg_datasets.R` layers into the WpgSnapshots archive. | **Yes** — the only job that does |
 | `WpgAssetRefreshQuarterly` | Jan/Apr/Jul/Oct 1, 03:30 | Transit + neighbourhood GeoJSON, the legacy-map layers, the infill-area trace, the DMIS zoning-amendment index (`zoning-amendments.json`), New Plans (`new-plans.geojson`) and New Condos (`new-condos.geojson`); runs the staleness heartbeats. | No; New Plans carries its own first-seen windows forward |
 
 Tiles refresh on their own faster cadence than the snapshot archive on
@@ -1040,7 +1040,7 @@ ebuild_tiles.ps1 -TestAlert
   registrar unelevated does. Its honest limit: it runs inside one of those same
   tasks, so it catches drift, not a total outage.
 - The quarterly job verifies the archive actually contains the most recent
-  scheduled capture (Jun 1 / Dec 1, plus 21 days of grace) and that the
+  scheduled capture (Jan 1 / Jul 1, plus 21 days of grace) and that the
   published tiles are under 45 days old, emailing and writing a
   `STALE-*.txt` marker when either trips. It checks against the schedule
   rather than a fixed age so an off-cycle capture can't shrink the margin

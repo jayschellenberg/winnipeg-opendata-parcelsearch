@@ -24,7 +24,7 @@ Master index: `D:\Dropbox\ClaudeCode\SCHEDULED-TASKS.md`. Broader setup is in `R
 
 | Task | Schedule | Runs |
 |---|---|---|
-| WpgOpenDataSemiAnnualDownload | 1 Jun and 1 Dec 03:00 | `r\scheduled_download.ps1` |
+| WpgOpenDataSemiAnnualDownload | 1 Jan and 1 Jul 03:00 | `r\scheduled_download.ps1` |
 | WpgAssetRefreshQuarterly | 1 Jan, Apr, Jul, Oct 03:30 | `r\refresh_assets.ps1` |
 | WpgParcelTilesMonthly | 2nd of every month 03:00 | `D:\wpg-jobs\ParcelSearch\r\run_scheduled_job.ps1 -Job rebuild_tiles` |
 
@@ -82,7 +82,7 @@ the GitHub release with a staged swap, copies to R2 and verifies size, pushes th
 sha files. Then (Step 9, non-fatal) reruns `npm run refresh:legacy-map` and commits
 `district-planners.geojson` / `frequent-transit-walkshed.geojson` if they changed, so
 district planner names stay within a month of the City's legacy Property Map.
-Day 2 so it never contends with the 1 June / 1 December download. Preflight
+Day 2 so it never contends with the 1 January / 1 July download. Preflight
 fails fast if Rscript, tippecanoe, gh or rclone is missing.
 
 ## Alerting

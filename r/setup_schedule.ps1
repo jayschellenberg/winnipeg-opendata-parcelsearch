@@ -7,7 +7,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File r\setup_schedule.ps1
 #
-#   1) WpgOpenDataSemiAnnualDownload  (Jun 1 + Dec 1, 03:00)
+#   1) WpgOpenDataSemiAnnualDownload  (Jan 1 + Jul 1, 03:00; was Jun 1 + Dec 1
+#        until 2026-12-02: Jason keeps the January 1 and July 1 captures)
 #        Downloads the City Open Data layers in r/wpg_datasets.R (parcels /
 #        zoning / addresses + OurWinnipeg dev-plan areas) and archives them
 #        into WpgSnapshots. This is the ONLY job that stores history.
@@ -32,9 +33,9 @@
 #           branch and the 03:00 run refused. This registrar creates the
 #           clone first if it is missing.
 #
-#        Why the 2nd and not the 1st: Jun/Dec overlap with the snapshot
+#        Why the 2nd and not the 1st: Jan/Jul overlap with the snapshot
 #        download, and running a day later keeps two heavy paged fetches of
-#        the same Socrata dataset from contending. It also means the Jun/Dec
+#        the same Socrata dataset from contending. It also means the Jan/Jul
 #        tile builds sit one day after the archived capture, so the published
 #        tiles and the newest snapshot agree at those points.
 #
@@ -127,7 +128,7 @@ function Register-WpgTask($name, $script, $months, $time, $day = 1, $scriptArgs 
   }
 }
 
-Register-WpgTask 'WpgOpenDataSemiAnnualDownload' (Join-Path $rdir 'scheduled_download.ps1') 'JUN,DEC'                  '03:00'
+Register-WpgTask 'WpgOpenDataSemiAnnualDownload' (Join-Path $rdir 'scheduled_download.ps1') 'JAN,JUL'                  '03:00'
 Register-WpgTask 'WpgAssetRefreshQuarterly'      (Join-Path $rdir 'refresh_assets.ps1')      'JAN,APR,JUL,OCT'          '03:30'
 # The every-other-month predecessor. Left registered it would run the same
 # job a second time on even months.
@@ -147,7 +148,7 @@ Register-WpgTask 'WpgParcelTilesMonthly'         (Join-Path $jobTree 'r\run_sche
 
 Write-Output ''
 Write-Output "Registered:"
-Write-Output "  WpgOpenDataSemiAnnualDownload  (Jun 1 + Dec 1, 03:00)  -> data download + archive (the only job storing history)"
+Write-Output "  WpgOpenDataSemiAnnualDownload  (Jan 1 + Jul 1, 03:00)  -> data download + archive (the only job storing history)"
 Write-Output "  WpgAssetRefreshQuarterly       (quarterly, 03:30)      -> heartbeats + transit/neighbourhood refresh + auto-deploy"
 Write-Output "  WpgParcelTilesMonthly        (monthly, 2nd, 03:00)     -> citywide parcel + survey tiles rebuild + publish + auto-deploy; historical per-snapshot archives on even months (step 7)"
 Write-Output ""

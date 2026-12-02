@@ -29,6 +29,9 @@
 #   Rscript r/prune_snapshots.R            # show what would be pruned
 #   Rscript r/prune_snapshots.R --apply    # actually delete near-duplicates
 #
+# The scheduled captures are January 1 and July 1 (since 2026-12-02): 181
+# days apart one way, 184 the other, both clear of the 152-day threshold.
+#
 # Tune the spacing (default 5 months => keep ~every 6):
 #   WPG_KEEP_MIN_MONTHS=12 Rscript r/prune_snapshots.R --apply
 

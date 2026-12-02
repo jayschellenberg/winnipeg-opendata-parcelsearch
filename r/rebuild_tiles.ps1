@@ -9,7 +9,7 @@
 # THIS JOB STORES NO HISTORY. It fetches its own copy of d4mq-wa44 live from
 # SODA, tiles it, publishes, and deletes the intermediates - it never touches
 # WpgSnapshots or wpg-parcel-history. Historical snapshots stay on their own
-# SEMI-ANNUAL cadence (r/scheduled_download.ps1, Jun 1 + Dec 1).
+# SEMI-ANNUAL cadence (r/scheduled_download.ps1, Jan 1 + Jul 1).
 #
 # Registered as WpgParcelTilesMonthly by r/setup_schedule.ps1
 # (every month, the 2nd at 03:00). The task does not run this file from the
