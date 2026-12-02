@@ -800,6 +800,73 @@
               />
             </div>
 
+            <!-- Refine filters ported from the Manitoba app (2026-12-02).
+                 $/Lot SF is the city's unit for Manitoba's $/Acre range.
+                 Parcels per sale, Condo and Max Sale/Asmt are properties of
+                 the whole transaction. Sale/Asmt is in percent here. -->
+            <div class="sales-range-row">
+              <span class="sales-range-label">$/Lot SF:</span>
+              <input
+                type="number" min="0" step="0.01"
+                id="sales-ppsf-low" class="sales-range-input"
+                placeholder="Min" aria-label="Minimum sale price per square foot of lot"
+                title="Minimum sale price per square foot of lot (the $/Lot SF column). Empty = no lower limit. A sale with no rate (no land area, or a mixed sale) is excluded while this is set."
+              />
+              <span class="sales-range-sep" aria-hidden="true">–</span>
+              <input
+                type="number" min="0" step="0.01"
+                id="sales-ppsf-high" class="sales-range-input"
+                placeholder="Max" aria-label="Maximum sale price per square foot of lot"
+                title="Maximum sale price per square foot of lot. Empty = no upper limit."
+              />
+            </div>
+            <div class="sales-filter-pair sales-refine-pair">
+              <div class="sales-n1-row">
+                <span class="sales-range-label">Parcels:</span>
+                <select
+                  id="sales-groupsize-filter"
+                  aria-label="Parcels per sale filter"
+                  title="Parcels per sale. Single = one-parcel sales only; Multi = sales of two or more parcels. Counted over the whole transaction, not the rows left after other filters."
+                >
+                  <option value="any" selected>Any</option>
+                  <option value="single">Single</option>
+                  <option value="multi">Multi</option>
+                </select>
+              </div>
+              <div class="sales-n1-row">
+                <span class="sales-range-label">Condo:</span>
+                <select
+                  id="sales-condo-filter"
+                  aria-label="Condo units filter"
+                  title="Condominium sales, read from the assessor's CN use codes (the export's Par Use Code, else the live record). Only = sales with a condo-coded parcel; Exclude = drop them."
+                >
+                  <option value="any" selected>Any</option>
+                  <option value="only">Only</option>
+                  <option value="exclude">Exclude</option>
+                </select>
+              </div>
+            </div>
+            <div class="sales-n1-row sales-asmt-max-row">
+              <span class="sales-range-label">Max Sale/Asmt:</span>
+              <select
+                id="sale-asmt-max"
+                aria-label="Maximum sale price as a percentage of assessment"
+                title="Drop sales priced above this percentage of the assessed value (the Sale/Asmt % column): a quick screen for land that sold with a building or approvals the assessment does not carry. A sale with no assessment stays."
+              >
+                <option value="" selected>No cap</option>
+                <option value="50">50%</option>
+                <option value="75">75%</option>
+                <option value="100">100%</option>
+                <option value="125">125%</option>
+                <option value="150">150%</option>
+                <option value="175">175%</option>
+                <option value="200">200%</option>
+                <option value="300">300%</option>
+                <option value="400">400%</option>
+                <option value="500">500%</option>
+              </select>
+            </div>
+
             <!-- Far-Flung + N1 share one row at half width each. Far-Flung
                  wraps its threshold and its Keep/Exclude pill inside its own
                  column instead of spanning the panel.

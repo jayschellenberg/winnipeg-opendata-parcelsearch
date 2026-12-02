@@ -184,6 +184,8 @@ import {
   passesRadiusFilter,
   csvGroupSaleType, passesPreJoinSaleTypeFilter,
   saleBuildingSf, saleYearBuilt, passesRange,
+  condoSaleGroups, passesCondoFilter, passesGroupSizeFilter, passesSaleToAsmtCap,
+  rateOutlierBounds,
 } from './lib/salesFilters.js';
 import {
   assignCategoryColors, colorForSlot, legendRows,
@@ -1393,6 +1395,11 @@ function readSalesFilterState() {
     farFlungKm: v('far-flung-km'),
     farFlungExclude: !!document.getElementById('far-flung-exclude')?.checked,
     n1: v('sales-n1-filter'),
+    ppsfLow: v('sales-ppsf-low'),
+    ppsfHigh: v('sales-ppsf-high'),
+    groupSize: v('sales-groupsize-filter'),
+    condo: v('sales-condo-filter'),
+    saleAsmtMax: v('sale-asmt-max'),
 
   };
 }
@@ -4559,6 +4566,18 @@ function renderTable(rows) {
       valueHeader.textContent = 'Assessment';
     }
   }
+  // Outlier highlight (ported from Manitoba): a sale whose $/Lot SF is more
+  // than two standard deviations from the mean of everything shown. Each
+  // sale counts once, however many parcels it has. Property rows carry no
+  // rate, so the bounds come back null and nothing is marked.
+  const outlierBounds = (() => {
+    const bySale = new Map();
+    for (const r of shown) {
+      const ap = r.assess?.properties;
+      if (ap?._pricePerSf != null) bySale.set(String(ap._saleInstrument ?? bySale.size), ap._pricePerSf);
+    }
+    return rateOutlierBounds([...bySale.values()]);
+  })();
   const frag = document.createDocumentFragment();
   for (let sortedIdx = 0; sortedIdx < sorted.length; sortedIdx++) {
     // Draw cap. One <tr> per row with no virtualization means a full
@@ -4648,6 +4667,11 @@ function renderTable(rows) {
       cell.dataset.col = col.key;
       for (const cls of columnCellClasses(col)) cell.classList.add(cls);
       tr.appendChild(cell);
+    }
+    if (outlierBounds && a._pricePerSf != null
+      && (a._pricePerSf < outlierBounds.lo || a._pricePerSf > outlierBounds.hi)) {
+      tr.classList.add('outlier');
+      tr.title = `Outlier: $/Lot SF is more than 2 standard deviations from the mean of the sales shown ($${outlierBounds.mean.toFixed(2)}).`;
     }
     // Row selection: the registry cell ships ticked; the state is ours.
     if (!rowIsSelected(row)) {
@@ -7062,7 +7086,8 @@ function wireSalesTab() {
   // Sale/Asmt cap, vacant/improved, and the far-flung pair. All re-run
   // the analysis; the far-flung km field listens on 'input' too so the
   // tally tracks as you type rather than only on blur.
-  for (const id of ['vacant-improved', 'far-flung-exclude', 'far-flung-km']) {
+  for (const id of ['vacant-improved', 'far-flung-exclude', 'far-flung-km',
+    'sales-groupsize-filter', 'sales-condo-filter', 'sale-asmt-max']) {
     const el = document.getElementById(id);
     if (!el) continue;
     el.addEventListener('change', () => { if (salesData) runSalesAnalysis(); });
@@ -7126,7 +7151,8 @@ function wireSalesTab() {
   const $bldgLow  = document.getElementById('sales-bldg-low');
   const $bldgHigh = document.getElementById('sales-bldg-high');
   for (const el of [$sizeLow, $sizeHigh, $street, $priceLow, $priceHigh,
-    $yearLow, $yearHigh, $bldgLow, $bldgHigh]) {
+    $yearLow, $yearHigh, $bldgLow, $bldgHigh,
+    document.getElementById('sales-ppsf-low'), document.getElementById('sales-ppsf-high')]) {
     if (el) el.addEventListener('input', rerunSoon);
   }
 
@@ -8563,6 +8589,29 @@ async function runSalesAnalysis() {
     : afterYear.filter((f) => passesRange(saleBuildingSf(f), bldgLo, bldgHi));
   const bldgHidden = afterYear.length - afterBldg.length;
 
+  // Refine filters ported from the Manitoba app (2026-12-02): $/Lot SF
+  // range, parcels per sale, condo, Sale/Asmt cap. Post-join, like year
+  // and building size, because every one reads a figure only the join
+  // stamps. Condo is measured over the whole transaction (saleFc), for the
+  // reason vacancy is: a Category tick must not turn a condo sale into a
+  // non-condo one by removing its one condo row.
+  const ppsfLo = parseBound(document.getElementById('sales-ppsf-low')?.value);
+  const ppsfHi = parseBound(document.getElementById('sales-ppsf-high')?.value);
+  const groupSizeMode = document.getElementById('sales-groupsize-filter')?.value || 'any';
+  const condoMode = document.getElementById('sales-condo-filter')?.value || 'any';
+  const saleAsmtCap = parseBound(document.getElementById('sale-asmt-max')?.value);
+  const afterPpsf = (ppsfLo == null && ppsfHi == null)
+    ? afterBldg
+    : afterBldg.filter((f) => passesRange(f.properties._pricePerSf, ppsfLo, ppsfHi));
+  const ppsfHidden = afterBldg.length - afterPpsf.length;
+  const afterGroupSize = afterPpsf.filter((f) => passesGroupSizeFilter(f, groupSizeMode));
+  const groupSizeHidden = afterPpsf.length - afterGroupSize.length;
+  const condoGroups = condoMode === 'only' || condoMode === 'exclude' ? condoSaleGroups(saleFc.features) : null;
+  const afterCondo = condoGroups ? afterGroupSize.filter((f) => passesCondoFilter(f, condoMode, condoGroups)) : afterGroupSize;
+  const condoHidden = afterGroupSize.length - afterCondo.length;
+  const afterRefine = afterCondo.filter((f) => passesSaleToAsmtCap(f, saleAsmtCap));
+  const saleAsmtHidden = afterCondo.length - afterRefine.length;
+
   // Far-flung. The threshold MARKS; only the Exclude tick removes. The
   // span is a group property, so a flagged sale drops whole — never
   // part of one, which would silently corrupt its $/Lot SF.
@@ -8574,7 +8623,7 @@ async function runSalesAnalysis() {
   // collapses, clearing the very flag this exists to raise — and _farFlung
   // rides to the charts page, where "Drop far-flung" is on by default.
   const spanByGroup = groupSpreadKm(saleFc.features, featureCentroid, haversineKm);
-  for (const f of afterBldg) {
+  for (const f of afterRefine) {
     const span = spanByGroup.get(String(f.properties._saleInstrument ?? ''));
     f.properties._saleGroupSpanKm = span;
     f.properties._farFlung = isFarFlung(span, farFlungKm);
@@ -8582,13 +8631,13 @@ async function runSalesAnalysis() {
   // Tally off the PRE-exclusion set: counting what survived would report
   // "none flagged" at the moment six sales are being hidden.
   const flaggedSales = new Set(
-    afterBldg.filter((f) => f.properties._farFlung)
+    afterRefine.filter((f) => f.properties._farFlung)
       .map((f) => String(f.properties._saleInstrument ?? ''))
   ).size;
   const afterFarFlung = farFlungKm != null && farFlungExclude
-    ? afterBldg.filter((f) => !f.properties._farFlung)
-    : afterBldg;
-  const farFlungHidden = afterBldg.length - afterFarFlung.length;
+    ? afterRefine.filter((f) => !f.properties._farFlung)
+    : afterRefine;
+  const farFlungHidden = afterRefine.length - afterFarFlung.length;
   updateFarFlungCount(flaggedSales, farFlungKm, farFlungExclude);
 
   // Radius from the subject. Last, because it is the cut an appraiser
@@ -8682,6 +8731,10 @@ async function runSalesAnalysis() {
     (vacantHidden ? ` · ${vacantHidden} hidden by the ${SALE_TYPE_LABEL[vacantMode] || vacantMode} filter` : '') +
     (yearHidden ? ` · ${yearHidden} hidden by the year-built filter` : '') +
     (bldgHidden ? ` · ${bldgHidden} hidden by the building-size filter` : '') +
+    (ppsfHidden ? ` · ${ppsfHidden} hidden by the $/Lot SF filter` : '') +
+    (groupSizeHidden ? ` · ${groupSizeHidden} hidden by the parcels-per-sale filter` : '') +
+    (condoHidden ? ` · ${condoHidden} hidden by the condo filter` : '') +
+    (saleAsmtHidden ? ` · ${saleAsmtHidden} over the Sale/Asmt cap` : '') +
     (farFlungHidden ? ` · ${farFlungHidden} far-flung excluded` : '') +
     // Loud when the radius is set but can't run: the user typed a limit
     // and it is doing nothing, which is the one radius state they cannot

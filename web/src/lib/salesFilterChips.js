@@ -18,6 +18,9 @@
  *   priceLow, priceHigh        number inputs (strings from the DOM)
  *   sizeLow, sizeHigh          lot size in square feet
  *   streetName                 text input
+ *   ppsfLow, ppsfHigh          $/Lot SF range
+ *   groupSize ('any'|'single'|'multi'), condo ('any'|'only'|'exclude')
+ *   saleAsmtMax                percent cap, '' = none
  *   farFlungKm, farFlungExclude (boolean)
  *   n1 ('any'|'matched'|'unmatched')
  */
@@ -70,6 +73,26 @@ export function salesFilterChips(s = {}) {
 
   const street = text(s.streetName);
   if (street) push('street', `Street ${street}`, `Property address contains "${street}"`);
+
+  const ppsfLo = num(s.ppsfLow);
+  const ppsfHi = num(s.ppsfHigh);
+  if (ppsfLo != null || ppsfHi != null) {
+    const range = rangeLabel(ppsfLo, ppsfHi, '', (n) => `$${n}`);
+    push('ppsf', `$/Lot SF ${range}`, `Sale price per square foot of lot ${range}; a sale with no rate (no land area, or a mixed sale) is excluded`);
+  }
+
+  const groupSize = text(s.groupSize);
+  if (groupSize === 'single') push('groupSize', 'Single-parcel sales', 'Sales of one parcel only');
+  else if (groupSize === 'multi') push('groupSize', 'Multi-parcel sales', 'Sales of two or more parcels only');
+
+  const condo = text(s.condo);
+  if (condo === 'only') push('condo', 'Condos only', 'Sales with a condominium-coded parcel only');
+  else if (condo === 'exclude') push('condo', 'Condos excluded', 'Sales with a condominium-coded parcel are removed');
+
+  const cap = num(s.saleAsmtMax);
+  if (cap != null && cap > 0) {
+    push('saleAsmtMax', `Sale/Asmt ≤ ${cap}%`, `Sales priced above ${cap}% of the assessment are removed; a sale with no assessment stays`);
+  }
 
   // Far-Flung marking removes nothing on its own — the tally beside the
   // filters already reports marking. Exclude is the state that drops
