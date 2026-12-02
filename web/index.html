@@ -1265,6 +1265,25 @@
               title="Load a .yml search saved earlier. Anything the file does not mention is left as it is now, so a trimmed file is a partial recipe rather than a broken one."
             >📂 Load search</button>
             <input id="criteria-file" type="file" accept=".yml,.yaml,.txt" hidden />
+            <!-- Save / Open job (ported from the Manitoba app, 2026-12-02):
+                 the search above plus the ticks, comps, reasons and chart
+                 settings in one file. Never the sales themselves. -->
+            <button
+              type="button"
+              id="job-save"
+              class="secondary"
+              title="Save the whole job to one .json file: this search, the unticked rows, the comp numbers and Land Sets, the exclusion reasons, the sort and the Sales Charts settings. It does NOT hold the sales: it remembers which file they came from, and the unticked rows come back when you load that file again. The keys still name sales (roll, instrument, date), so keep it as privately as a CSV export."
+            >💼 Save job</button>
+            <button
+              type="button"
+              id="job-open"
+              class="secondary"
+              title="Open a saved job file: puts the search, comps, reasons and chart settings back at once, and the unticked rows when its sales file is loaded."
+            >📂 Open job…</button>
+            <input type="file" id="job-open-input" accept=".json,application/json" hidden />
+            <span class="job-recent-row" hidden>
+              <select id="job-recent" aria-label="Open a recent job"><option value="">Recent jobs</option></select>
+            </span>
             <button
               type="button"
               id="sales-export"

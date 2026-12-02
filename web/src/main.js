@@ -222,6 +222,10 @@ import {
   serializeCriteria, parseCriteria, describeCriteria,
   SCALAR_FIELDS, LIST_FIELDS, FLAG_FIELDS,
 } from './lib/searchCriteria.js';
+import { buildJob, parseJob, jobFileName, salesFingerprint, salesMatch } from './lib/jobFile.js';
+import {
+  addRecentJob, listRecentJobs, getRecentJob, clearRecentJobs, recentJobsAvailable,
+} from './lib/recentJobs.js';
 // Cell-value formatters still used by the parcel-summary card (not table cells).
 // The DOM constructors td/badgeTd/linkTd/etc are consumed inside the registry
 // render functions and never need to be imported here.
@@ -7433,6 +7437,10 @@ function wrapToWidth(ctx, text, maxWidth) {
 // drops a CSV. The shape is:
 //   { sales: SaleRecord[], rolls: Set<string>, groups: Map<inst, SaleRecord[]> }
 let salesData = null;
+// The loaded sales file's fingerprint (lib/jobFile.js), for Save job, and an
+// opened job's unticked rows waiting for its sales to be loaded.
+let salesLoadedRef = null;
+let salesJobPending = null;
 // The last sales run's filter waterfall (lib/salesWaterfall.js), for the
 // charts page. Replaced by every run.
 let salesWaterfall = null;
@@ -8142,6 +8150,185 @@ async function loadCriteriaText(text, label) {
   if (salesData) await runSalesAnalysis();
 }
 
+// ---------- job file (ported from the Manitoba app, 2026-12-02) -------------
+//
+// Save / Open job: one JSON file carrying the whole Sales Analysis
+// assignment: the search criteria (the saved-search YAML, unchanged), the
+// grid's sort and unticked rows, the comp tags and Land Sets, the exclusion
+// reasons and the Sales Charts page's settings. lib/jobFile.js builds and
+// validates the document; this gathers and applies it.
+//
+// WINNIPEG DIFFERENCE: the job holds no sales, only a fingerprint of the
+// file it was made from. The unticked rows are keys into that file, so they
+// wait in salesJobPending until sales are loaded, then go on in
+// handleSalesUpload; the count line says how many matched and whether the
+// file is the one the job was saved from.
+
+const CHARTS_OPTS_KEY = 'wps_charts_opts_v1';
+const CHARTS_WORKFILE_KEY = 'wps_charts_workfile_v1';
+function readStoredJson(key) {
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+}
+
+function saveJob() {
+  const subjectRoll = (document.getElementById('subject-roll')?.value || '').trim();
+  // Reasons for the sales on the grid and for every tagged sale, not the
+  // whole of this browser's reason store.
+  const keep = new Set([...compTags.comps, ...compTags.set1, ...compTags.set2]);
+  for (const r of fullRows) { const k = rowCompKey(r); if (k) keep.add(k); }
+  const reasons = {};
+  for (const [k, v] of Object.entries(exclReasons)) if (keep.has(k)) reasons[k] = v;
+  const nSales = salesData?.sales?.length || 0;
+  let job;
+  try {
+    job = buildJob({
+      build: typeof __APP_COMMIT__ !== 'undefined' ? __APP_COMMIT__ : '',
+      name: subjectRoll ? `Subject roll ${subjectRoll}` : salesLoadedRef ? `${salesLoadedRef.name} — ${nSales} sale${nSales === 1 ? '' : 's'}` : 'Sales job',
+      criteria: serializeCriteria(collectCriteria()),
+      sales: salesLoadedRef,
+      grid: { sort: currentSort, unticked: [...deselectedRowKeys] },
+      tags: compTags,
+      reasons,
+      charts: { opts: readStoredJson(CHARTS_OPTS_KEY), workfileOff: readStoredJson(CHARTS_WORKFILE_KEY)?.off || [] },
+    });
+  } catch (err) {
+    window.alert(err.message || String(err));
+    return;
+  }
+  const text = JSON.stringify(job, null, 1);
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = jobFileName(subjectRoll, today());
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  setSalesCount(`Saved this job as ${a.download}. It holds the settings and keys, not the sales: reload ${salesLoadedRef ? salesLoadedRef.name : 'the sales'} after opening it.`);
+  addRecentJob(job, text).then(refreshRecentJobs);
+}
+
+/** Put a job's unticked rows on the sales now loaded; say how it went. */
+function restoreJobTicks(pending) {
+  const want = new Set(pending.unticked);
+  const present = new Set(fullRows.map(rowSelKey).filter(Boolean));
+  deselectedRowKeys = new Set([...want].filter((k) => present.has(k)));
+  const match = salesMatch(pending.sales, salesLoadedRef);
+  const n = deselectedRowKeys.size;
+  return `Job "${pending.name}": ${n} of ${want.size} unticked row${want.size === 1 ? '' : 's'} restored`
+    + (match === 'different' ? ` — ⚠ these sales are not the file the job was saved from (${pending.sales?.name || 'unnamed'}, ${pending.sales?.rows ?? '?'} rows)` : '')
+    + '.';
+}
+
+async function openJob(job) {
+  setActiveTab('sales', { skipFocus: true });
+  let stale = [];
+  if (job.criteria) stale = applyCriteria(parseCriteria(job.criteria)) || [];
+  if (job.tags) saveCompTags(normalizeTags(job.tags));
+  exclReasons = { ...exclReasons, ...normalizeReasons(job.reasons) };
+  try { localStorage.setItem(EXCL_REASONS_KEY, JSON.stringify(exclReasons)); } catch { /* private mode */ }
+  // The charts page's settings, with its effective date pinned: a reopened
+  // job is about its own date, not today's (the charts page's readOpts).
+  if (job.charts.opts) {
+    try { localStorage.setItem(CHARTS_OPTS_KEY, JSON.stringify({ ...job.charts.opts, effDatePinned: !!job.charts.opts.effDate })); } catch { /* private mode */ }
+  }
+  try {
+    localStorage.setItem(CHARTS_WORKFILE_KEY, JSON.stringify({ ...(readStoredJson(CHARTS_WORKFILE_KEY) || {}), off: job.charts.workfileOff }));
+  } catch { /* private mode */ }
+  if (job.grid.sort && SORT_KEYS[job.grid.sort.col]) {
+    currentSort = { ...job.grid.sort };
+    updateSortIndicators();
+  }
+  const staleNote = stale.length ? ` ⚠ ${stale.length} saved setting${stale.length === 1 ? '' : 's'} no longer offered and left unset (${stale.join(', ')}).` : '';
+  const pending = { name: job.name || 'job', unticked: job.grid.unticked, sales: job.sales };
+  if (salesData && salesMatch(job.sales, salesLoadedRef) === 'same') {
+    salesJobPending = null;
+    await runSalesAnalysis();
+    const note = restoreJobTicks(pending);
+    renderTable(currentRows);
+    applySelectionEverywhere();
+    setSalesCount(`${lastSalesCountBase} · ${note}${staleNote}`);
+    return;
+  }
+  salesJobPending = pending;
+  if (salesData) await runSalesAnalysis();
+  const what = job.sales?.name ? `${job.sales.name}${job.sales.rows != null ? ` (${job.sales.rows} rows)` : ''}` : 'its sales';
+  setSalesCount(`Opened job "${pending.name}": criteria, comps, reasons and chart settings restored. `
+    + `Load ${what} to bring back ${pending.unticked.length} unticked row${pending.unticked.length === 1 ? '' : 's'}.${staleNote}`);
+}
+
+/** Open a job from its text: a picked file or a recent-jobs entry. */
+async function openJobText(text, fallbackName) {
+  let job;
+  try { job = parseJob(text); } catch (err) { window.alert(err.message || String(err)); return; }
+  const saved = job.savedAt ? new Date(job.savedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : 'an unknown date';
+  const busy = salesData || compTags.comps.length || compTags.set1.length || compTags.set2.length;
+  if (busy && !window.confirm(`Open "${job.name || fallbackName}" (saved ${saved})?`
+    + String.fromCharCode(10, 10)
+    + 'It replaces the search criteria, the comp numbers and Land Sets, and the chart settings.')) return;
+  addRecentJob(job, text).then(refreshRecentJobs);
+  try {
+    await openJob(job);
+  } catch (err) {
+    console.warn('Open job failed', err);
+    window.alert(`The job did not open completely: ${err.message || err}`);
+  }
+}
+
+const $jobOpenInput = document.getElementById('job-open-input');
+document.getElementById('job-save')?.addEventListener('click', saveJob);
+document.getElementById('job-open')?.addEventListener('click', () => $jobOpenInput?.click());
+$jobOpenInput?.addEventListener('change', async () => {
+  const file = $jobOpenInput.files?.[0];
+  $jobOpenInput.value = '';
+  if (!file) return;
+  await openJobText(await file.text(), file.name);
+});
+
+/** The recent-jobs picker: the last few jobs saved or opened in this
+ *  browser (lib/recentJobs.js). Hidden when there are none. */
+const $jobRecent = document.getElementById('job-recent');
+async function refreshRecentJobs() {
+  if (!$jobRecent) return;
+  const list = recentJobsAvailable() ? await listRecentJobs() : [];
+  $jobRecent.textContent = '';
+  const head = document.createElement('option');
+  head.value = '';
+  head.textContent = list.length ? `Recent jobs (${list.length})…` : 'Recent jobs';
+  $jobRecent.appendChild(head);
+  for (const r of list) {
+    const o = document.createElement('option');
+    o.value = r.id;
+    const when = r.savedAt ? new Date(r.savedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    o.textContent = `${r.name}${when ? ` — saved ${when}` : ''}`;
+    $jobRecent.appendChild(o);
+  }
+  if (list.length) {
+    const clear = document.createElement('option');
+    clear.value = '__clear';
+    clear.textContent = 'Clear this list';
+    $jobRecent.appendChild(clear);
+  }
+  $jobRecent.closest('.job-recent-row')?.toggleAttribute('hidden', !list.length);
+}
+$jobRecent?.addEventListener('change', async () => {
+  const id = $jobRecent.value;
+  $jobRecent.value = '';
+  if (!id) return;
+  if (id === '__clear') {
+    if (window.confirm('Forget the recent jobs in this browser? The job files themselves are not touched.')) {
+      await clearRecentJobs();
+      refreshRecentJobs();
+    }
+    return;
+  }
+  const rec = await getRecentJob(id);
+  if (!rec?.text) { window.alert('That job is no longer stored in this browser — open its file instead.'); refreshRecentJobs(); return; }
+  await openJobText(rec.text, rec.name);
+});
+refreshRecentJobs();
+
 /* How each sale-type mode reads in a sentence. The option VALUES are
  * terse because they also travel in saved searches; the count line and the
  * empty-set message need prose. */
@@ -8222,6 +8409,7 @@ async function handleSalesUpload({ name, text }, remember = true) {
     // sidebar filters re-run runSalesAnalysis and keep it — same rows).
     deselectedRowKeys = new Set();
     salesData = dedupAndGroupSales(parsed.rows);
+    salesLoadedRef = { name: label, rows: parsed.rows.length, fingerprint: salesFingerprint(text) };
     saleVerdictCache.clear();
     // Entry order for "Number parcels": each roll's first appearance in
     // the pasted / uploaded rows, so a pasted comp list numbers as typed.
@@ -8262,6 +8450,14 @@ async function handleSalesUpload({ name, text }, remember = true) {
     // not worth offering to replay.
     if (remember) rememberUpload(label, text);
     await runSalesAnalysis();
+    // An opened job's unticked rows, now that its sales are here.
+    if (salesJobPending) {
+      const note = restoreJobTicks(salesJobPending);
+      salesJobPending = null;
+      renderTable(currentRows);
+      applySelectionEverywhere();
+      setSalesCount(`${lastSalesCountBase} · ${note}`);
+    }
   } catch (err) {
     console.warn('Sales load failed:', err);
     setSalesCount(`Couldn't read ${label}: ${err.message || 'unknown error'}.`, true);

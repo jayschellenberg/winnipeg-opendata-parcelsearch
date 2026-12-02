@@ -6784,3 +6784,7 @@ body.sales-mode #results tbody tr.starred:hover { background: #f6e6c4; }
 }
 .unmatched-panel .unmatched-table th { background: #faedc8; position: sticky; top: 0; z-index: 1; font-weight: 600; }
 .unmatched-panel .unmatched-table td:last-child { white-space: normal; color: #7a4a00; font-style: italic; }
+
+/* Save / Open job's recent list (ported from the Manitoba app, 2026-12-02). */
+.job-recent-row[hidden] { display: none; }
+.job-recent-row select { max-width: 100%; }
