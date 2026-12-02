@@ -172,7 +172,9 @@ except where the City's data differs, noted below.
   and the City's waterway corridors, with a legend and a click popup. The
   files in `web/public/data/flood/` are copies of the Manitoba app's, which
   builds them from the MBFloodMapping project; re-copy them when that
-  rebuilds. Screening layers, not a flood determination. `lib/flood.js`
+  rebuilds. `.gitignore` ignores `*.geojson`, with an exception for this
+  folder: without it the files stay off GitHub, CI fails and the live
+  overlays 404 (both happened on 2026-12-02). Screening layers, not a flood determination. `lib/flood.js`
   (the Manitoba file, unchanged) and `lib/floodOverlay.js` (tested).
 - **Unit Labels**: Esri Canada unit numbers and building footprints
   (`lib/unitLabels.js`, the Manitoba file). The CSP in `vercel.json` allows
