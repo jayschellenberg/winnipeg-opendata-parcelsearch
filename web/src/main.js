@@ -31,6 +31,8 @@
 
 import { fetchMlsAreas, setMlsAreasData, setMlsAreasVisible } from './lib/mlsAreas.js';
 import { FLOOD_GROUPS } from './lib/flood.js';
+import { snapshotRows, snapshotBarsSvg, snapshotSummary } from './lib/snapshotValues.js';
+import { fetchRollSnapshots, fetchRollNeighbourhood } from './lib/snapshotHistory.js';
 import { fetchFloodOverlay, setFloodData, setFloodVisible, floodLegendRows } from './lib/floodOverlay.js';
 import { setUnitLabelsVisible } from './lib/unitLabels.js';
 import {
@@ -4874,6 +4876,35 @@ function wireRowSelection() {
 // Phase 5: populate the parcel-summary card from a clicked row's
 // assessment + survey property objects. Hidden card -> visible;
 // verify-this checklist persists per-roll to localStorage.
+// The card's History row (ported from the Manitoba card): the roll's total
+// assessed value at each semi-annual snapshot and today, as a strip of
+// bars. Two small fetches per parcel (its neighbourhood, then that
+// neighbourhood's snapshot files, which the browser caches); the row stays
+// hidden when there is nothing to compare or the card has moved on.
+async function fillSummaryAssessmentHistory(a) {
+  const $row = document.getElementById('ps-asmt-hist-row');
+  const $dd = document.getElementById('ps-asmt-hist');
+  if (!$row || !$dd) return;
+  $row.hidden = true;
+  $dd.replaceChildren();
+  const roll = a?.roll_number;
+  if (!roll) return;
+  try {
+    const found = await fetchRollSnapshots(roll, await fetchRollNeighbourhood(roll));
+    if (parcelSummaryRecord !== a) return;
+    const rows = snapshotRows(found, { total: a.total_assessed_value, year: a.current_assessment_year });
+    if (rows.length < 2) return;
+    $dd.innerHTML = snapshotBarsSvg(rows, { width: 220, height: 36 });
+    const note = document.createElement('div');
+    note.className = 'ps-hist-note';
+    note.textContent = snapshotSummary(rows);
+    $dd.appendChild(note);
+    $row.hidden = false;
+  } catch (err) {
+    console.warn('assessment history strip failed', err);
+  }
+}
+
 function showParcelSummary(a, s) {
   if (!$parcelSummary) return;
   const roll = a?.roll_number ?? s?.roll_number ?? '';
@@ -4933,6 +4964,8 @@ function showParcelSummary(a, s) {
       });
     }
   }
+
+  fillSummaryAssessmentHistory(a);
 
   // Verify-this checklist: restore the saved ticks for this roll,
   // and persist on change. Storage key includes the roll so each

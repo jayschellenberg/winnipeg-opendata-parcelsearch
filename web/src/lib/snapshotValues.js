@@ -36,3 +36,43 @@ export function snapshotRows(bySnapshot, current) {
 
 /** History shard file name for a neighbourhood (mirrors lib/historicalSlug.js). */
 export { historicalSlugify as neighbourhoodSlug } from './historicalSlug.js';
+
+const money = (n) => `$${Math.round(n).toLocaleString('en-CA')}`;
+
+/**
+ * The rows as a strip of bars for the parcel card (the Manitoba card's
+ * history chart, ported 2026-12-02). One bar per snapshot plus today's,
+ * scaled to the largest; each bar's tooltip gives its date and value.
+ * Winnipeg's snapshots carry a total only, so the bars are not split into
+ * land and buildings the way Manitoba's are. '' with no rows.
+ */
+export function snapshotBarsSvg(rows, { width = 220, height = 36 } = {}) {
+  const list = (rows || []).filter((r) => Number.isFinite(r?.total));
+  if (!list.length) return '';
+  const pad = 2;
+  const w = width - pad * 2;
+  const h = height - 8;
+  const max = Math.max(...list.map((r) => r.total), 1);
+  const step = w / list.length;
+  const bw = Math.max(1, Math.min(step * 0.72, 18));
+  const bars = list.map((r, i) => {
+    const top = 4 + h - (h * r.total) / max;
+    const x = pad + i * step + (step - bw) / 2;
+    const fill = r.date === 'current' ? '#1f5f8b' : '#9cb7cf';
+    const label = String(r.label).replace(/[<>&"]/g, '');
+    return `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${(4 + h - top).toFixed(1)}" fill="${fill}"><title>${label}: ${money(r.total)}</title></rect>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img" aria-label="Total assessed value at each snapshot">${bars}</svg>`;
+}
+
+/** "$410,000 (2023-06-01) to $455,000 today, +11.0%". '' under two rows. */
+export function snapshotSummary(rows) {
+  const list = (rows || []).filter((r) => Number.isFinite(r?.total));
+  if (list.length < 2) return '';
+  const first = list[0];
+  const last = list[list.length - 1];
+  const pct = first.total > 0 ? (100 * (last.total - first.total)) / first.total : null;
+  const end = last.date === 'current' ? 'today' : `(${last.date})`;
+  return `${money(first.total)} (${first.date}) to ${money(last.total)} ${end}`
+    + (pct == null ? '' : `, ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`);
+}

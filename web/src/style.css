@@ -6676,3 +6676,7 @@ body.sales-mode #results tbody tr.outlier {
   box-shadow: inset 4px 0 0 #f0a500;
 }
 body.sales-mode #results tbody tr.outlier:hover { background: #ffe8c2; }
+
+/* Parcel card History strip (ported from Manitoba, 2026-12-02). */
+.parcel-summary #ps-asmt-hist svg { display: block; margin-top: 2px; }
+.parcel-summary .ps-hist-note { font-size: 11px; color: #5b6670; line-height: 1.3; }
