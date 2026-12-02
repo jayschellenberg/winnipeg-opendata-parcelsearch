@@ -2,74 +2,74 @@
   "snapshots": {
     "2026-07-01": {
       "file": "wpg-hist-2026-07-01.pmtiles",
-      "bytes": 197326113,
-      "sha256": "fac8b0d99e8d2292b85b83a0688824525db4736457c15bb96c0ec2971bccd77a",
-      "built": "2026-10-23",
+      "bytes": 197326987,
+      "sha256": "7b720058b8993a5c0f90c5c0d5c160abb9e38563a8fedb09e5ce62ddab86e9d1",
+      "built": "2026-12-02",
       "layers": {
         "parcels": 245080,
         "survey": 262752,
         "zoning": 18425
       },
       "size_change": {
-        "same": 216587,
+        "same": 216551,
         "minor": 2,
-        "major": 1,
-        "gone": 163,
-        "unknown": 28327
+        "major": 2,
+        "gone": 200,
+        "unknown": 28325
       },
-      "size_change_vs": "2026-10-23",
-      "size_change_vs_rolls": 245470
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
     },
     "2023-11-13": {
       "file": "wpg-hist-2023-11-13.pmtiles",
-      "bytes": 114333184,
-      "sha256": "0869a3f35afc85c64f8e0ccd19d616cc40ed7540028f5c6f7a46e18816dc1998",
-      "built": "2026-10-23",
+      "bytes": 114333570,
+      "sha256": "b6b9f660228e0305bc5bb5b8eeefd71fbe2786d19c00df7dbe136a50fb5c5276",
+      "built": "2026-12-02",
       "layers": {
         "parcels": 241305
       },
       "size_change": {
-        "same": 212856,
+        "same": 212821,
         "minor": 75,
-        "major": 151,
-        "gone": 672,
-        "unknown": 27551
+        "major": 152,
+        "gone": 708,
+        "unknown": 27549
       },
-      "size_change_vs": "2026-10-23",
-      "size_change_vs_rolls": 245470
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
     },
     "2025-02-26": {
       "file": "wpg-hist-2025-02-26.pmtiles",
-      "bytes": 115263560,
-      "sha256": "98ebac73124f741c189163eee3eeaaba6889a867ee3efc489fe994d22851b5f2",
-      "built": "2026-10-23",
+      "bytes": 115264195,
+      "sha256": "980985da70cbac380fa931f69e57e04c399f14ba3244500f0844b8cafc7c23dd",
+      "built": "2026-12-02",
       "layers": {
         "parcels": 244006
       },
       "size_change": {
-        "same": 215791,
+        "same": 215755,
         "minor": 8,
-        "major": 18,
-        "gone": 384,
-        "unknown": 27805
+        "major": 19,
+        "gone": 421,
+        "unknown": 27803
       },
-      "size_change_vs": "2026-10-23",
-      "size_change_vs_rolls": 245470
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
     },
     "2025-03-14": {
       "file": "wpg-hist-2025-03-14.pmtiles",
-      "bytes": 74455082,
-      "sha256": "986081eeb1231cbf8588ff5d891b3723005a1925f2fe35bfec2942e23d9e05b2",
-      "built": "2026-10-23",
+      "bytes": 74455058,
+      "sha256": "795fb5fb2d4c87a2de6d775b56ff4ff8f760e6b76d8e1c2b10675edca717d8f0",
+      "built": "2026-12-02",
       "layers": {
         "survey": 262005
       },
       "size_change": null,
-      "size_change_vs": "2026-10-23",
-      "size_change_vs_rolls": 245470
+      "size_change_vs": "2026-12-02",
+      "size_change_vs_rolls": 245465
     }
   },
-  "built": "2026-10-23",
+  "built": "2026-12-02",
   "archive_generated": "2026-07-10T10:45:26-0500",
   "tippecanoe_flags": ["--maximum-zoom=18", "--minimum-zoom=11", "--simplification=2", "--full-detail=14", "--no-feature-limit", "--drop-densest-as-needed", "--maximum-tile-bytes=2000000", "--force", "--drop-rate=1", "--quiet"]
 }
