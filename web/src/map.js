@@ -43,6 +43,7 @@ import { categoryColorExpression, noticePopupParts } from './lib/publicNoticesLa
 import { redevColorExpression, redevPopupParts } from './lib/redevelopmentPermits.js';
 import { flowPopupParts, bearingNear } from './lib/trafficFlowMap.js';
 import { newPlanPopupParts, windowColorExpression } from './lib/newPlans.js';
+import { CONDO_YEAR_STOPS, newCondoLines } from './lib/newCondos.js';
 
 /**
  * True when a map TOOL already owns this click, so the layer handlers —
@@ -2332,6 +2333,22 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         },
       });
 
+      // New Condo Apartments (lib/newCondos.js, public/new-condos.geojson):
+      // one dot per condo apartment building whose units the assessor dates
+      // to 2016 or later. Size = unit count; colour = year built.
+      map.addSource('new-condos', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'new-condos-point', type: 'circle', source: 'new-condos',
+        layout: { visibility: 'none' },
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['get', 'units'], 3, 5, 50, 8, 200, 13],
+          'circle-color': ['interpolate', ['linear'], ['get', 'year'], ...CONDO_YEAR_STOPS.flat()],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1.5,
+          'circle-opacity': 0.92,
+        },
+      });
+
       // MLS area boundaries (lib/mlsAreas.js, shared with the Manitoba app).
       addMlsAreaLayers(map);
       // Flood overlays and Unit Labels (ported from the Manitoba app). Flood
@@ -2901,6 +2918,19 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         });
         map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
       }
+
+      // New Condo Apartments: click a building for its year and unit count.
+      const newCondoPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
+      onLayerClick(map, 'new-condos-point', (e) => {
+        if (map.getLayoutProperty('new-condos-point', 'visibility') !== 'visible') return;
+        const p = e.features?.[0]?.properties;
+        if (!p) return;
+        newCondoPopup.setLngLat(e.lngLat).setHTML(newCondoHtml(p)).addTo(map);
+      });
+      map.on('mouseenter', 'new-condos-point', () => {
+        if (map.getLayoutProperty('new-condos-point', 'visibility') === 'visible') map.getCanvas().style.cursor = 'pointer';
+      });
+      map.on('mouseleave', 'new-condos-point', () => { map.getCanvas().style.cursor = ''; });
 
       // Click an MLS area -> its code and board.
       const mlsPopup = new maplibregl.Popup({ closeButton: true });
@@ -4456,6 +4486,22 @@ export function setNewPlansData(map, fc, points, colors) {
 export function setNewPlansVisible(map, visible) {
   const v = visible ? 'visible' : 'none';
   for (const id of NEW_PLAN_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
+}
+
+/** Push the New Condo Apartments buildings. */
+export function setNewCondosData(map, fc) {
+  map.getSource('new-condos')?.setData(fc);
+}
+
+/** Toggle the New Condo Apartments layer. */
+export function setNewCondosVisible(map, visible) {
+  if (map.getLayer('new-condos-point')) map.setLayoutProperty('new-condos-point', 'visibility', visible ? 'visible' : 'none');
+}
+
+function newCondoHtml(p) {
+  const rows = newCondoLines(p).map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`);
+  return `<div style="max-width:300px;line-height:1.4"><strong>${escapeHtml(p.address)}</strong><br>${rows.join('<br>')}`
+    + '<br><span style="color:#666">Condo apartment units, dated by the assessor\'s year built.</span></div>';
 }
 
 function newPlanHtml(p) {

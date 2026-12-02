@@ -372,6 +372,12 @@ Log 'npm run refresh:new-plans'
 & npm --prefix (Join-Path $repo 'web') run refresh:new-plans *>> $log 2>&1
 if ($LASTEXITCODE -ne 0) { Log "new plans rebuild failed (exit $LASTEXITCODE) - keeping the previous file (non-fatal)" }
 
+# New Condo Apartments: CNAPT unit rolls dated 2016+, grouped by building.
+# Non-fatal: an Open Data outage keeps the previous file.
+Log 'npm run refresh:new-condos'
+& npm --prefix (Join-Path $repo 'web') run refresh:new-condos *>> $log 2>&1
+if ($LASTEXITCODE -ne 0) { Log "new condos rebuild failed (exit $LASTEXITCODE) - keeping the previous file (non-fatal)" }
+
 $assets = @(
   'web/public/transit-routes.geojson',
   'web/public/transit-stops.geojson',
@@ -381,7 +387,8 @@ $assets = @(
   'web/public/district-planners.geojson',
   'web/public/infill-guideline-areas.geojson',
   'web/public/zoning-amendments.json',
-  'web/public/new-plans.geojson'
+  'web/public/new-plans.geojson',
+  'web/public/new-condos.geojson'
 )
 $changed = & git -C $repo status --porcelain -- $assets
 if (-not $changed) { Log 'no asset changes - nothing to deploy.'; Log '=== done ==='; exit 0 }

@@ -13,6 +13,7 @@ AssessmentParcels_*.csv
 !web/public/district-planners.geojson
 !web/public/infill-guideline-areas.geojson
 !web/public/new-plans.geojson
+!web/public/new-condos.geojson
 # Flood overlays, copied from the Manitoba app's built files (lib/floodOverlay.js).
 !web/public/data/flood/*.geojson
 # City Traffic Flow Map extracted by tools/traffic-flow/extract_flow_map.py.

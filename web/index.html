@@ -1443,6 +1443,11 @@
               <option value="all" selected>All years</option>
             </select>
           </label>
+          <!-- New Condo Apartments: condo apartment buildings whose units the
+               assessor dates to 2016 or later. Built offline by
+               web/scripts/build-new-condos.mjs into public/new-condos.geojson
+               (lib/newCondos.js). -->
+          <button id="new-condos-toggle" type="button" data-icon="🏢" class="secondary" data-layer-set="planning" aria-pressed="false" title="New Condo Apartments — condominium apartment buildings whose units the assessor dates to 2016 or later, one dot per building (units grouped by the building's civic address; buildings of 3+ units). Dot size = unit count; darker blue = newer. Rental apartments are not included (the City gives them no year built), nor row-house condos (each has its own address and nothing ties them to a development). Click a dot for the year, unit count and median unit size.">New Condo Apts</button>
             </div>
           </details>
 
@@ -1663,6 +1668,17 @@
               <strong>New Plans (first seen in City data)</strong>
               <ul id="new-plans-legend-rows"></ul>
               <p class="legend-note">Survey plans not in the 2025-03-14 snapshot. Subdivision, consolidation or re-survey; verify at Land Titles.</p>
+            </div>
+            <!-- New Condo Apartments: static year ramp (lib/newCondos.js CONDO_YEAR_STOPS). -->
+            <div id="new-condos-legend" class="map-legend new-condos-legend" hidden>
+              <strong>New Condo Apartments (year built)</strong>
+              <ul>
+                <li><span class="swatch" style="background:#c6dbef"></span>2016</li>
+                <li><span class="swatch" style="background:#6baed6"></span>2019</li>
+                <li><span class="swatch" style="background:#2171b5"></span>2022</li>
+                <li><span class="swatch" style="background:#08306b"></span>2025</li>
+              </ul>
+              <p class="legend-note">CNAPT units grouped by building; dot size = units. Rental apartments and row-house condos not included.</p>
             </div>
             <div id="airport-legend" class="map-legend airport-legend" hidden>
               <strong>Airport Area</strong>
