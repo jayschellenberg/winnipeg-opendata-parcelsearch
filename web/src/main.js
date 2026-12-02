@@ -30,6 +30,9 @@
 // be combined in one SoQL where-clause.
 
 import { fetchMlsAreas, setMlsAreasData, setMlsAreasVisible } from './lib/mlsAreas.js';
+import { FLOOD_GROUPS } from './lib/flood.js';
+import { fetchFloodOverlay, setFloodData, setFloodVisible, floodLegendRows } from './lib/floodOverlay.js';
+import { setUnitLabelsVisible } from './lib/unitLabels.js';
 import {
   MF_MIN_DU, clampMinDu as clampMfMinDu, mfLegendSteps, setMultiFamilyVisible, setMultiFamilyMinDu,
 } from './lib/multiFamily.js';
@@ -289,6 +292,17 @@ const $newPlansLotsMin      = document.getElementById('new-plans-lots-min');
 const $newPlansLotsMax      = document.getElementById('new-plans-lots-max');
 const $newPlansYears        = document.getElementById('new-plans-years');
 const $mlsToggle            = document.getElementById('mls-toggle');
+const $floodDfaToggle = document.getElementById('flood-dfa-toggle');
+const $floodSmaToggle = document.getElementById('flood-sma-toggle');
+const $floodF200Toggle = document.getElementById('flood-f200-toggle');
+const $floodHistToggle = document.getElementById('flood-hist-toggle');
+const $floodCorridorToggle = document.getElementById('flood-corridor-toggle');
+const $unitLabelsToggle     = document.getElementById('unit-labels-toggle');
+const $floodLegend          = document.getElementById('flood-legend');
+// Flood groups whose file has been fetched this session. A Set, not a
+// flag per group: the five toggles share one handler.
+const floodLoaded = new Set();
+const FLOOD_BUTTONS = { dfa: $floodDfaToggle, sma: $floodSmaToggle, f200: $floodF200Toggle, hist: $floodHistToggle, corridor: $floodCorridorToggle };
 const $transitToggle        = document.getElementById('transit-toggle');
 const $neighbourhoodsToggle = document.getElementById('neighbourhoods-toggle');
 const $streetsToggle        = document.getElementById('streets-toggle');
@@ -883,6 +897,12 @@ for (const el of [$redevYears, $redevHomes]) if (el) el.addEventListener('change
 for (const el of [$newPlansLotsMin, $newPlansLotsMax]) if (el) el.addEventListener('change', onNewPlansLotsChange);
 if ($newPlansYears) $newPlansYears.addEventListener('change', onNewPlansLotsChange);
 if ($mlsToggle) $mlsToggle.addEventListener('click', toggleMls);
+$floodDfaToggle?.addEventListener('click', () => toggleFlood('dfa'));
+$floodSmaToggle?.addEventListener('click', () => toggleFlood('sma'));
+$floodF200Toggle?.addEventListener('click', () => toggleFlood('f200'));
+$floodHistToggle?.addEventListener('click', () => toggleFlood('hist'));
+$floodCorridorToggle?.addEventListener('click', () => toggleFlood('corridor'));
+$unitLabelsToggle?.addEventListener('click', toggleUnitLabels);
 if ($transitToggle) $transitToggle.addEventListener('click', toggleTransit);
 if ($neighbourhoodsToggle) $neighbourhoodsToggle.addEventListener('click', cycleNeighbourhoods);
 if ($streetsToggle) $streetsToggle.addEventListener('click', toggleStreets);
@@ -1113,6 +1133,15 @@ if ($locationMapModal) {
 // Alt+C: copy the current map view to the clipboard, no panel. e.code so a
 // non-QWERTY layout still finds it; skipped while a dialog is open.
 document.addEventListener('keydown', (e) => {
+  // Ctrl/Cmd+K: jump to the active tab's first search field (ported from
+  // Manitoba). On a phone the sheet is raised first so the field is seen.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK'
+      && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    ensureSheetVisible();
+    setActiveTab(getActiveTab(), { skipFocus: false });
+    return;
+  }
   if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyC'
       && !document.querySelector('dialog[open]')) {
     e.preventDefault();
@@ -1629,6 +1658,7 @@ function captureUrlState() {
     secondaryPlansToggle: false, infillToggle: false, mallsCorridorsToggle: false,
     airportToggle: false, transitWalkshedToggle: false, districtPlannersToggle: false,
     transitToggle: false, contamToggle: false, mlsToggle: false, dimensionsToggle: false,
+    floodDfaToggle: false, floodSmaToggle: false, floodF200Toggle: false, floodHistToggle: false, floodCorridorToggle: false, unitLabelsToggle: false,
     streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, redevToggle: false,
   };
   const buttons = {
@@ -1641,6 +1671,7 @@ function captureUrlState() {
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
+    floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
     newPlansToggle: $newPlansToggle, redevToggle: $redevToggle,
   };
@@ -1752,6 +1783,7 @@ function applyUrlState(state) {
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
+    floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
     newPlansToggle: $newPlansToggle, redevToggle: $redevToggle,
   };
@@ -1864,6 +1896,7 @@ for (const btn of [
   $neighbourhoodsToggle,
   $streetsToggle,
   $contamToggle, $mlsToggle, $dimensionsToggle,
+  $floodDfaToggle, $floodSmaToggle, $floodF200Toggle, $floodHistToggle, $floodCorridorToggle, $unitLabelsToggle,
   $publicNoticesToggle, $newPlansToggle, $redevToggle,
 ]) {
   if (btn) btn.addEventListener('click', queueUrlWrite);
@@ -2324,6 +2357,73 @@ async function toggleZoning() {
 // CSV (filtered to Winnipeg) on first toggle, then caches the FC
 // in IndexedDB for 7 days. Toggle is purely a layer-visibility flip
 // after the first load. Mirrors the toggleTraffic pattern.
+// Flood overlays (ported from the Manitoba app). Each group is a static
+// same-origin file fetched on first toggle, then a visibility flip. The
+// button's own aria-pressed is the state.
+async function toggleFlood(key) {
+  const btn = FLOOD_BUTTONS[key];
+  if (!btn) return;
+  const label = FLOOD_GROUPS.find((g) => g.key === key)?.label || 'Flood';
+  const on = btn.getAttribute('aria-pressed') !== 'true';
+  const paint = (v) => {
+    btn.setAttribute('aria-pressed', String(v));
+    btn.classList.toggle('active', v);
+    renderFloodLegend();
+  };
+  paint(on);
+  await mapReady;
+  if (on && !floodLoaded.has(key)) {
+    const text = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Loading...';
+    try {
+      setFloodData(map, key, await fetchFloodOverlay(key));
+      floodLoaded.add(key);
+    } catch (err) {
+      console.warn(`${label} overlay failed`, err);
+      paint(false);
+      setFloodVisible(map, key, false);
+      return;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = text;
+    }
+  }
+  setFloodVisible(map, key, btn.getAttribute('aria-pressed') === 'true');
+}
+
+function renderFloodLegend() {
+  if (!$floodLegend) return;
+  const active = Object.entries(FLOOD_BUTTONS)
+    .filter(([, b]) => b?.getAttribute('aria-pressed') === 'true').map(([k]) => k);
+  const rows = floodLegendRows(active);
+  $floodLegend.replaceChildren();
+  $floodLegend.hidden = rows.length === 0;
+  if (!rows.length) return;
+  const title = document.createElement('strong');
+  title.textContent = 'Flood zones';
+  const ul = document.createElement('ul');
+  for (const r of rows) {
+    const li = document.createElement('li');
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    sw.style.background = r.color;
+    li.append(sw, document.createTextNode(r.text));
+    ul.appendChild(li);
+  }
+  $floodLegend.append(title, ul);
+}
+
+// Unit Labels (ported from the Manitoba app): Esri Canada unit numbers and
+// building footprints. Vector tiles, nothing to fetch.
+async function toggleUnitLabels() {
+  const on = $unitLabelsToggle.getAttribute('aria-pressed') !== 'true';
+  $unitLabelsToggle.setAttribute('aria-pressed', String(on));
+  $unitLabelsToggle.classList.toggle('active', on);
+  await mapReady;
+  setUnitLabelsVisible(map, on);
+}
+
 // MLS Areas overlay (lib/mlsAreas.js, shared with the Manitoba app): a
 // static same-origin file fetched on first toggle, then a visibility flip.
 async function toggleMls() {

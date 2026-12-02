@@ -1307,6 +1307,7 @@
           <button id="neighbourhoods-toggle" type="button" data-icon="🏘️" class="secondary" data-layer-set="reference" aria-pressed="false" title="Winnipeg neighbourhood boundaries. Click cycles: Off to Clusters to Neighbourhoods to Off. Click a polygon for the name and cluster.">Neighbourhoods</button>
           <button id="dimensions-toggle" type="button" data-icon="📏" class="secondary" data-layer-set="reference" aria-pressed="false" title="Label each parcel edge with its length in feet (visible at zoom 17+). Dimensions only show once a search is performed, and are approximate (based on survey parcel, which may not align with assessment parcel). Provided for general information only but should be verified and not relied upon.">Dimensions*</button>
           <button id="mls-toggle" type="button" data-icon="🏷️" class="secondary" data-layer-set="reference" aria-pressed="false" title="MLS Areas — the real-estate boards' MLS area boundaries: Winnipeg Regional Real Estate Board city (1A … 9A) and rural (R02 … R44) areas, plus Brandon's and Portage's. Click an area for its code and board.">MLS Areas</button>
+          <button id="unit-labels-toggle" type="button" data-icon="🔢" class="secondary" data-layer-set="reference" aria-pressed="false" title="Unit numbers and building footprints from Esri Canada Community Maps (municipal contributions). Unit numbers appear from zoom 16, footprints from zoom 15. Useful on multi-tenant and condominium sites; coverage depends on what the City has contributed.">Unit Labels</button>
 
           <!-- Planning is collapsed by default like Reference and Historical
                below. Closed <details> content stays in the DOM, so main.js
@@ -1467,6 +1468,20 @@
               <option value="hide">Hide new areas</option>
             </select>
           </label>
+            </div>
+          </details>
+
+          <!-- Flood overlays, ported from the Manitoba app (lib/flood.js,
+               lib/floodOverlay.js). Five independent extents from the
+               provincial flood mapping; the files already cover the city. -->
+          <details class="overlay-group-collapse" id="flood-group">
+            <summary class="overlay-group-title overlay-group-summary">Flood</summary>
+            <div class="overlay-group-body">
+          <button id="flood-dfa-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Designated Flood Areas under The Water Resources Administration Act: the statutory boundaries where a permit is needed to build. Screening layer, simplified for display; not a flood determination.">Designated Flood Areas</button>
+          <button id="flood-sma-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Red River Valley Special Management Area. Screening layer, simplified for display; not a flood determination.">Special Mgmt Area</button>
+          <button id="flood-f200-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="The modelled 1-in-200 year flood extent. Screening layer, simplified for display; not a flood determination.">1-in-200 Flood</button>
+          <button id="flood-hist-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Observed historical flood extents (for example 1950, 1997, 2011). Screening layer, simplified for display; not a flood determination.">Historical Floods</button>
+          <button id="flood-corridor-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="City of Winnipeg regulated waterway corridors (Waterway By-law): a permit is needed for work within them. Screening layer, simplified for display; not a flood determination.">Waterway Corridors</button>
             </div>
           </details>
 
@@ -1652,6 +1667,8 @@
             <!-- Multi-Family. Rows built by main.js from UNITS_RAMP in
                  lib/multiFamily.js, so they follow the DU threshold. -->
             <div id="mf-legend" class="map-legend mf-legend" hidden></div>
+            <!-- Flood zones. Rows built by main.js for the groups switched on. -->
+            <div id="flood-legend" class="map-legend flood-legend" hidden></div>
           </div>
         </div>
 
