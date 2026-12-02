@@ -6680,3 +6680,6 @@ body.sales-mode #results tbody tr.outlier:hover { background: #ffe8c2; }
 /* Parcel card History strip (ported from Manitoba, 2026-12-02). */
 .parcel-summary #ps-asmt-hist svg { display: block; margin-top: 2px; }
 .parcel-summary .ps-hist-note { font-size: 11px; color: #5b6670; line-height: 1.3; }
+
+/* Export scope select (ported from Manitoba, 2026-12-02). */
+.sidebar .export-row > .export-scope { flex: 0 0 auto; max-width: 120px; font-size: 12px; }

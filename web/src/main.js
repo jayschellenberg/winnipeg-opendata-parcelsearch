@@ -31,6 +31,7 @@
 
 import { fetchMlsAreas, setMlsAreasData, setMlsAreasVisible } from './lib/mlsAreas.js';
 import { FLOOD_GROUPS } from './lib/flood.js';
+import { keyColumnIndexes, pickColumns, provenanceCsvLines, sourceNote } from './lib/csvExtras.js';
 import { snapshotRows, snapshotBarsSvg, snapshotSummary } from './lib/snapshotValues.js';
 import { fetchRollSnapshots, fetchRollNeighbourhood } from './lib/snapshotHistory.js';
 import { fetchFloodOverlay, setFloodData, setFloodVisible, floodLegendRows } from './lib/floodOverlay.js';
@@ -220,7 +221,7 @@ import {
 // render functions and never need to be imported here.
 import { stripZoningCode, formatPct, formatDollars, formatCoord } from './lib/cells.js';
 import { openPermitsDialog } from './permitsDialog.js';
-import { showBuildStamp } from './lib/buildStamp.js';
+import { showBuildStamp, buildStampText } from './lib/buildStamp.js';
 import {
   obliqueViewerUrl, viewerWindowFeatures, grabDisplayFrame, captureErrorMessage,
   surfaceWarning, heldForSubject, obliqueFileBase, obliqueListingNote, OBLIQUE_CREDIT,
@@ -5048,15 +5049,39 @@ function setExportEnabled(enabled) {
   if ($salesExport) $salesExport.disabled = !enabled;
 }
 
-function exportCsv() {
-  if (!currentRows.length) return;
+// Which columns a sales export writes (ported from Manitoba). Remembered
+// per browser; Full details is the default because that is what this
+// button has always written.
+const EXPORT_SCOPE_KEY = 'wps-export-scope';
+function exportScope() {
+  const el = document.getElementById('export-scope');
+  return el?.value === 'key' ? 'key' : 'full';
+}
+{
+  const el = document.getElementById('export-scope');
+  if (el) {
+    try { if (localStorage.getItem(EXPORT_SCOPE_KEY) === 'key') el.value = 'key'; } catch { /* storage off */ }
+    el.addEventListener('change', () => {
+      try { localStorage.setItem(EXPORT_SCOPE_KEY, exportScope()); } catch { /* storage off */ }
+    });
+  }
+}
+
+/**
+ * Write the CSV. With no argument (or a click event) it exports the ticked
+ * rows of the grid; with an array it exports exactly those rows, which is
+ * how the parcel card's Export Selected writes one parcel.
+ */
+function exportCsv(explicitRows) {
+  const single = Array.isArray(explicitRows);
+  if (!single && !currentRows.length) return;
   // Unticked rows leave the spreadsheet. Say so BEFORE writing the file —
   // an export that silently holds fewer rows than the grid shows is the
   // failure shape row selection could otherwise introduce, and the
   // recipient of the CSV has no way to notice.
-  const culled = deselectedCount(currentRows);
+  const culled = single ? 0 : deselectedCount(currentRows);
   if (culled > 0 && !confirmCulledExport(culled, currentRows.length, 'CSV export')) return;
-  const exportRows = currentRows.filter(rowIsSelected);
+  const exportRows = single ? explicitRows : currentRows.filter(rowIsSelected);
   if (!exportRows.length) return;
   // Schema + row extractors come from the columns registry — drives the
   // header order and adds the sales-mode columns to the export when sales
@@ -5065,12 +5090,26 @@ function exportCsv() {
   // The "#" column joins the export only when the set is actually
   // numbered — that's when it's the key tying the spreadsheet to the map
   // exhibit. Otherwise the export keeps the schema it has always had.
-  const { headers, cells } = csvSchemaForMode(mode, { numbering: numberingOn && numberable });
-  const lines = [headers.map(csvCell).join(',')];
+  const { headers, cells } = csvSchemaForMode(mode, { numbering: !single && numberingOn && numberable });
+  // Key fields: sales exports of the grid only. One parcel always gets
+  // every column.
+  const scope = mode === 'sales' && !single ? exportScope() : 'full';
+  const keep = scope === 'key' ? keyColumnIndexes(headers).idx : null;
+  const shape = (row) => (keep ? pickColumns(row, keep) : row);
+  const stamp = typeof __APP_COMMIT__ !== 'undefined'
+    ? buildStampText(__APP_COMMIT__, typeof __APP_BUILD_TIME__ !== 'undefined' ? __APP_BUILD_TIME__ : null).text
+    : '';
+  // Provenance first: what the file is, when it was made and from what,
+  // so a CSV found in a workfile a year on still says where it came from.
+  const lines = provenanceCsvLines({
+    generated: `${today()} ${new Date().toTimeString().slice(0, 5)}`, mode, rows: exportRows.length, culled, scope, single,
+    build: stamp && stamp !== 'dev' ? stamp : '',
+  }).map(csvCell);
+  lines.push(shape(headers).map(csvCell).join(','));
   for (const row of exportRows) {
     const s = row.survey?.properties || {};
     const a = row.assess?.properties || {};
-    lines.push(cells.map((extract) => csvCell(extract(a, s) ?? '')).join(','));
+    lines.push(shape(cells.map((extract) => extract(a, s) ?? '')).map(csvCell).join(','));
   }
   // BOM so Excel picks up UTF-8 correctly.
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], {
@@ -5079,12 +5118,36 @@ function exportCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `winnipeg-parcels-${nowStamp()}.csv`;
+  const roll = single ? (exportRows[0]?.assess?.properties?.roll_number || '') : '';
+  a.download = single && roll ? `winnipeg-parcel-${roll}-${nowStamp()}.csv` : `winnipeg-parcels-${nowStamp()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+// Parcel card: Export Selected and Copy Source Note (ported from Manitoba).
+// The card's record is matched back to its grid row so the export carries
+// the survey side too; a parcel no longer in the grid exports on its own.
+document.getElementById('ps-export-selected')?.addEventListener('click', () => {
+  const a = parcelSummaryRecord;
+  if (!a) return;
+  const row = currentRows.find((r) => r.assess?.properties === a) || { assess: { properties: a }, survey: null };
+  exportCsv([row]);
+});
+document.getElementById('ps-copy-source')?.addEventListener('click', async (e) => {
+  const a = parcelSummaryRecord;
+  if (!a) return;
+  const btn = e.currentTarget;
+  const text = sourceNote({ roll: a.roll_number, address: properCaseAddress(a.full_address), date: today() });
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+  } catch {
+    btn.textContent = 'Copy failed';
+  }
+  setTimeout(() => { btn.textContent = 'Copy Source Note'; }, 1500);
+});
 
 function csvCell(value) {
   if (value == null) return '';

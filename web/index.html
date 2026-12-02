@@ -1546,6 +1546,12 @@
                schema off body.sales-mode. An output action, so it sits with
                the packs at the foot of the sidebar, not beside Search. -->
           <button id="export" type="button" class="secondary export-btn">⬇ Export CSV</button>
+          <!-- Sales exports only (hidden otherwise): the working columns or
+               every column. Ported from the Manitoba app. -->
+          <select id="export-scope" class="export-scope sales-only" aria-label="CSV columns" title="Which columns a sales export writes. Full details = every column, including ones hidden in the Columns picker. Key fields = the working set: sale, price, rates, size, use, zoning, assessment and location. Applies to both Export CSV buttons.">
+            <option value="full" selected>Full details</option>
+            <option value="key">Key fields</option>
+          </select>
         </div>
         <p class="overlay-note">* Dimensions only show once a search is performed, and are approximate (based on survey parcel, which may not align with assessment parcel). Provided for general information only but should be verified and not relied upon.</p>
       </aside>
@@ -1694,6 +1700,8 @@
             <div class="parcel-summary-actions">
               <a id="ps-open-assessment" class="ps-action" href="#" target="_blank" rel="noreferrer">Open Assessment</a>
               <a id="ps-report" class="ps-action" href="#" target="_blank" rel="noreferrer" hidden title="Open a one-page preliminary report for this parcel (assessment, zoning, permits, nearby, census) that prints or saves as PDF.">Preliminary Report</a>
+              <button id="ps-copy-source" class="ps-action" type="button" title="Copy a one-sentence source note for this parcel (datasets, date, roll and address) for a report footnote or workfile">Copy Source Note</button>
+              <button id="ps-export-selected" class="ps-action" type="button" title="Download a CSV of this one parcel, with every column">Export Selected</button>
               <button id="ps-open-permits" class="ps-action" type="button" title="Building, trade and occupancy permits at this address (City PP&amp;D portal + open data)">Permits</button>
               <!-- Hidden until salesHistoryDialog finds a SABRE archive or
                    loaded sales: on a browser with neither it could only
