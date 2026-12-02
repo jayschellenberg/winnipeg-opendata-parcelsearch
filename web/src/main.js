@@ -113,6 +113,7 @@ import {
 } from './soda.js';
 import { buildDimensionLabels } from './lib/dimensionLabels.js';
 import { historicalTilesUrl, sizeChangeSummaryText } from './lib/historicalTiles.js';
+import { historicalSearchUrl, decodeHistoricalSearch, searchHistoricalIndex } from './lib/historicalSearch.js';
 import {
   ZONING_CHANGE_MODES, buildAmendmentIndex, amendmentCellText, latestAmendmentYear, dmisRecordUrl,
 } from './lib/zoningAmendments.js';
@@ -133,7 +134,7 @@ import {
   setSubjectData, setSubjectRadiusData, setSalesPointsData, SUBJECT_RED,
   setParcelNumberData, setParcelNumbersVisible, setResultPin, setSubjectPerimeter, setCommunityMask,
   setHistoricalTileSnapshot, setHistoricalVisible, setHistoricalLineageProvider,
-  setHistoricalZoningVisible,
+  setHistoricalZoningVisible, focusHistoricalParcel,
   setZoningAmendments, setZoningChangesVisible,
   setPublicNoticesData, setPublicNoticesVisible,
   setRedevPermitsData, setRedevPermitsVisible, setRedevAreaData, setFlowHistoryProvider,
@@ -1475,6 +1476,7 @@ if ($locationMapBtn) {
 if ($historicalToggle) $historicalToggle.addEventListener('click', () => toggleHistorical());
 if ($historicalDate)   $historicalDate.addEventListener('change', onHistoricalDateChange);
 initHistoricalControls();
+wireHistoricalSearch();
 // Lineage for a clicked historical parcel / lot: the tiles carry only the
 // neighbourhood slug; the archive's per-neighbourhood lineage file answers
 // by roll or survey id (fetched on demand, cached by soda.js).
@@ -4647,6 +4649,135 @@ function updateHistoricalBanner(snap) {
     + ' · <span class="hb-verify">verify vs by-law / title</span>'
     + (stale ? '<span class="hb-stale-tag">archive &gt; 12 mo old</span>' : '');
   $historicalBanner.hidden = false;
+}
+
+// ---------- Historical: find a parcel in the snapshot ----------
+//
+// The box under the Historical toggle searches the assessment parcels as they
+// stood on the "As of" date, by roll or address (lib/historicalSearch.js).
+// The tiles only hold what is in view, so the search reads the snapshot's
+// lookup file, fetched once per snapshot and kept for the session. Picking a
+// match turns the overlay on if it is off, flies to the parcel, outlines it
+// and opens its as-of popup.
+
+const histSearchIndexes = new Map();     // snap -> Promise<index | null>
+function loadHistoricalSearchIndex(snap) {
+  if (!histSearchIndexes.has(snap)) {
+    const url = historicalSearchUrl(
+      import.meta.env.VITE_HISTORICAL_SEARCH_BASE || import.meta.env.VITE_HISTORICAL_TILES_BASE, snap);
+    const p = (async () => {
+      const r = await fetch(url);
+      if (!r.ok) return null;
+      return decodeHistoricalSearch(await r.arrayBuffer());
+    })().catch((err) => { console.warn('[historical] search lookup failed', err); return null; });
+    histSearchIndexes.set(snap, p);
+    // A failed fetch should be retried on the next search, not remembered.
+    p.then((idx) => { if (!idx) histSearchIndexes.delete(snap); });
+  }
+  return histSearchIndexes.get(snap);
+}
+
+function wireHistoricalSearch() {
+  const $input = document.getElementById('historical-search-input');
+  const $list  = document.getElementById('historical-search-list');
+  if (!$input || !$list) return;
+  let matches = [];
+  let active = -1;
+  let runId = 0;
+  let timer = null;
+
+  const close = () => {
+    $list.hidden = true; $list.innerHTML = ''; matches = []; active = -1;
+    $input.setAttribute('aria-expanded', 'false');
+  };
+  const note = (text) => {
+    $list.innerHTML = '';
+    const d = document.createElement('div');
+    d.className = 'map-address-empty';
+    d.textContent = text;
+    $list.appendChild(d);
+    $list.hidden = false;
+    $input.setAttribute('aria-expanded', 'true');
+  };
+  const setActive = (i) => {
+    active = i;
+    [...$list.querySelectorAll('.map-address-option')].forEach((el, k) => {
+      el.classList.toggle('active', k === i);
+      el.setAttribute('aria-selected', k === i ? 'true' : 'false');
+    });
+  };
+
+  const pick = async (hit) => {
+    const snap = $historicalDate?.value;
+    close();
+    $input.value = hit.address ? properCaseAddress(hit.address) : hit.roll;
+    await mapReady;
+    if (!historicalActive) await toggleHistorical();
+    else if (historicalSnap !== snap) await loadHistorical(snap);
+    if (!historicalActive || historicalSnap !== snap) return;      // the overlay did not load; its own message stands
+    focusHistoricalParcel(map, hit);
+    setCount(`Historical as of ${snap}: roll ${hit.roll}${hit.address ? `, ${properCaseAddress(hit.address)}` : ''}, outlined in teal. Verify against by-law / title.`);
+  };
+
+  const run = async () => {
+    const q = $input.value.trim();
+    const snap = $historicalDate?.value;
+    const myId = ++runId;
+    if (q.length < 3 || !snap) { close(); return null; }
+    if (!histSearchIndexes.has(snap)) note(`Loading the ${snap} parcel list…`);
+    const index = await loadHistoricalSearchIndex(snap);
+    if (myId !== runId) return null;                               // a newer keystroke owns the list
+    if (!index) { note(`No search list is published for ${snap} yet.`); return null; }
+    const res = searchHistoricalIndex(index, q, 8);
+    if (!res.matches.length) {
+      note(`Nothing in the ${snap} snapshot matches. A roll retired before that date is not in it.`);
+      return res;
+    }
+    matches = res.matches;
+    $list.innerHTML = '';
+    matches.forEach((hit, i) => {
+      const el = document.createElement('div');
+      el.className = 'map-address-option';
+      el.setAttribute('role', 'option');
+      el.append(hit.address ? properCaseAddress(hit.address) : '(no address)');
+      const small = document.createElement('small');
+      small.textContent = `  ${hit.roll}`;
+      el.appendChild(small);
+      el.title = `Roll ${hit.roll}${hit.address ? ` · ${properCaseAddress(hit.address)}` : ''}`;
+      // mousedown, not click: the input's blur would close the list first.
+      el.addEventListener('mousedown', (e) => { e.preventDefault(); pick(hit); });
+      el.addEventListener('mouseenter', () => setActive(i));
+      $list.appendChild(el);
+    });
+    if (res.total > matches.length) {
+      const more = document.createElement('div');
+      more.className = 'map-address-empty';
+      more.textContent = `${(res.total - matches.length).toLocaleString('en-US')} more: keep typing to narrow.`;
+      $list.appendChild(more);
+    }
+    $list.hidden = false;
+    $input.setAttribute('aria-expanded', 'true');
+    setActive(0);
+    return res;
+  };
+
+  $input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 160); });
+  $input.addEventListener('focus', () => { if ($input.value.trim().length >= 3 && $list.hidden) run(); });
+  $input.addEventListener('blur', () => setTimeout(close, 120));
+  $input.addEventListener('keydown', async (e) => {
+    if (e.key === 'ArrowDown' && matches.length) { e.preventDefault(); setActive((active + 1) % matches.length); }
+    else if (e.key === 'ArrowUp' && matches.length) { e.preventDefault(); setActive((active - 1 + matches.length) % matches.length); }
+    else if (e.key === 'Escape') { close(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(timer);
+      // Enter straight after typing: the debounced search may not have run.
+      if (!matches.length || $list.hidden) await run();
+      if (matches.length) pick(matches[Math.max(active, 0)]);
+    }
+  });
+  // A different snapshot is a different list of parcels.
+  $historicalDate?.addEventListener('change', () => { if ($input.value.trim().length >= 3 && document.activeElement === $input) run(); else close(); });
 }
 
 function historicalIsStale() {

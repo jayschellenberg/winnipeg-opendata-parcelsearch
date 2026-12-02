@@ -3459,6 +3459,26 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       let histPopupToken = 0;
       // lineageKind: which archive file answers this layer ('lineage' by roll,
       // 'survey-lineage' by survey id), or null for zoning, which has none.
+      // Open the popup for one feature's properties at a point. Shared by the
+      // layer clicks below and by focusHistoricalParcel (the find box).
+      const openHistPopup = (lngLat, p, htmlFn, lineageKind = null, key = null) => {
+        const snap = historicalSnap ?? '';
+        const token = ++histPopupToken;
+        histClickPopup.setLngLat(lngLat).setHTML(htmlFn(p, snap, null)).addTo(map);
+        // Lineage arrives a beat later: the tiles carry the neighbourhood
+        // slug, and the by-key lineage file for that neighbourhood is
+        // fetched (once, then cached) and folded into the open popup. A
+        // popup opened on another feature meanwhile keeps its own content.
+        if (lineageKind && key && p._nbhd && historicalLineageProvider) {
+          historicalLineageProvider(lineageKind, p._nbhd).then((byKey) => {
+            const rec = byKey?.[key];
+            if (!rec || token !== histPopupToken || !histClickPopup.isOpen()) return;
+            histClickPopup.setHTML(htmlFn(p, snap, rec));
+          }).catch(() => { /* lineage is a bonus; the popup already stands */ });
+        }
+      };
+      openHistParcelPopup = (lngLat, p) => openHistPopup(lngLat, p, historicalParcelHtml, 'lineage',
+        p.roll_number != null && p.roll_number !== '' ? String(p.roll_number) : null);
       const wireHist = (layerId, htmlFn, deferTo = [], lineageKind = null, keyOf = null) => {
         onLayerClick(map, layerId, (e) => {
           if (!map.getLayer(layerId) || map.getLayoutProperty(layerId, 'visibility') !== 'visible') return;
@@ -3469,21 +3489,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           }
           const p = e.features?.[0]?.properties;
           if (!p) return;
-          const snap = historicalSnap ?? '';
-          const token = ++histPopupToken;
-          histClickPopup.setLngLat(e.lngLat).setHTML(htmlFn(p, snap, null)).addTo(map);
-          // Lineage arrives a beat later: the tiles carry the neighbourhood
-          // slug, and the by-key lineage file for that neighbourhood is
-          // fetched (once, then cached) and folded into the open popup. A
-          // popup opened on another feature meanwhile keeps its own content.
-          const key = keyOf ? keyOf(p) : null;
-          if (lineageKind && key && p._nbhd && historicalLineageProvider) {
-            historicalLineageProvider(lineageKind, p._nbhd).then((byKey) => {
-              const rec = byKey?.[key];
-              if (!rec || token !== histPopupToken || !histClickPopup.isOpen()) return;
-              histClickPopup.setHTML(htmlFn(p, snap, rec));
-            }).catch(() => { /* lineage is a bonus; the popup already stands */ });
-          }
+          openHistPopup(e.lngLat, p, htmlFn, lineageKind, keyOf ? keyOf(p) : null);
         });
         map.on('mouseenter', layerId, () => {
           if (map.getLayoutProperty(layerId, 'visibility') === 'visible') map.getCanvas().style.cursor = 'pointer';
@@ -5634,8 +5640,14 @@ const HIST_SIZE_COLOR = ['match', ['get', '_sizeBand'],
 const HIST_TILE_SOURCE = 'historical-tiles';
 const HIST_TILE_LAYERS = ['historical-zoning-fill', 'historical-zoning-line', 'historical-zoning-label',
                           'historical-parcels-fill', 'historical-parcels-line',
-                          'historical-survey-fill', 'historical-survey-line'];
+                          'historical-survey-fill', 'historical-survey-line',
+                          'historical-found-line'];
 let historicalTilesUrlLoaded = null;
+// The roll the find box last went to: outlined by `historical-found-line`
+// until another is found or the overlay is hidden. Kept here so a snapshot
+// swap, which rebuilds the layers, does not carry a stale outline across.
+let historicalFoundRoll = null;
+const histFoundFilter = (roll) => ['==', ['to-string', ['get', 'roll_number']], roll || '__none__'];
 // The archive floor is z11, but its z11 tiles are thinned to the 2 MB tile
 // budget (--drop-densest-as-needed), which drops about a quarter of the zoning
 // district pieces there. The overlay is meant to be read from z12
@@ -5723,6 +5735,38 @@ function addHistoricalTileLayers(map, beforeId) {
     layout: { visibility: 'none' },
     paint: { 'line-color': '#7c3aed', 'line-width': 1.6, 'line-opacity': 0.9, 'line-dasharray': [2, 2] },
   }, beforeId);
+  // The parcel the find box went to: a solid outline over the dashed one.
+  map.addLayer({
+    id: 'historical-found-line', type: 'line', source: HIST_TILE_SOURCE, 'source-layer': 'parcels',
+    layout: { visibility: 'none', 'line-join': 'round' },
+    filter: histFoundFilter(historicalFoundRoll),
+    paint: { 'line-color': '#0891b2', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 4.5], 'line-opacity': 0.95 },
+  }, beforeId);
+}
+
+/**
+ * Go to one parcel of the snapshot on screen (the find box): outline it, fly
+ * there, and open its as-of popup once its tile has arrived. `hit` is a
+ * lib/historicalSearch.js match: { roll, address, lon, lat }. The popup reads
+ * the tile's own properties; if the parcel's tile never shows (a failed
+ * request), it falls back to the roll and address the lookup carries.
+ */
+export function focusHistoricalParcel(map, hit) {
+  if (!hit || !map.getSource(HIST_TILE_SOURCE)) return;
+  const roll = String(hit.roll);
+  historicalFoundRoll = roll;
+  if (map.getLayer('historical-found-line')) map.setFilter('historical-found-line', histFoundFilter(roll));
+  const lngLat = [hit.lon, hit.lat];
+  const open = () => {
+    if (historicalFoundRoll !== roll) return;          // another find superseded this one
+    const feats = map.querySourceFeatures(HIST_TILE_SOURCE, { sourceLayer: 'parcels', filter: histFoundFilter(roll) });
+    const p = feats[0]?.properties || { roll_number: roll, full_address: hit.address };
+    openHistParcelPopup?.(lngLat, p);
+  };
+  map.once('moveend', () => {
+    if (map.areTilesLoaded()) open(); else map.once('idle', open);
+  });
+  map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), 17), duration: 900 });
 }
 
 /**
@@ -5739,6 +5783,7 @@ export function setHistoricalTileSnapshot(map, url, snap) {
   for (const id of HIST_TILE_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource(HIST_TILE_SOURCE)) map.removeSource(HIST_TILE_SOURCE);
   historicalTilesUrlLoaded = pm;
+  historicalFoundRoll = null;      // a found roll belongs to the snapshot it was found in
   if (!pm) return;
   map.addSource(HIST_TILE_SOURCE, { type: 'vector', url: pm, minzoom: 11, maxzoom: 18 });
   addHistoricalTileLayers(map, historicalBeforeId(map));
@@ -5767,11 +5812,18 @@ export function setHistoricalLineageProvider(fn) {
 // the overlay can close it — otherwise a popup quoting an as-of parcel sat
 // open over a map that no longer showed the overlay (seen live, 2026-09-14).
 let histClickPopup = null;
+// (lngLat, tileProperties) => opens the as-of parcel popup; set in setupLayers.
+let openHistParcelPopup = null;
 
 export function setHistoricalVisible(map, on) {
   const vis = on ? 'visible' : 'none';
+  if (!on) {
+    historicalFoundRoll = null;
+    if (map.getLayer('historical-found-line')) map.setFilter('historical-found-line', histFoundFilter(null));
+  }
   for (const id of ['historical-parcels-fill', 'historical-parcels-line',
-                    'historical-survey-fill', 'historical-survey-line']) {
+                    'historical-survey-fill', 'historical-survey-line',
+                    'historical-found-line']) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
   }
   if (!on && histClickPopup?.isOpen()) histClickPopup.remove();

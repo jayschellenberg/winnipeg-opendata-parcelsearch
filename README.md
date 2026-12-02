@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: try the second-pass Manitoba ports (comp workflow, charts extras, Water tab, Save/Open job) and the New Condos layer on a real job; merged and pushed to main 2026-12-02, New Condos now with townhouses | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: try the Find as of that date box (historical search by roll or address, lookups on R2, pushed 2026-12-02), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -17,7 +17,8 @@ sites, neighbourhoods, parcel dimensions, MLS areas, rezoning by-laws and
 notices, newly registered survey plans, and redevelopment permits: new-construction and
 demolition permits over 3, 5 or 10 years with a teardown-rebuild flag and a summary card
 for the subject's neighbourhood cluster and a 1 km ring); browse **historical as-of-date
-parcels** with inferred lineage and size-change highlighting; analyse
+parcels** with inferred lineage and size-change highlighting, and find a parcel
+in a snapshot by roll number or address (including rolls since retired); analyse
 comparable sales from SABRE exports (drop a file, paste a block, or connect a
 folder as a local sales database); export results to CSV.
 
@@ -28,6 +29,12 @@ snapshots stream as one whole-city PMTiles archive per date from R2 (built
 by `r/build_historical_tiles.R` from the companion
 [wpg-parcel-history](https://github.com/jayschellenberg/wpg-parcel-history)
 data repo, which still serves the lineage and as-of zoning files via CDN).
+Tiles cannot be searched, so the same script writes a search lookup per
+snapshot beside its archive (`wpg-hist-<date>-search.json.gz`: roll, address
+and a point for every assessment parcel) for the **Find as of that date** box
+under the Historical toggle (`web/src/lib/historicalSearch.js`);
+`Rscript r/build_historical_tiles.R --search-only --publish` rebuilds and
+uploads the lookups alone.
 
 ## Quickstart
 

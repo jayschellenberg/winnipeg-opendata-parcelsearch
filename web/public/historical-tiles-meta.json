@@ -18,7 +18,14 @@
         "unknown": 28325
       },
       "size_change_vs": "2026-12-02",
-      "size_change_vs_rolls": 245465
+      "size_change_vs_rolls": 245465,
+      "search": {
+        "file": "wpg-hist-2026-07-01-search.json.gz",
+        "bytes": 2177844,
+        "sha256": "f1f2da5360c4531556904da4cf11ea915425d58e1a67b50cbad33779572017f4",
+        "rows": 245080,
+        "built": "2026-12-02"
+      }
     },
     "2023-11-13": {
       "file": "wpg-hist-2023-11-13.pmtiles",
@@ -36,7 +43,14 @@
         "unknown": 27549
       },
       "size_change_vs": "2026-12-02",
-      "size_change_vs_rolls": 245465
+      "size_change_vs_rolls": 245465,
+      "search": {
+        "file": "wpg-hist-2023-11-13-search.json.gz",
+        "bytes": 2144017,
+        "sha256": "b4944c0e083f1fce5f993d22219e7a5d9b06d45160a1243f4ad78a672ea71669",
+        "rows": 241305,
+        "built": "2026-12-02"
+      }
     },
     "2025-02-26": {
       "file": "wpg-hist-2025-02-26.pmtiles",
@@ -54,7 +68,14 @@
         "unknown": 27803
       },
       "size_change_vs": "2026-12-02",
-      "size_change_vs_rolls": 245465
+      "size_change_vs_rolls": 245465,
+      "search": {
+        "file": "wpg-hist-2025-02-26-search.json.gz",
+        "bytes": 2167873,
+        "sha256": "acc6ab4452b22b4b31dc07bd9474870e2ddcfe26fb872a1ad8be0985f9797c32",
+        "rows": 244006,
+        "built": "2026-12-02"
+      }
     },
     "2025-03-14": {
       "file": "wpg-hist-2025-03-14.pmtiles",
@@ -71,5 +92,16 @@
   },
   "built": "2026-12-02",
   "archive_generated": "2026-07-10T10:45:26-0500",
-  "tippecanoe_flags": ["--maximum-zoom=18", "--minimum-zoom=11", "--simplification=2", "--full-detail=14", "--no-feature-limit", "--drop-densest-as-needed", "--maximum-tile-bytes=2000000", "--force", "--drop-rate=1", "--quiet"]
+  "tippecanoe_flags": [
+    "--maximum-zoom=18",
+    "--minimum-zoom=11",
+    "--simplification=2",
+    "--full-detail=14",
+    "--no-feature-limit",
+    "--drop-densest-as-needed",
+    "--maximum-tile-bytes=2000000",
+    "--force",
+    "--drop-rate=1",
+    "--quiet"
+  ]
 }

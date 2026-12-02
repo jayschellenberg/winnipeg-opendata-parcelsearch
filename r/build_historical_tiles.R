@@ -33,11 +33,20 @@
 # --publish, each archive is copied to R2 (rclone remote `r2`, the same one
 # rebuild_tiles.ps1 uses) and verified by size.
 #
+# Beside each archive goes its SEARCH LOOKUP, wpg-hist-<snapshot>-search.json.gz:
+# every assessment parcel's roll, address and a point inside it, as four
+# parallel columns sorted by roll. The app's "Find as of that date" box reads
+# it (web/src/lib/historicalSearch.js), because vector tiles cannot be
+# searched: the browser only holds the tiles in view. It is built from the
+# same shards on every run, and --search-only builds it alone (a few minutes,
+# no tippecanoe, no current-roll fetch).
+#
 # Usage:
 #   Rscript r/build_historical_tiles.R                     # every snapshot
 #   Rscript r/build_historical_tiles.R --snapshot 2026-07-01
 #   Rscript r/build_historical_tiles.R --publish           # build + upload
 #   Rscript r/build_historical_tiles.R --publish-only      # upload what is built
+#   Rscript r/build_historical_tiles.R --search-only [--publish]   # lookups only
 #
 # Runtime: tippecanoe via WSL (see r/lib_tippecanoe.R); ~245k parcels +
 # ~263k survey lots per snapshot.
@@ -97,6 +106,7 @@ only_snap    <- arg_val("--snapshot")
 publish      <- "--publish" %in% args || "--publish-only" %in% args
 publish_only <- "--publish-only" %in% args
 keep_local   <- "--keep-local" %in% args
+search_only  <- "--search-only" %in% args
 
 log <- function(...) cat(format(Sys.time(), "%H:%M:%S"), " ", ..., "\n", sep = "")
 
@@ -199,6 +209,45 @@ write_seq <- function(g, path) {
 
 sha256_of <- function(path) digest::digest(path, algo = "sha256", file = TRUE)
 
+# ---- search lookup --------------------------------------------------------
+# Columns, not rows: 245k parcels as four arrays gzip to a few MB. Sorted by
+# roll in byte order (method = "radix") because the app binary-searches it.
+search_file <- function(snap) paste0("wpg-hist-", snap, "-search.json.gz")
+
+build_search_index <- function(snap, parcels) {
+  out_file <- file.path(PUBLIC_DIR, search_file(snap))
+  pts  <- suppressWarnings(sf::st_point_on_surface(sf::st_geometry(parcels)))
+  xy   <- sf::st_coordinates(pts)
+  roll <- as.character(parcels$roll_number)
+  addr <- trimws(as.character(parcels$full_address))
+  addr[is.na(addr)] <- ""
+  keep <- !is.na(roll) & nzchar(roll) & is.finite(xy[, 1]) & is.finite(xy[, 2]) & !duplicated(roll)
+  o <- which(keep)[order(roll[keep], method = "radix")]
+  json <- toJSON(list(
+    schema = 1, snapshot = snap, count = length(o),
+    rolls = roll[o], addresses = enc2utf8(addr[o]),
+    lon = round(xy[o, 1], 5), lat = round(xy[o, 2], 5)
+  ), auto_unbox = TRUE, digits = NA)
+  tmp <- paste0(out_file, ".tmpwrite")
+  con <- gzfile(tmp, "wb")
+  writeLines(json, con, useBytes = TRUE)
+  close(con)
+  if (file.exists(out_file)) file.remove(out_file)
+  if (!file.rename(tmp, out_file)) stop("rename failed: ", tmp)
+  bytes <- file.info(out_file)$size
+  log("  ", basename(out_file), " = ", length(o), " parcels, ", round(bytes / 1e6, 1), " MB")
+  list(file = basename(out_file), bytes = bytes, sha256 = sha256_of(out_file),
+       rows = length(o), built = format(Sys.Date(), "%Y-%m-%d"))
+}
+
+# --search-only: the lookup for one snapshot, straight from its shards.
+build_search_only <- function(snap) {
+  log("== ", snap, " (search lookup only)")
+  parcels <- read_shards(file.path(ARCHIVE_ROOT, snap, "parcels"), PARCEL_FIELDS)
+  if (is.null(parcels)) { log("  no assessment parcels in this snapshot; no lookup"); return(NULL) }
+  build_search_index(snap, parcels)
+}
+
 # ---- build one snapshot ---------------------------------------------------
 build_snapshot <- function(snap, current) {
   log("== ", snap)
@@ -211,10 +260,12 @@ build_snapshot <- function(snap, current) {
   layer_args <- character(0)
   layers <- list()
   size_change <- NULL
+  search <- NULL
 
   parcels <- read_shards(file.path(snap_dir, "parcels"), PARCEL_FIELDS)
   if (!is.null(parcels)) {
     log("  parcels: ", nrow(parcels), " features from shards")
+    search <- build_search_index(snap, parcels)
     stamped <- stamp_size_changes(parcels, current)
     size_change <- stamped$summary
     p_path <- write_seq(stamped$g, file.path(WORK_DIR, paste0(snap, "-parcels.geojsonl")))
@@ -263,11 +314,13 @@ build_snapshot <- function(snap, current) {
     file = basename(out_file), bytes = bytes, sha256 = sha256_of(out_file),
     built = format(Sys.Date(), "%Y-%m-%d"),
     layers = layers,
-    size_change = size_change
+    size_change = size_change,
+    search = search
   )
 }
 
-publish_snapshot <- function(entry) {
+# Upload one built file (`entry` carries $file and $bytes) and verify its size.
+publish_file <- function(entry) {
   local <- file.path(PUBLIC_DIR, entry$file)
   remote <- paste0(R2_REMOTE, "/", entry$file)
   log("  rclone copyto ", remote)
@@ -286,6 +339,14 @@ publish_snapshot <- function(entry) {
   if (!keep_local) { file.remove(local); log("  removed local copy ", entry$file) }
 }
 
+# The tile archive (not with --search-only, which never built one) and the
+# search lookup. A lookup recorded in the sidecar but no longer on disk was
+# published by an earlier run and is left alone.
+publish_snapshot <- function(entry) {
+  if (!search_only) publish_file(entry)
+  if (!is.null(entry$search) && file.exists(file.path(PUBLIC_DIR, entry$search$file))) publish_file(entry$search)
+}
+
 # ---- main -------------------------------------------------------------------
 index <- fromJSON(file.path(ARCHIVE_ROOT, "index.json"), simplifyVector = FALSE)
 snaps <- sort(names(index$snapshots))
@@ -296,18 +357,29 @@ meta <- if (file.exists(META_PATH)) fromJSON(META_PATH, simplifyVector = FALSE) 
 if (is.null(meta$snapshots)) meta$snapshots <- list()
 
 if (!publish_only) {
-  log("Fetching the current roll for size-change bands...")
-  current <- fetch_current_areas()
-  for (snap in snaps) {
-    entry <- build_snapshot(snap, current)
-    if (is.null(entry)) next
-    entry$size_change_vs <- format(Sys.Date(), "%Y-%m-%d")
-    entry$size_change_vs_rolls <- nrow(current)
-    meta$snapshots[[snap]] <- entry
+  if (search_only) {
+    # Only the `search` block of each snapshot's entry changes; the archive's
+    # own record (bytes, sha256, built, size-change summary) stands.
+    for (snap in snaps) {
+      s <- build_search_only(snap)
+      if (is.null(s)) next
+      if (is.null(meta$snapshots[[snap]])) meta$snapshots[[snap]] <- list()
+      meta$snapshots[[snap]]$search <- s
+    }
+  } else {
+    log("Fetching the current roll for size-change bands...")
+    current <- fetch_current_areas()
+    for (snap in snaps) {
+      entry <- build_snapshot(snap, current)
+      if (is.null(entry)) next
+      entry$size_change_vs <- format(Sys.Date(), "%Y-%m-%d")
+      entry$size_change_vs_rolls <- nrow(current)
+      meta$snapshots[[snap]] <- entry
+    }
+    meta$built <- format(Sys.Date(), "%Y-%m-%d")
+    meta$archive_generated <- index$generated
+    meta$tippecanoe_flags <- HIST_TIPPECANOE_FLAGS
   }
-  meta$built <- format(Sys.Date(), "%Y-%m-%d")
-  meta$archive_generated <- index$generated
-  meta$tippecanoe_flags <- HIST_TIPPECANOE_FLAGS
   tmp <- paste0(META_PATH, ".tmpwrite")
   writeLines(toJSON(meta, auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA), tmp)
   # The repo lives under Dropbox, whose sync client briefly locks a file it
