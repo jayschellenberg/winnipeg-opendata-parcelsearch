@@ -81,6 +81,9 @@ export function fmtAxisDate(ms) {
 export function drawChart({
   points, xScale, yScale, xFormat, yFormat, fit,
   xLabel = '', yLabel = '', radius = 4, width = 620, height = 320,
+  // Extra straight lines, each {predict, color}: the Water tab's trend per
+  // water group (2026-12-02). A point's own `color` overrides the dot ink.
+  lines = [],
   // A vertical dashed line per entry, e.g. the subject's lot size
   // (2026-11-01): [{x, label}]. One outside the axis is not drawn.
   refX = [],
@@ -161,14 +164,27 @@ export function drawChart({
   // Dots, then the trendline ON TOP. Drawn in that order deliberately:
   // with the fit underneath, the dots bury it exactly where the data is
   // densest, which is where the line most needs to be read.
+  // A point may be `hollow` (trimmed out of the fitted set: present, but
+  // fitted by nothing) and may carry a `tag`, the comp number or Land Set
+  // place drawn beside it (both ported from the Manitoba app, 2026-12-02).
   const dots = el('g');
+  const tags = el('g');
   for (const p of points) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    if (p.tag) {
+      const t = el('text', {
+        x: sx(p.x) + radius + 3, y: sy(p.y) - radius - 1, fill: '#7a3e00',
+        'font-size': 11, 'font-weight': 700, stroke: '#ffffff', 'stroke-width': 3, 'paint-order': 'stroke',
+      });
+      t.textContent = p.tag;
+      tags.appendChild(t);
+    }
+    const ink = p.color || (p.farFlung ? INK.dotFar : INK.dot);
     const c = el('circle', {
       cx: sx(p.x), cy: sy(p.y), r: radius,
-      fill: p.farFlung ? INK.dotFar : INK.dot,
-      'fill-opacity': 0.55,
-      stroke: p.farFlung ? INK.dotFar : INK.dot,
+      fill: ink,
+      'fill-opacity': p.hollow ? 0 : (p.color ? 0.8 : 0.55),
+      stroke: ink,
       'stroke-opacity': 0.9,
       'stroke-width': 1,
     });
@@ -180,6 +196,7 @@ export function drawChart({
     dots.appendChild(c);
   }
   svg.appendChild(dots);
+  svg.appendChild(tags);
 
   // A curved fit (the percent-per-year trend) as a sampled polyline, clipped
   // to the plot box.
@@ -208,6 +225,17 @@ export function drawChart({
       t.textContent = r.label;
       svg.appendChild(t);
     }
+  }
+
+  for (const ln of lines) {
+    const y1 = ln?.predict?.(xScale.min);
+    const y2 = ln?.predict?.(xScale.max);
+    if (!Number.isFinite(y1) || !Number.isFinite(y2)) continue;
+    svg.appendChild(el('line', {
+      x1: sx(xScale.min), y1: Math.max(m.top, Math.min(m.top + plotH, sy(y1))),
+      x2: sx(xScale.max), y2: Math.max(m.top, Math.min(m.top + plotH, sy(y2))),
+      stroke: ln.color || INK.trend, 'stroke-width': 2.5, 'stroke-opacity': 0.95,
+    }));
   }
 
   if (fit && !fit.curve) {
@@ -291,6 +319,73 @@ export function drawBars({ bars, xLabel = '', yLabel = 'Sales', counts = false, 
     if (!txt) continue;
     const t = el('text', { ...attrs, fill: INK.muted, 'font-size': 11 });
     t.textContent = txt;
+    svg.appendChild(t);
+  }
+  return svg;
+}
+
+/**
+ * Box plots, one per group, as ggplot's geom_boxplot draws them (the Water
+ * tab, ported from the Manitoba app, 2026-12-02): box from Q1 to Q3, the
+ * median across it, whiskers to the furthest point within 1.5 IQR, the
+ * points beyond as dots. Each group's n is printed under its label.
+ *
+ * @param {object} spec
+ * @param {Array<{label:string, stats:object, color?:string}>} spec.groups
+ *   stats from lib/salesWater.js boxStats
+ * @param {(v:number)=>string} spec.yFormat  axis tick format
+ * @param {{ticks:number[], min:number, max:number}} spec.yScale
+ * @returns {SVGElement}
+ */
+export function drawBoxes({ groups, yScale, yFormat, yLabel = '', width = 620, height = 320 }) {
+  const m = { top: 14, right: 16, bottom: 52, left: 68 };
+  const plotW = width - m.left - m.right;
+  const plotH = height - m.top - m.bottom;
+  const svg = el('svg', {
+    viewBox: `0 0 ${width} ${height}`, width: '100%', role: 'img', 'aria-label': `${yLabel} by group`,
+  });
+  const sy = (v) => m.top + plotH - ((v - yScale.min) / (yScale.max - yScale.min || 1)) * plotH;
+  for (const t of yScale.ticks) {
+    const y = sy(t);
+    if (y < m.top - 1 || y > m.top + plotH + 1) continue;
+    svg.appendChild(el('line', { x1: m.left, x2: m.left + plotW, y1: y, y2: y, stroke: INK.grid, 'stroke-width': 1 }));
+    const label = el('text', { x: m.left - 8, y, 'text-anchor': 'end', 'dominant-baseline': 'middle', fill: INK.text, 'font-size': 11 });
+    label.textContent = yFormat(t);
+    svg.appendChild(label);
+  }
+  const slot = plotW / Math.max(1, groups.length);
+  groups.forEach((g, i) => {
+    const s = g.stats;
+    const cx = m.left + slot * (i + 0.5);
+    const w = Math.min(70, slot * 0.5);
+    const ink = g.color || INK.dot;
+    svg.appendChild(el('line', { x1: cx, x2: cx, y1: sy(s.whiskerHi), y2: sy(s.q3), stroke: INK.text, 'stroke-width': 1 }));
+    svg.appendChild(el('line', { x1: cx, x2: cx, y1: sy(s.q1), y2: sy(s.whiskerLo), stroke: INK.text, 'stroke-width': 1 }));
+    for (const v of [s.whiskerHi, s.whiskerLo]) {
+      svg.appendChild(el('line', { x1: cx - w / 4, x2: cx + w / 4, y1: sy(v), y2: sy(v), stroke: INK.text, 'stroke-width': 1 }));
+    }
+    svg.appendChild(el('rect', {
+      x: cx - w / 2, y: sy(s.q3), width: w, height: Math.max(1, sy(s.q1) - sy(s.q3)),
+      fill: ink, 'fill-opacity': 0.45, stroke: INK.text, 'stroke-width': 1,
+    }));
+    svg.appendChild(el('line', { x1: cx - w / 2, x2: cx + w / 2, y1: sy(s.median), y2: sy(s.median), stroke: INK.trend, 'stroke-width': 2 }));
+    for (const v of s.outliers || []) {
+      svg.appendChild(el('circle', { cx, cy: sy(v), r: 3, fill: 'none', stroke: INK.text, 'stroke-width': 1 }));
+    }
+    for (const [txt, dy] of [[g.label, 16], [`n = ${s.n}`, 30]]) {
+      const t = el('text', { x: cx, y: m.top + plotH + dy, 'text-anchor': 'middle', fill: INK.text, 'font-size': 11 });
+      t.textContent = txt;
+      svg.appendChild(t);
+    }
+  });
+  svg.appendChild(el('line', { x1: m.left, x2: m.left + plotW, y1: m.top + plotH, y2: m.top + plotH, stroke: INK.axis }));
+  svg.appendChild(el('line', { x1: m.left, x2: m.left, y1: m.top, y2: m.top + plotH, stroke: INK.axis }));
+  if (yLabel) {
+    const t = el('text', {
+      x: 12, y: m.top + plotH / 2, 'text-anchor': 'middle', fill: INK.muted, 'font-size': 11,
+      transform: `rotate(-90 12 ${m.top + plotH / 2})`,
+    });
+    t.textContent = yLabel;
     svg.appendChild(t);
   }
   return svg;

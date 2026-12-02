@@ -187,11 +187,38 @@ function selectTd(a, s) {
   box.className = 'row-select';
   box.checked = true;
   box.dataset.selKey = String(key);
+  // The sale's comp-tag key, so an untick in Sales Analysis can ask for the
+  // exclusion reason (main.js openReasonPrompt). Absent on property rows.
+  if (a?._compKey) box.dataset.compKey = String(a._compKey);
   box.title = 'Show this row on the map, in the CSV export and in the charts. Unticking hides it from all three for this session.';
   box.addEventListener('click', (e) => e.stopPropagation());
   el.appendChild(box);
   return el;
 }
+
+/**
+ * The comparable star (ported from the Manitoba app, 2026-12-02). The cell
+ * only carries the sale's comp-tag key (`_compKey`, stamped by main.js
+ * beside `_selKey`); main.js paints the star, its number and any Land Set
+ * places, and owns the clicks through one delegated listener.
+ */
+function compTd(a) {
+  const el = document.createElement('td');
+  if (!a?._compKey) return el;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'comp-star';
+  btn.dataset.compKey = String(a._compKey);
+  btn.textContent = '☆';
+  el.appendChild(btn);
+  return el;
+}
+
+// "Comp #2 · Land Set 1 #1" for the CSV's Comp Tag column. main.js
+// supplies the reader, since the tags live in its (and the charts page's)
+// storage, not here.
+let compTagText = () => '';
+export function setCompTagText(fn) { compTagText = typeof fn === 'function' ? fn : () => ''; }
 
 /**
  * Cell classes for the Sale Price / Sworn pair. When the two figures
@@ -253,6 +280,17 @@ export const COLUMNS = [
     theadTitle: 'Show/hide rows. Every row starts ticked; unticking hides it from the map, the CSV export and the charts for this session. Use the box in this header to tick or untick every row at once.',
     render: (a, s) => selectTd(a, s),
     csv: [] },
+
+  // The comparable star: starring a sale makes it the next numbered comp
+  // (★1, ★2…), the numbers the Sales Charts page shows and reorders;
+  // right-click (or Alt-click) adds it to Land Set 1 or 2. Kept in this
+  // browser (lib/compTags.js) and in a saved job file. Ungoverned by the
+  // column picker, like the tick box beside it.
+  { key: 'comp',         header: '★',             mode: 'sales',  sortable: false,
+    theadClass: 'comp-col',
+    theadTitle: 'Comparables. Star a sale to make it the next numbered comp (★1, ★2…) — the same numbers the Sales Charts page shows and lets you reorder. Right-click (or Alt-click) a star for Land Set 1 and 2. Kept in this browser and in a saved job.',
+    render: (a) => compTd(a),
+    csv: { header: 'Comp Tag', extract: (a) => compTagText(a._compKey) } },
 
   { key: 'roll',         header: 'Roll Number',   mode: 'always', sortable: true,
     render: (a) => linkTd(assessmentUrl(a), a.roll_number),

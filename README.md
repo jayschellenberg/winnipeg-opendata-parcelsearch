@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: review the 160 N1 records awaiting review; try the Manitoba ports (refine filters, flood, Unit Labels, Aerial Pack, History strip, CSV extras; merged to main 2026-12-02) on real work; second pass is the charts extras, comp workflow and job file | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: try the second-pass Manitoba ports (comp workflow, charts extras, Water tab, Save/Open job; branch mb-sync-charts-comps, not yet merged or pushed) and the New Condo Apartments layer on a real job, then merge | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -195,9 +195,90 @@ except where the City's data differs, noted below.
 
 Looked at and not ported: the draggable map / table divider (switched off
 in Manitoba itself) and "Jump to parcel in list" (clicking a parcel here
-already scrolls the table to its row). Still to come: the Charts window
-extras, the comp workflow, the job file, the Charts Water page and the New
-Multi-Family / New Condos layers.
+already scrolls the table to its row).
+
+### Second pass (branch `mb-sync-charts-comps`, 2026-12-02)
+
+- **Comp workflow in the Sales grid.** A ★ column: click to make a sale the
+  next numbered comp, right-click or Alt-click for Land Set 1 / 2 or to
+  remove it. Unticking a sale asks for a reason (suggestions or free text).
+  An unmatched-sales drawer under the count line lists every CSV sale that
+  did not reach the grid, with the reason, and downloads them as a CSV.
+  Differences: a tag is keyed on the sale's instrument number (Manitoba keys
+  on rolls plus date), and the star is the comp tag only; Winnipeg has no
+  parcel favourites, so there is no separate star store, "Number starred" or
+  Route Starred. `lib/compTags.js` (tested).
+- **Charts window extras.** An analysis bar: effective date, time adjustment
+  (the fitted log trend, applied only when significant, or a stated rate),
+  a percentile trim on the CMS page (trimmed sales drawn hollow) and Table
+  view (every sale with its status and C / L1 / L2 tag buttons). A
+  Comparables map tab on the CMS page with numbered comps beside an editable
+  comp table (title, comments, value indicators, Copy table). Total price and
+  Per lot chart tabs. Three panels under the charts: Comparables (reorder,
+  remove, clear), Excluded records (reasons editable), and the Filter
+  waterfall (every main-window filter in order, counted in sales, then the
+  charts page's own options and the trim). The Work file button downloads a
+  zip: `summary.html`, `cms.csv`, `comps.csv`, `excluded.csv`, the Land Set
+  CSVs, and a PNG per chart and map ticked. Rates are $/Lot SF and $/Bldg SF.
+  Differences: the work file offers only the maps on screen (pick another map
+  tab to include its maps), where Manitoba renders every map tab off screen;
+  and the existing $/Acre size-curve chart stays as it was.
+  `lib/salesCharts.js`, `lib/salesWaterfall.js`, `lib/workFile.js` (tested).
+- **Charts Water tab and Water map.** Flag-based, from the assessors' own
+  `property_influences`: Waterfront (any parcel in the sale is ADJACENT),
+  Near water (INFLUENCE only), No water (checked, none). Box plots by group
+  and by water body, rate by size with a trend per group, a summary table,
+  the size-controlled premium regression with its 95% range, and paired
+  sales. Not ported: Manitoba's charts by water class, by distance to water
+  and by flood status, since Winnipeg has two classes only, no distance and
+  no flood stamp per parcel. A sale whose roll was fetched without the field
+  is unknown and left out, never counted as no water. `lib/salesWater.js`
+  (Manitoba's statistics with its tests).
+- **Save job / Open job** (Sales tab, beside Save search) with a recent-jobs
+  list. One `.json` file: the search criteria (the same YAML as Save search,
+  which still works as before), the sort, the unticked rows, the comps and
+  Land Sets, the exclusion reasons and the charts settings (the effective
+  date is pinned when a job opens). Difference: the job never holds the
+  sales. It records the sales file's name, row count and a fingerprint;
+  the unticked rows come back when that file is loaded again, and the count
+  line says how many matched and warns if the file is a different one. The
+  keys still name sales (roll, instrument, date), so keep job files as
+  privately as a CSV export. `lib/jobFile.js`, `lib/recentJobs.js` (tested).
+
+**Stopped: New Multi-Family and New Condos.** Checked against the City's
+data on 2026-12-02 and not built, because it cannot be done honestly:
+
+- Manitoba finds new multi-family from 20 years of assessed building value.
+  Winnipeg publishes no land / building split and no value history, and the
+  wpg-parcel-history snapshots run only from 2023-11-13 to 2026-07-01, with
+  the 2025 general reassessment inside that span, so a value jump separates
+  construction from revaluation only after March 2025. The assessor's
+  `year_built` would be a better signal, but rental apartments (RESAP, 1,902
+  rolls), RESMB and CNCMP carry it on no roll at all, and rental apartments
+  are what this layer is mostly for.
+- Condo units do carry `year_built` (every CNAPT and CNRES roll), and
+  apartment condos group cleanly by building address. Row-house condos
+  (CNRES, 1,607 units since 2016) each have their own civic address, with no
+  building type and no condo plan number in the City's data, so grouping
+  them into developments needs the street-and-proximity guess Manitoba
+  measured at 36 to 62% precision and rejected.
+
+A New Multi-Family layer could come from the City's building-permit
+records instead of the roll; not built.
+
+**Built instead: New Condo Apartments** (Planning → **New Condo Apts**,
+2026-12-02). One dot per condominium apartment building whose units the
+assessor dates to 2016 or later: CNAPT unit rolls from Assessment Parcels
+(`d4mq-wa44`), grouped by the building's civic address (the unit prefix
+stripped, the same rule as `r/lib_dwelling_units.R`), buildings of 3+ units.
+Dot size is the unit count, colour the year most units carry; the popup
+gives the address, year (and the span when units differ), unit count and
+median unit size. The first build grouped 3,150 of 3,152 unit rolls into 69
+buildings. Left out, and said so on the button: rental apartments (no year
+built on the roll) and row-house condos (no building to group by). Built
+offline by `scripts/build-new-condos.mjs` (`npm run refresh:new-condos`)
+into `public/new-condos.geojson`, rebuilt by the quarterly asset refresh;
+not in the URL state. `lib/newCondos.js` (tested).
 
 ## Address aliases
 
@@ -886,7 +967,7 @@ principal back and says loudly which one it got.
 |---|---|---|---|
 | `WpgParcelTilesMonthly` | 2nd of each month, 03:00 | `parcels.pmtiles` — the Show All Parcels / Dwelling Units overlays. Fetches d4mq-wa44 live, tiles via WSL tippecanoe, publishes the release asset, commits the checksum, auto-deploys. Then `wpg-survey-parcels.pmtiles` (All Survey Parcels), on even months the historical per-snapshot archives, and the District Planners / Transit Walkshed GeoJSON from the legacy Property Map (planner names change). | No |
 | `WpgOpenDataSemiAnnualDownload` | Jun 1 + Dec 1, 03:00 | Downloads the `r/wpg_datasets.R` layers into the WpgSnapshots archive. | **Yes** — the only job that does |
-| `WpgAssetRefreshQuarterly` | Jan/Apr/Jul/Oct 1, 03:30 | Transit + neighbourhood GeoJSON, the legacy-map layers, the infill-area trace, the DMIS zoning-amendment index (`zoning-amendments.json`) and New Plans (`new-plans.geojson`); runs the staleness heartbeats. | No; New Plans carries its own first-seen windows forward |
+| `WpgAssetRefreshQuarterly` | Jan/Apr/Jul/Oct 1, 03:30 | Transit + neighbourhood GeoJSON, the legacy-map layers, the infill-area trace, the DMIS zoning-amendment index (`zoning-amendments.json`) New Plans (`new-plans.geojson`) and New Condo Apartments (`new-condos.geojson`); runs the staleness heartbeats. | No; New Plans carries its own first-seen windows forward |
 
 Tiles refresh on their own faster cadence than the snapshot archive on
 purpose: the overlay should track the current roll, while history stays

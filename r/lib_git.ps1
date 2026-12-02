@@ -22,6 +22,9 @@
 # Returns [pscustomobject] @{ Ok; Reason; Output } -- Output is git's text, for
 # the caller's log. Tests: r/lib_git.tests.ps1 (run by web/test/gitSync.test.js).
 #
+# Push-GitWithRetry (below) wraps sync + push and retries when origin moves
+# between the two. Prefer it over a bare Sync-GitBeforePush + `git push`.
+#
 # ASCII-only, Windows PowerShell 5.1 clean -- same constraints as the scripts.
 
 function Sync-GitBeforePush {
@@ -60,4 +63,57 @@ function Sync-GitBeforePush {
       "kept in 'git stash list'), then push."))
   }
   return (Result $true "up to date with $Remote/$branch")
+}
+
+# Push-GitWithRetry -- sync, push, and if origin REJECTS the push because it
+# moved in the meantime, sync again and retry.
+#
+# Sync-GitBeforePush closes most of the gap, but not all of it: a PR merged on
+# GitHub between the fetch and the push (seconds apart, but the job runs at a
+# fixed time every week) still gets "rejected ... fetch first". Only that kind
+# of rejection is retried. Anything else -- auth, network, a protected branch,
+# a hook -- fails at once: retrying would only delay the alert. A sync failure
+# (rebase conflict, fetch failure) also stops at once, without pushing.
+#
+# -Ref is what gets pushed: HEAD (the current branch) by default; a caller that
+# has always pushed a named branch (`git push origin main`) passes -Ref main.
+#
+# Returns the same shape as Sync-GitBeforePush: @{ Ok; Reason; Output }, with
+# Output covering every sync and push attempt, for the caller's log.
+# Kept in step with MBOpenData\mb-parcelsearch\git-sync-lib.ps1.
+function Push-GitWithRetry {
+  param([Parameter(Mandatory = $true)][string]$Repo, [string]$Remote = 'origin',
+        [string]$Ref = 'HEAD', [int]$Attempts = 3, [int]$DelaySeconds = 5)
+  $ErrorActionPreference = 'Continue'
+  $out = New-Object System.Collections.Generic.List[string]
+  $reason = ''
+  for ($n = 1; $n -le $Attempts; $n++) {
+    $s = Sync-GitBeforePush $Repo $Remote
+    $s.Output | ForEach-Object { $out.Add($_) }
+    if (-not $s.Ok) {
+      return [pscustomobject]@{ Ok = $false; Reason = $s.Reason; Output = $out.ToArray() }
+    }
+    $push = @(& git -C $Repo push $Remote $Ref 2>&1 | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+    $push | ForEach-Object { $out.Add($_) }
+    if ($code -eq 0) {
+      $note = if ($n -gt 1) { " (attempt $n of $Attempts)" } else { '' }
+      return [pscustomobject]@{ Ok = $true; Reason = "pushed to $Remote$note"; Output = $out.ToArray() }
+    }
+    $text = $push -join "`n"
+    # 'fetch first' / 'non-fast-forward': origin has commits we lack.
+    # 'incorrect old value provided' / 'failed to update ref' / 'stale info' /
+    # 'cannot lock ref': origin moved while this push was in flight (the first
+    # is what git itself prints; the tests reproduce it with a pre-push hook).
+    $raced = $text -match 'fetch first|non-fast-forward|incorrect old value|failed to update ref|stale info|cannot lock ref'
+    if (-not $raced) {
+      return [pscustomobject]@{ Ok = $false; Reason = "git push to $Remote failed in $Repo (exit $code) -- not a race with origin, so not retried. Local commit kept."; Output = $out.ToArray() }
+    }
+    $reason = "git push to $Remote was rejected $Attempts time(s) in $Repo because origin kept moving -- local commit kept; push by hand."
+    if ($n -lt $Attempts) {
+      $out.Add("push rejected because origin moved (attempt $n of $Attempts) -- syncing and retrying in $DelaySeconds s")
+      Start-Sleep -Seconds $DelaySeconds
+    }
+  }
+  return [pscustomobject]@{ Ok = $false; Reason = $reason; Output = $out.ToArray() }
 }

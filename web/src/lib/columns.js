@@ -102,7 +102,7 @@ const PROPERTY_ONCE = [
  * for exactly the people who have used the app before — which is
  * everyone. The exemption is read at query time and has no such gap.
  */
-const UNGOVERNED = new Set(['seq', 'select']);
+const UNGOVERNED = new Set(['seq', 'select', 'comp']);
 
 // The Property Search default (Jason, 2026-10-07): what the parcel IS and
 // is worth — current PUCS, dwelling units, assessed value, lot size —

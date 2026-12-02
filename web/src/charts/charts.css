@@ -246,3 +246,40 @@ body {
   color: var(--ui-ink-soft);
 }
 .subject-panel strong { color: #b3261e; }
+
+/* --- Manitoba port (2026-12-02): analysis bar, comp table, table view, panels, work file --- */
+.analysis-bar { margin-top: -4px; }
+.num-input { width: 4.2em; font: inherit; padding: 2px 4px; }
+#adj-rate[hidden], #adj-rate-unit[hidden] { display: none; }
+.comp-table-card { overflow: hidden; }
+.comp-table-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.comp-table-bar input[type="text"] { flex: 1 1 12em; font: inherit; padding: 3px 6px; }
+.data-table-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--ui-line); border-radius: 4px; }
+.data-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.data-table th, .data-table td { padding: 3px 6px; border-bottom: 1px solid var(--ui-line); text-align: left; white-space: nowrap; }
+.data-table th { position: sticky; top: 0; background: var(--ui-panel-muted); font-weight: 600; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.data-table td input[type="text"] { width: 100%; min-width: 10em; font: inherit; padding: 1px 4px; }
+.data-table tr.is-excluded td { color: var(--ui-muted); text-decoration: line-through; }
+.data-table tr.is-excluded td.tag-cell { text-decoration: none; }
+.data-table tr.is-trimmed td { color: var(--ui-muted); font-style: italic; }
+.data-table tr.is-total td { font-weight: 600; background: var(--ui-panel-muted); }
+.data-table td.gone { color: var(--ui-muted); font-style: italic; }
+.data-table td.note { color: var(--ui-ink-soft); white-space: normal; }
+.tag-cell { display: flex; gap: 3px; }
+.tag-btn, .tag-cell button { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--ui-line-strong); border-radius: 3px; background: var(--ui-panel); cursor: pointer; }
+.tag-btn.is-on { background: #c0570b; border-color: #c0570b; color: #fff; }
+.tag-cell button:disabled { opacity: .4; cursor: default; }
+.table-view-title { font-size: 15px; margin: 0; }
+.charts-panels { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
+.charts-panel { background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); padding: 6px 10px; }
+.charts-panel summary { cursor: pointer; font-weight: 600; }
+.charts-panel-body { padding: 6px 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.charts-panel-body h3 { font-size: 13px; margin: 6px 0 0; }
+.charts-panel-body .data-table { width: auto; }
+.workfile-dialog { max-width: 640px; width: calc(100% - 32px); border: 1px solid var(--ui-line-strong); border-radius: var(--ui-radius); }
+.workfile-dialog h2 { margin: 0 0 6px; font-size: 16px; }
+.workfile-list { max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+.workfile-tab { margin: 6px 0 0; font-weight: 600; font-size: 12px; color: var(--ui-ink-soft); }
+.workfile-item { font-size: 13px; }
+.workfile-actions { display: flex; gap: 6px; justify-content: flex-end; }

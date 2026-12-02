@@ -137,7 +137,7 @@ import {
   setZoningAmendments, setZoningChangesVisible,
   setPublicNoticesData, setPublicNoticesVisible,
   setRedevPermitsData, setRedevPermitsVisible, setRedevAreaData, setFlowHistoryProvider,
-  setNewPlansData, setNewPlansVisible,
+  setNewPlansData, setNewPlansVisible, setNewCondosData, setNewCondosVisible,
   setClusterSelection, wireClusterPicker,
 } from './map.js';
 import {
@@ -202,13 +202,19 @@ import {
 } from './lib/trafficFlowMap.js';
 import { waterOf, waterLoaded, waterColor, waterSortRank } from './lib/water.js';
 import { normalizeRoll, dedupAndGroupSales, buildSaleFeatures, saleKey } from './lib/sales.js';
+import { createSalesWaterfall, waterfallSaleId } from './lib/salesWaterfall.js';
 import {
   saleCategory, pucsName, pucsCode, PUCS_CATEGORY_ORDER, UNCLASSIFIED_CATEGORY,
   pucsFilterOptions, pucsFilterCodes, pucsFilterLabel, shownSaleUseCode,
 } from './lib/pucs.js';
 import { assessmentUrl } from './lib/links.js';   // walkscoreUrl/floodToolUrl used only inside registry render functions now
 import { properCaseAddress } from './lib/addressFormat.js';
-import { COLUMNS, csvSchemaForMode, buildThead, columnCellClasses } from './lib/columnsRegistry.js';
+import { COLUMNS, csvSchemaForMode, buildThead, columnCellClasses, setCompTagText } from './lib/columnsRegistry.js';
+import {
+  COMP_TAGS_KEY, EXCL_REASONS_KEY, EXCLUSION_REASONS, normalizeTags, normalizeReasons, saleTagKey,
+  toggleTag, tagNumber, tagDescriptions,
+} from './lib/compTags.js';
+import { saleTagInput } from './lib/salesCharts.js';
 import { assignParcelSeq, clearParcelSeq } from './lib/parcelNumbering.js';
 import { PILL_SPECS, modeFromChecked, checkedFromMode } from './lib/pillBinding.js';
 import { salesFilterChips, salesFilterChipText } from './lib/salesFilterChips.js';
@@ -216,6 +222,10 @@ import {
   serializeCriteria, parseCriteria, describeCriteria,
   SCALAR_FIELDS, LIST_FIELDS, FLAG_FIELDS,
 } from './lib/searchCriteria.js';
+import { buildJob, parseJob, jobFileName, salesFingerprint, salesMatch } from './lib/jobFile.js';
+import {
+  addRecentJob, listRecentJobs, getRecentJob, clearRecentJobs, recentJobsAvailable,
+} from './lib/recentJobs.js';
 // Cell-value formatters still used by the parcel-summary card (not table cells).
 // The DOM constructors td/badgeTd/linkTd/etc are consumed inside the registry
 // render functions and never need to be imported here.
@@ -291,6 +301,7 @@ const $publicNoticesSource  = document.getElementById('public-notices-source');
 const $publicNoticesParcelsMin = document.getElementById('public-notices-parcels-min');
 const $publicNoticesParcelsMax = document.getElementById('public-notices-parcels-max');
 const $newPlansToggle       = document.getElementById('new-plans-toggle');
+const $newCondosToggle      = document.getElementById('new-condos-toggle');
 const $newPlansLotsMin      = document.getElementById('new-plans-lots-min');
 const $newPlansLotsMax      = document.getElementById('new-plans-lots-max');
 const $newPlansYears        = document.getElementById('new-plans-years');
@@ -318,6 +329,7 @@ const $tbody = document.querySelector('#results tbody');
 // would be attached to the dynamically-built ths.
 buildThead(document.querySelector('#results thead tr'));
 wireRowSelection();   // header tick-all + delegated row boxes (needs the thead)
+wireCompStars();      // the comp star column's clicks and tag menu
 wireRollSummary();    // toolbar: total land area + Copy rolls (joined by |)
 
 const $mapEl = document.getElementById('map');
@@ -423,7 +435,12 @@ function rowSelKey(row) {
 function stampRowSelKeys(rows) {
   for (const r of rows || []) {
     const key = rowSelKey(r);
-    if (r?.assess?.properties) r.assess.properties._selKey = key;
+    if (r?.assess?.properties) {
+      r.assess.properties._selKey = key;
+      // The comp star's key (lib/compTags.js): the sale's instrument. '' on
+      // a property row, which then draws no star.
+      r.assess.properties._compKey = rowCompKey(r);
+    }
     if (r?.survey?.properties) r.survey.properties._selKey = key;
   }
 }
@@ -475,6 +492,297 @@ function confirmCulledExport(culled, total, what) {
     + 'Tick them back on in the grid first if you want them included.\n\n'
     + 'Continue without them?',
   );
+}
+
+// ---------- Comparables, Land Sets and exclusion reasons ----------
+//
+// Ported from the Manitoba app (2026-12-02). The star IS the numbered comp:
+// starring a sale makes it the next comparable (★1, ★2…), unstarring takes it
+// off and renumbers the rest; right-click or Alt-click opens a menu that adds
+// it to Land Set 1 or 2 as well. An untick in Sales Analysis asks (optionally)
+// why the sale is out. Both stores are lib/compTags.js's localStorage keys,
+// shared with the Sales Charts page, which shows the numbers, reorders them
+// and lists the reasons; each page follows the other through the storage
+// event.
+//
+// WINNIPEG DIFFERENCE: Manitoba stars a PARCEL (a favourites set that also
+// drives a starred-only export and Route Starred) and keeps it in step with
+// the sale's comp tag. Winnipeg has neither of those, so the star here is
+// the comp tag alone: one store, nothing to keep in step, and no "Number
+// starred" button for stars made before the two were joined. A tag is keyed
+// on the sale's instrument number (lib/compTags.js says why).
+function readCompTags() {
+  try { return normalizeTags(JSON.parse(localStorage.getItem(COMP_TAGS_KEY) || 'null')); } catch { return normalizeTags(null); }
+}
+function readExclReasons() {
+  try { return normalizeReasons(JSON.parse(localStorage.getItem(EXCL_REASONS_KEY) || 'null')); } catch { return {}; }
+}
+let compTags = readCompTags();
+let exclReasons = readExclReasons();
+function saveCompTags(next) {
+  compTags = next;
+  try { localStorage.setItem(COMP_TAGS_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+  repaintStars();
+}
+function saveExclReason(key, text) {
+  const t = String(text ?? '').trim().slice(0, 200);
+  exclReasons = { ...exclReasons };
+  if (t) exclReasons[key] = t; else delete exclReasons[key];
+  try { localStorage.setItem(EXCL_REASONS_KEY, JSON.stringify(exclReasons)); } catch { /* private mode */ }
+}
+/** The comp-tag key of a grid row's sale; '' off the Sales tab. */
+function rowCompKey(row) {
+  const a = row?.assess?.properties;
+  if (!a || !a._saleInstrument) return '';
+  return saleTagKey(saleTagInput(a)) || '';
+}
+/** The facts a tag remembers, for listing it once its sale is filtered out. */
+function rowCompRec(row) {
+  return saleTagInput(row?.assess?.properties || {});
+}
+/** "Comp #2 · Land Set 1 #1" — the CSV's Comp Tag column. */
+setCompTagText((key) => (key ? tagDescriptions(compTags, key).join(' · ') : ''));
+
+/** Draw one star from the tags: ★3 for the third comp, ☆ otherwise, with any Land Set places after. */
+function paintStar(btn) {
+  const key = btn.dataset.compKey;
+  const n = tagNumber(compTags, 'comps', key);
+  const sets = [['set1', 'L1'], ['set2', 'L2']]
+    .map(([list, short]) => { const k = tagNumber(compTags, list, key); return k ? `${short}-${k}` : null; })
+    .filter(Boolean);
+  btn.textContent = (n ? `★${n}` : '☆') + (sets.length ? ` ${sets.join(' ')}` : '');
+  btn.classList.toggle('active', !!n);
+  btn.classList.toggle('in-set', !n && sets.length > 0);
+  btn.setAttribute('aria-pressed', String(!!n));
+  const tags = tagDescriptions(compTags, key);
+  btn.title = `${tags.length ? `${tags.join(' · ')} — ` : ''}`
+    + (n ? 'Click to remove from the comparables.' : 'Star — make this sale the next numbered comparable (shown on the Sales Charts too).')
+    + ' Right-click (or Alt-click) for Land Sets.';
+  btn.closest('tr')?.classList.toggle('starred', !!n);
+}
+function repaintStars() {
+  for (const el of document.querySelectorAll('#results button.comp-star')) paintStar(el);
+}
+
+/** Tooltip for a row's tick box: the exclusion reason once it is unticked. */
+function paintSelectBox(box) {
+  const reason = !box.checked && box.dataset.compKey ? exclReasons[box.dataset.compKey] : '';
+  box.title = reason
+    ? `Excluded: ${reason}. Tick to include this sale again.`
+    : 'Show this row on the map, in the CSV export and in the charts. Unticking hides it from all three for this session.';
+}
+
+/**
+ * The grid's tag menu: Comparable, Land Set 1 and Land Set 2 for one sale,
+ * each a toggle that says what a click will do. Escape or a click elsewhere
+ * closes it.
+ */
+let tagMenu = null;
+function closeTagMenu() {
+  if (!tagMenu) return;
+  document.removeEventListener('pointerdown', tagMenu.onDoc, true);
+  document.removeEventListener('keydown', tagMenu.onKey, true);
+  tagMenu.el.remove();
+  tagMenu = null;
+}
+function openTagMenu(anchor, key, rec) {
+  closeTagMenu();
+  const el = document.createElement('div');
+  el.className = 'tag-menu';
+  el.setAttribute('role', 'menu');
+  for (const [list, name] of [['comps', 'Comparable'], ['set1', 'Land Set 1'], ['set2', 'Land Set 2']]) {
+    const n = tagNumber(compTags, list, key);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitemcheckbox');
+    b.setAttribute('aria-checked', String(!!n));
+    b.className = n ? 'is-on' : '';
+    b.textContent = n ? `✓ ${name} #${n} — remove` : `Add as ${name} #${compTags[list].length + 1}`;
+    b.addEventListener('click', () => {
+      saveCompTags(toggleTag(compTags, list, key, rec));
+      closeTagMenu();
+    });
+    el.appendChild(b);
+  }
+  document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect();
+  el.style.left = `${Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left))}px`;
+  el.style.top = `${Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 8, r.bottom + 4))}px`;
+  const onDoc = (ev) => { if (!el.contains(ev.target)) closeTagMenu(); };
+  const onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); closeTagMenu(); anchor.focus(); } };
+  tagMenu = { el, onDoc, onKey };
+  document.addEventListener('pointerdown', onDoc, true);
+  document.addEventListener('keydown', onKey, true);
+  el.querySelector('button')?.focus();
+}
+
+/** The grid row a star or a tick box belongs to, from its row key. */
+function gridRowOf(el) {
+  const key = el?.dataset?.compKey;
+  if (!key) return null;
+  return currentRows.find((r) => r.assess?.properties?._compKey === key) || null;
+}
+
+/**
+ * The exclusion-reason popover beside an unticked box: a suggestion or free
+ * text, Enter or Save to keep it, Escape or Skip to leave it blank. Clicking
+ * away keeps whatever was typed. Either way the row stays unticked — the
+ * reason is optional.
+ */
+let reasonPrompt = null;
+function closeReasonPrompt(save) {
+  if (!reasonPrompt) return;
+  const { el, input, key, box, onDoc } = reasonPrompt;
+  reasonPrompt = null;
+  document.removeEventListener('pointerdown', onDoc, true);
+  if (save) saveExclReason(key, input.value);
+  el.remove();
+  paintSelectBox(box);
+}
+function openReasonPrompt(box, key) {
+  closeReasonPrompt(true);
+  const el = document.createElement('div');
+  el.className = 'excl-reason-pop';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Why exclude this sale?');
+  const label = document.createElement('label');
+  label.textContent = 'Why exclude this sale? (optional)';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 200;
+  input.placeholder = 'Pick or type a reason';
+  input.value = exclReasons[key] || '';
+  const listId = 'excl-reason-suggestions';
+  if (!document.getElementById(listId)) {
+    const dl = document.createElement('datalist');
+    dl.id = listId;
+    for (const r of EXCLUSION_REASONS) {
+      const o = document.createElement('option');
+      o.value = r;
+      dl.appendChild(o);
+    }
+    document.body.appendChild(dl);
+  }
+  input.setAttribute('list', listId);
+  label.appendChild(input);
+  const actions = document.createElement('div');
+  actions.className = 'excl-reason-actions';
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.textContent = 'Skip';
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'primary';
+  save.textContent = 'Save';
+  actions.append(skip, save);
+  el.append(label, actions);
+  document.body.appendChild(el);
+  const r = box.getBoundingClientRect();
+  el.style.left = `${Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.right + 8))}px`;
+  el.style.top = `${Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 8, r.top - 6))}px`;
+  const onDoc = (ev) => { if (!el.contains(ev.target)) closeReasonPrompt(true); };
+  reasonPrompt = { el, input, key, box, onDoc };
+  document.addEventListener('pointerdown', onDoc, true);
+  skip.addEventListener('click', () => closeReasonPrompt(false));
+  save.addEventListener('click', () => closeReasonPrompt(true));
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); closeReasonPrompt(true); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); closeReasonPrompt(false); }
+  });
+  input.focus();
+}
+
+/** Star clicks and the tag menu, for every row present and future. */
+function wireCompStars() {
+  $tbody.addEventListener('click', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('button.comp-star') : null;
+    if (!btn) return;
+    e.stopPropagation();   // the <tr> click would fly the map
+    const key = btn.dataset.compKey;
+    const rec = rowCompRec(gridRowOf(btn));
+    if (e.altKey) { openTagMenu(btn, key, rec); return; }
+    saveCompTags(toggleTag(compTags, 'comps', key, rec));
+  });
+  $tbody.addEventListener('contextmenu', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('button.comp-star') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openTagMenu(btn, btn.dataset.compKey, rowCompRec(gridRowOf(btn)));
+  });
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === COMP_TAGS_KEY) {
+    compTags = readCompTags();
+    repaintStars();
+  } else if (e.key === EXCL_REASONS_KEY) {
+    exclReasons = readExclReasons();
+    for (const box of document.querySelectorAll('#results input.row-select')) paintSelectBox(box);
+  }
+});
+
+/**
+ * The unmatched-sales drawer under the Sales Analysis count (ported from the
+ * Manitoba app, 2026-12-02): every sale in the CSV that did not reach the
+ * analysis whole, with the reason, and a CSV of them. Two Winnipeg buckets:
+ * a row with no Parcel ID or Instrument Number (never grouped, never shown),
+ * and a sale whose roll is not on the live assessment roll (d4mq-wa44) —
+ * still on the grid, but with no parcel to draw or assessment to compare.
+ * Manitoba's own buckets (blank or unrecognised municipality, roll not in
+ * Roll_Entry) do not arise here. Held in the DOM only; an empty list hides it.
+ */
+function renderUnmatchedPanel(list) {
+  const $panel = document.getElementById('unmatched-panel');
+  const $summary = $panel?.querySelector('.unmatched-summary');
+  const $body = $panel?.querySelector('.unmatched-table tbody');
+  const $download = document.getElementById('unmatched-download');
+  if (!$panel || !$summary || !$body || !$download) return;
+  if (!list || !list.length) {
+    $panel.hidden = true;
+    $body.textContent = '';
+    return;
+  }
+  $summary.textContent = `${list.length} unmatched sale record${list.length === 1 ? '' : 's'} — click to expand`;
+  $body.textContent = '';
+  for (const u of list) {
+    const tr = document.createElement('tr');
+    for (const v of [u.roll, u.instrument, u.saleDate, u.price, u.address, u.reason]) {
+      const td = document.createElement('td');
+      td.textContent = v ?? '';
+      tr.appendChild(td);
+    }
+    $body.appendChild(tr);
+  }
+  $panel.hidden = false;
+  $download.onclick = () => downloadUnmatchedCsv(list);
+}
+
+function downloadUnmatchedCsv(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  const lines = [['Roll Number', 'Instrument Number', 'Sale Date', 'Sold Price', 'Address', 'Reason'].map(csvCell).join(',')];
+  for (const u of list) lines.push([u.roll, u.instrument, u.saleDate, u.price, u.address, u.reason].map(csvCell).join(','));
+  downloadLocationBlob(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }),
+    `winnipeg-unmatched-sales-${nowStamp()}.csv`);
+}
+
+/** The drawer's rows for the sales just built: the dropped CSV rows, then
+ *  the sales whose roll has no live record. */
+function unmatchedSaleRecords(finalFeatures) {
+  const out = [...(salesData?.droppedRows || [])];
+  for (const f of finalFeatures || []) {
+    const p = f.properties || {};
+    if (!p._noLiveMatch) continue;
+    out.push({
+      roll: p._saleRoll || p.roll_number || '',
+      instrument: p._saleInstrument || '',
+      saleDate: p._saleDate || '',
+      price: p._salePrice != null ? String(p._salePrice) : '',
+      address: [p._saleStreetNumber, p._saleStreetName].filter(Boolean).join(' '),
+      reason: 'Roll not on the live assessment roll (d4mq-wa44): no parcel to map, no assessment to compare',
+    });
+  }
+  return out;
 }
 
 // Counts behind the "· X of Y shown (area filter)" clause setCount appends.
@@ -560,6 +868,8 @@ let contamLoaded = false;
 // in-flight load so quick clicks share one fetch.
 let newPlansEnabled = false;
 let newPlansLoaded = false;
+let newCondosEnabled = false;
+let newCondosLoaded = false;
 let publicNoticesEnabled = false;
 // Redevelopment permits: all features (ten years, uncut) once loaded.
 let redevEnabled = false;
@@ -895,6 +1205,7 @@ if ($publicNoticesYears) $publicNoticesYears.addEventListener('change', onPublic
 if ($publicNoticesSource) $publicNoticesSource.addEventListener('change', onPublicNoticesFilterChange);
 for (const el of [$publicNoticesParcelsMin, $publicNoticesParcelsMax]) if (el) el.addEventListener('change', onPublicNoticesParcelsChange);
 if ($newPlansToggle) $newPlansToggle.addEventListener('click', toggleNewPlans);
+if ($newCondosToggle) $newCondosToggle.addEventListener('click', toggleNewCondos);
 if ($redevToggle) $redevToggle.addEventListener('click', toggleRedev);
 for (const el of [$redevYears, $redevHomes]) if (el) el.addEventListener('change', () => { queueUrlWrite(); refreshRedev(); });
 for (const el of [$newPlansLotsMin, $newPlansLotsMax]) if (el) el.addEventListener('change', onNewPlansLotsChange);
@@ -1960,6 +2271,8 @@ async function runSearch() {
   // the next search would hide rows the user never looked at. Not
   // persisted anywhere, so this is the whole reset.
   deselectedRowKeys = new Set();
+  // The unmatched-sales drawer describes a sales CSV, not this search.
+  renderUnmatchedPanel([]);
   // Entry order for "Number parcels": the Roll # chips, as entered. An
   // address / legal search leaves this null, which hides the checkbox.
   propertyRollOrder = buildEnteredRollOrder($roll.value);
@@ -2923,6 +3236,38 @@ async function toggleNewPlans() {
     }
   }
   if (newPlansLoaded) applyNewPlansData(); else renderNewPlansLegend(null);
+}
+
+// New Condo Apartments (lib/newCondos.js): condo apartment buildings whose
+// units the assessor dates to 2016 or later, from the static
+// public/new-condos.geojson built by scripts/build-new-condos.mjs. Fetched
+// on first toggle. Not in the URL state.
+async function toggleNewCondos() {
+  newCondosEnabled = !newCondosEnabled;
+  $newCondosToggle.setAttribute('aria-pressed', String(newCondosEnabled));
+  $newCondosToggle.classList.toggle('active', newCondosEnabled);
+  setNewCondosVisible(map, newCondosEnabled);
+  const $legend = document.getElementById('new-condos-legend');
+  if ($legend) $legend.hidden = !newCondosEnabled;
+  if (!newCondosEnabled || newCondosLoaded) return;
+  $newCondosToggle.disabled = true;
+  $newCondosToggle.textContent = 'Loading...';
+  try {
+    const res = await fetch('/new-condos.geojson', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`new-condos.geojson: ${res.status}`);
+    setNewCondosData(map, await res.json());
+    newCondosLoaded = true;
+  } catch (err) {
+    console.warn('New Condo Apartments failed to load', err);
+    newCondosEnabled = false;
+    $newCondosToggle.classList.remove('active');
+    $newCondosToggle.setAttribute('aria-pressed', 'false');
+    setNewCondosVisible(map, false);
+    if ($legend) $legend.hidden = true;
+  } finally {
+    $newCondosToggle.disabled = false;
+    $newCondosToggle.textContent = 'New Condo Apts';
+  }
 }
 
 async function toggleContam() {
@@ -4782,6 +5127,11 @@ function renderTable(rows) {
       const box = tr.querySelector('input.row-select');
       if (box) box.checked = false;
     }
+    // The comp star and the exclusion reason, from their stores.
+    const star = tr.querySelector('button.comp-star');
+    if (star) paintStar(star);
+    const selBox = tr.querySelector('input.row-select');
+    if (selBox) paintSelectBox(selBox);
     frag.appendChild(tr);
   }
   $tbody.appendChild(frag);
@@ -4869,6 +5219,12 @@ function wireRowSelection() {
     if (box.checked) deselectedRowKeys.delete(key);
     else deselectedRowKeys.add(key);
     box.closest('tr')?.classList.toggle('deselected', !box.checked);
+    paintSelectBox(box);
+    // An untick on the Sales tab asks why (optional); the reason travels
+    // with the comp tags to the charts page, the work file and a job file.
+    if (!box.checked && box.dataset.compKey && document.body.classList.contains('sales-mode')) {
+      openReasonPrompt(box, box.dataset.compKey);
+    }
     applySelectionEverywhere();
     syncSelectAllBox();
   });
@@ -5320,7 +5676,7 @@ function chartsBus() {
   // so it asks; answer with whatever we last rendered.
   chartsChannel.addEventListener('message', (e) => {
     if (e.data?.type === 'request') {
-      chartsChannel.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject });
+      chartsChannel.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject, waterfall: salesWaterfall });
     }
   });
   return chartsChannel;
@@ -5367,6 +5723,9 @@ function publishSalesToCharts(rows) {
           _saleGroupSize: p._saleGroupSize,
           _dist: p._dist,
           _farFlung: p._farFlung,
+          // The charts' Water tab (ported from the Manitoba app, 2026-12-02).
+          property_influences: p.property_influences,
+          _waterLoaded: p._waterLoaded,
           _buildVerdict: p._buildVerdict,
           _demoVerdict: p._demoVerdict,
           // The permit-corrected category, so the charts and the grid
@@ -5379,7 +5738,7 @@ function publishSalesToCharts(rows) {
       },
     };
   });
-  try { chartsBus()?.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject }); } catch { /* no receiver */ }
+  try { chartsBus()?.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject, waterfall: salesWaterfall }); } catch { /* no receiver */ }
 }
 
 /** Whether any map legend is showing right now. */
@@ -7114,6 +7473,13 @@ function wrapToWidth(ctx, text, maxWidth) {
 // drops a CSV. The shape is:
 //   { sales: SaleRecord[], rolls: Set<string>, groups: Map<inst, SaleRecord[]> }
 let salesData = null;
+// The loaded sales file's fingerprint (lib/jobFile.js), for Save job, and an
+// opened job's unticked rows waiting for its sales to be loaded.
+let salesLoadedRef = null;
+let salesJobPending = null;
+// The last sales run's filter waterfall (lib/salesWaterfall.js), for the
+// charts page. Replaced by every run.
+let salesWaterfall = null;
 
 /*
  * Post-join verdicts by sale key: what the last completed search decided a
@@ -7820,6 +8186,185 @@ async function loadCriteriaText(text, label) {
   if (salesData) await runSalesAnalysis();
 }
 
+// ---------- job file (ported from the Manitoba app, 2026-12-02) -------------
+//
+// Save / Open job: one JSON file carrying the whole Sales Analysis
+// assignment: the search criteria (the saved-search YAML, unchanged), the
+// grid's sort and unticked rows, the comp tags and Land Sets, the exclusion
+// reasons and the Sales Charts page's settings. lib/jobFile.js builds and
+// validates the document; this gathers and applies it.
+//
+// WINNIPEG DIFFERENCE: the job holds no sales, only a fingerprint of the
+// file it was made from. The unticked rows are keys into that file, so they
+// wait in salesJobPending until sales are loaded, then go on in
+// handleSalesUpload; the count line says how many matched and whether the
+// file is the one the job was saved from.
+
+const CHARTS_OPTS_KEY = 'wps_charts_opts_v1';
+const CHARTS_WORKFILE_KEY = 'wps_charts_workfile_v1';
+function readStoredJson(key) {
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+}
+
+function saveJob() {
+  const subjectRoll = (document.getElementById('subject-roll')?.value || '').trim();
+  // Reasons for the sales on the grid and for every tagged sale, not the
+  // whole of this browser's reason store.
+  const keep = new Set([...compTags.comps, ...compTags.set1, ...compTags.set2]);
+  for (const r of fullRows) { const k = rowCompKey(r); if (k) keep.add(k); }
+  const reasons = {};
+  for (const [k, v] of Object.entries(exclReasons)) if (keep.has(k)) reasons[k] = v;
+  const nSales = salesData?.sales?.length || 0;
+  let job;
+  try {
+    job = buildJob({
+      build: typeof __APP_COMMIT__ !== 'undefined' ? __APP_COMMIT__ : '',
+      name: subjectRoll ? `Subject roll ${subjectRoll}` : salesLoadedRef ? `${salesLoadedRef.name} — ${nSales} sale${nSales === 1 ? '' : 's'}` : 'Sales job',
+      criteria: serializeCriteria(collectCriteria()),
+      sales: salesLoadedRef,
+      grid: { sort: currentSort, unticked: [...deselectedRowKeys] },
+      tags: compTags,
+      reasons,
+      charts: { opts: readStoredJson(CHARTS_OPTS_KEY), workfileOff: readStoredJson(CHARTS_WORKFILE_KEY)?.off || [] },
+    });
+  } catch (err) {
+    window.alert(err.message || String(err));
+    return;
+  }
+  const text = JSON.stringify(job, null, 1);
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = jobFileName(subjectRoll, today());
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  setSalesCount(`Saved this job as ${a.download}. It holds the settings and keys, not the sales: reload ${salesLoadedRef ? salesLoadedRef.name : 'the sales'} after opening it.`);
+  addRecentJob(job, text).then(refreshRecentJobs);
+}
+
+/** Put a job's unticked rows on the sales now loaded; say how it went. */
+function restoreJobTicks(pending) {
+  const want = new Set(pending.unticked);
+  const present = new Set(fullRows.map(rowSelKey).filter(Boolean));
+  deselectedRowKeys = new Set([...want].filter((k) => present.has(k)));
+  const match = salesMatch(pending.sales, salesLoadedRef);
+  const n = deselectedRowKeys.size;
+  return `Job "${pending.name}": ${n} of ${want.size} unticked row${want.size === 1 ? '' : 's'} restored`
+    + (match === 'different' ? ` — ⚠ these sales are not the file the job was saved from (${pending.sales?.name || 'unnamed'}, ${pending.sales?.rows ?? '?'} rows)` : '')
+    + '.';
+}
+
+async function openJob(job) {
+  setActiveTab('sales', { skipFocus: true });
+  let stale = [];
+  if (job.criteria) stale = applyCriteria(parseCriteria(job.criteria)) || [];
+  if (job.tags) saveCompTags(normalizeTags(job.tags));
+  exclReasons = { ...exclReasons, ...normalizeReasons(job.reasons) };
+  try { localStorage.setItem(EXCL_REASONS_KEY, JSON.stringify(exclReasons)); } catch { /* private mode */ }
+  // The charts page's settings, with its effective date pinned: a reopened
+  // job is about its own date, not today's (the charts page's readOpts).
+  if (job.charts.opts) {
+    try { localStorage.setItem(CHARTS_OPTS_KEY, JSON.stringify({ ...job.charts.opts, effDatePinned: !!job.charts.opts.effDate })); } catch { /* private mode */ }
+  }
+  try {
+    localStorage.setItem(CHARTS_WORKFILE_KEY, JSON.stringify({ ...(readStoredJson(CHARTS_WORKFILE_KEY) || {}), off: job.charts.workfileOff }));
+  } catch { /* private mode */ }
+  if (job.grid.sort && SORT_KEYS[job.grid.sort.col]) {
+    currentSort = { ...job.grid.sort };
+    updateSortIndicators();
+  }
+  const staleNote = stale.length ? ` ⚠ ${stale.length} saved setting${stale.length === 1 ? '' : 's'} no longer offered and left unset (${stale.join(', ')}).` : '';
+  const pending = { name: job.name || 'job', unticked: job.grid.unticked, sales: job.sales };
+  if (salesData && salesMatch(job.sales, salesLoadedRef) === 'same') {
+    salesJobPending = null;
+    await runSalesAnalysis();
+    const note = restoreJobTicks(pending);
+    renderTable(currentRows);
+    applySelectionEverywhere();
+    setSalesCount(`${lastSalesCountBase} · ${note}${staleNote}`);
+    return;
+  }
+  salesJobPending = pending;
+  if (salesData) await runSalesAnalysis();
+  const what = job.sales?.name ? `${job.sales.name}${job.sales.rows != null ? ` (${job.sales.rows} rows)` : ''}` : 'its sales';
+  setSalesCount(`Opened job "${pending.name}": criteria, comps, reasons and chart settings restored. `
+    + `Load ${what} to bring back ${pending.unticked.length} unticked row${pending.unticked.length === 1 ? '' : 's'}.${staleNote}`);
+}
+
+/** Open a job from its text: a picked file or a recent-jobs entry. */
+async function openJobText(text, fallbackName) {
+  let job;
+  try { job = parseJob(text); } catch (err) { window.alert(err.message || String(err)); return; }
+  const saved = job.savedAt ? new Date(job.savedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : 'an unknown date';
+  const busy = salesData || compTags.comps.length || compTags.set1.length || compTags.set2.length;
+  if (busy && !window.confirm(`Open "${job.name || fallbackName}" (saved ${saved})?`
+    + String.fromCharCode(10, 10)
+    + 'It replaces the search criteria, the comp numbers and Land Sets, and the chart settings.')) return;
+  addRecentJob(job, text).then(refreshRecentJobs);
+  try {
+    await openJob(job);
+  } catch (err) {
+    console.warn('Open job failed', err);
+    window.alert(`The job did not open completely: ${err.message || err}`);
+  }
+}
+
+const $jobOpenInput = document.getElementById('job-open-input');
+document.getElementById('job-save')?.addEventListener('click', saveJob);
+document.getElementById('job-open')?.addEventListener('click', () => $jobOpenInput?.click());
+$jobOpenInput?.addEventListener('change', async () => {
+  const file = $jobOpenInput.files?.[0];
+  $jobOpenInput.value = '';
+  if (!file) return;
+  await openJobText(await file.text(), file.name);
+});
+
+/** The recent-jobs picker: the last few jobs saved or opened in this
+ *  browser (lib/recentJobs.js). Hidden when there are none. */
+const $jobRecent = document.getElementById('job-recent');
+async function refreshRecentJobs() {
+  if (!$jobRecent) return;
+  const list = recentJobsAvailable() ? await listRecentJobs() : [];
+  $jobRecent.textContent = '';
+  const head = document.createElement('option');
+  head.value = '';
+  head.textContent = list.length ? `Recent jobs (${list.length})…` : 'Recent jobs';
+  $jobRecent.appendChild(head);
+  for (const r of list) {
+    const o = document.createElement('option');
+    o.value = r.id;
+    const when = r.savedAt ? new Date(r.savedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    o.textContent = `${r.name}${when ? ` — saved ${when}` : ''}`;
+    $jobRecent.appendChild(o);
+  }
+  if (list.length) {
+    const clear = document.createElement('option');
+    clear.value = '__clear';
+    clear.textContent = 'Clear this list';
+    $jobRecent.appendChild(clear);
+  }
+  $jobRecent.closest('.job-recent-row')?.toggleAttribute('hidden', !list.length);
+}
+$jobRecent?.addEventListener('change', async () => {
+  const id = $jobRecent.value;
+  $jobRecent.value = '';
+  if (!id) return;
+  if (id === '__clear') {
+    if (window.confirm('Forget the recent jobs in this browser? The job files themselves are not touched.')) {
+      await clearRecentJobs();
+      refreshRecentJobs();
+    }
+    return;
+  }
+  const rec = await getRecentJob(id);
+  if (!rec?.text) { window.alert('That job is no longer stored in this browser — open its file instead.'); refreshRecentJobs(); return; }
+  await openJobText(rec.text, rec.name);
+});
+refreshRecentJobs();
+
 /* How each sale-type mode reads in a sentence. The option VALUES are
  * terse because they also travel in saved searches; the count line and the
  * empty-set message need prose. */
@@ -7900,6 +8445,7 @@ async function handleSalesUpload({ name, text }, remember = true) {
     // sidebar filters re-run runSalesAnalysis and keep it — same rows).
     deselectedRowKeys = new Set();
     salesData = dedupAndGroupSales(parsed.rows);
+    salesLoadedRef = { name: label, rows: parsed.rows.length, fingerprint: salesFingerprint(text) };
     saleVerdictCache.clear();
     // Entry order for "Number parcels": each roll's first appearance in
     // the pasted / uploaded rows, so a pasted comp list numbers as typed.
@@ -7940,6 +8486,14 @@ async function handleSalesUpload({ name, text }, remember = true) {
     // not worth offering to replay.
     if (remember) rememberUpload(label, text);
     await runSalesAnalysis();
+    // An opened job's unticked rows, now that its sales are here.
+    if (salesJobPending) {
+      const note = restoreJobTicks(salesJobPending);
+      salesJobPending = null;
+      renderTable(currentRows);
+      applySelectionEverywhere();
+      setSalesCount(`${lastSalesCountBase} · ${note}`);
+    }
   } catch (err) {
     console.warn('Sales load failed:', err);
     setSalesCount(`Couldn't read ${label}: ${err.message || 'unknown error'}.`, true);
@@ -8093,6 +8647,11 @@ async function runSalesAnalysis() {
   let visibleSales = hideSentinels
     ? salesData.sales.filter((s) => s.salePrice > 1)
     : salesData.sales.slice();
+  // The filter waterfall (lib/salesWaterfall.js): sales left after each
+  // filter below, for the charts page's Filter waterfall panel.
+  const wf = createSalesWaterfall(waterfallSaleId);
+  wf.start(salesData.sales);
+  wf.step('Nominal $0/$1 sales hidden', visibleSales);
   // SABRE writes a NOMINAL $1 Sold Price on non-arms-length transfers
   // while the sworn value carries the real figure — a $1 sale with a
   // $4.08M sworn value is a transfer worth knowing about, not noise.
@@ -8108,6 +8667,7 @@ async function runSalesAnalysis() {
   const dateTo   = (document.getElementById('sales-date-to')?.value || '').trim();
   if (dateFrom) visibleSales = visibleSales.filter((s) => s.saleDate && s.saleDate >= dateFrom);
   if (dateTo)   visibleSales = visibleSales.filter((s) => s.saleDate && s.saleDate <= dateTo);
+  wf.step('Sale date', visibleSales);
 
   // Lot-size range + street name (lib/salesFilters.js, unit-tested).
   // Applied here, pre-join, for the same reason the date and PUCS
@@ -8123,10 +8683,12 @@ async function runSalesAnalysis() {
       (s) => passesSizeFilter(s, salesData.groups, sizeLo, sizeHi)
     );
   }
+  wf.step('Lot size', visibleSales);
   const streetQuery = normalizeStreetQuery(document.getElementById('sales-street-name')?.value);
   if (streetQuery) {
     visibleSales = visibleSales.filter((s) => passesStreetFilter(s, streetQuery));
   }
+  wf.step('Street name', visibleSales);
 
   // Imported list, PRE-JOIN. An address list pasted on this tab is a comp
   // SELECTION — "these are the properties I care about" — so it narrows
@@ -8138,6 +8700,7 @@ async function runSalesAnalysis() {
   if (salesListFilter) {
     visibleSales = visibleSales.filter((s) => salesListFilter.rolls.has(s.roll));
   }
+  wf.step('Imported list', visibleSales);
 
   // Sale price — the whole transaction's consideration, so a
   // multi-parcel sale is tested once as one deal rather than per lot.
@@ -8147,6 +8710,7 @@ async function runSalesAnalysis() {
   if (priceActive) {
     visibleSales = visibleSales.filter((s) => passesPriceFilter(s, priceLo, priceHi));
   }
+  wf.step('Sale price', visibleSales);
 
   // Vacant / improved, PRE-JOIN — the cut that actually makes a search
   // faster. Every sale removed here is an assessment record never
@@ -8161,6 +8725,7 @@ async function runSalesAnalysis() {
     visibleSales = visibleSales.filter((s) => passesPreJoinSaleTypeFilter(s, csvVerdicts, vacantMode));
     preJoinVacantHidden = before - visibleSales.length;
   }
+  wf.step('Vacant / improved', visibleSales);
 
   // N1 crosswalk status. Row-level (one record per roll+instrument), so
   // a multi-parcel sale matched on some rolls only keeps exactly its
@@ -8170,6 +8735,7 @@ async function runSalesAnalysis() {
   if (n1Mode !== 'any') {
     visibleSales = visibleSales.filter((s) => (n1Mode === 'matched' ? !!s.n1Id : !s.n1Id));
   }
+  wf.step('N1 match', visibleSales);
 
   // PUCS multi-select, LAST in the pre-join chain so its counts can be
   // taken from what every other filter left — see rebuildPucsFilter.
@@ -8180,8 +8746,8 @@ async function runSalesAnalysis() {
   if (pucsSelected != null) {
     visibleSales = visibleSales.filter((s) => pucsSelected.has(s.useCode || '(blank)'));
   }
-
-
+  wf.step('PUCS', visibleSales);
+  salesWaterfall = wf.result();   // replaced below once the post-join filters have run
 
   if (!visibleSales.length) {
     let msg;
@@ -8780,6 +9346,7 @@ async function runSalesAnalysis() {
     ? saleFc.features
     : saleFc.features.filter((f) => categorySelected.has(saleCategoryOf(f)));
   const categoryHidden = saleFc.features.length - afterCategory.length;
+  wf.step('Category', afterCategory);
 
   // Neighbourhood cluster. Second, right after Category: together they
   // are the two cuts a comp search actually starts from — what it is and
@@ -8791,6 +9358,7 @@ async function runSalesAnalysis() {
     ? afterCategory
     : afterCategory.filter((f) => passesClusterFilter(f, clusterSelected));
   const clusterHidden = afterCategory.length - afterCluster.length;
+  wf.step('Cluster', afterCluster);
 
   rebuildClassFilter(saleFc.features);
   const classSelected = classFilter.getSelected();
@@ -8798,6 +9366,7 @@ async function runSalesAnalysis() {
     ? afterCluster
     : afterCluster.filter((f) => classSelected.has(saleClassOf(f)));
   const classHidden = afterCluster.length - afterClass.length;
+  wf.step('Class', afterClass);
 
   // Zoning. Options come off the FULL joined set (like Class) so
   // unticking a code never removes it from the list you need in order to
@@ -8808,6 +9377,7 @@ async function runSalesAnalysis() {
     ? afterClass
     : afterClass.filter((f) => passesZoningFilter(f, zoningSelected, stripZoningCode));
   const zoningHidden = afterClass.length - visibleFeatures.length;
+  wf.step('Zoning', visibleFeatures);
 
   // Vacant / improved, from the assessor's use code. Judged per SALE so
   // every parcel of a multi-parcel transaction passes or fails together
@@ -8830,6 +9400,7 @@ async function runSalesAnalysis() {
   // fetch — a filter must account for everything it removed, wherever it
   // happened to run.
   const vacantHidden = (visibleFeatures.length - afterVacant.length) + preJoinVacantHidden;
+  wf.step('Vacant / improved (after the roll join)', afterVacant);
 
   // Year built + building size. POST-JOIN ONLY, and deliberately not cut
   // before the fetch the way vacant/improved is (Jason, 2026-09-16). Two
@@ -8855,10 +9426,12 @@ async function runSalesAnalysis() {
     ? afterVacant
     : afterVacant.filter((f) => passesRange(saleYearBuilt(f), yearLo, yearHi));
   const yearHidden = afterVacant.length - afterYear.length;
+  wf.step('Year built', afterYear);
   const afterBldg = (bldgLo == null && bldgHi == null)
     ? afterYear
     : afterYear.filter((f) => passesRange(saleBuildingSf(f), bldgLo, bldgHi));
   const bldgHidden = afterYear.length - afterBldg.length;
+  wf.step('Building size', afterBldg);
 
   // Refine filters ported from the Manitoba app (2026-12-02): $/Lot SF
   // range, parcels per sale, condo, Sale/Asmt cap. Post-join, like year
@@ -8875,13 +9448,17 @@ async function runSalesAnalysis() {
     ? afterBldg
     : afterBldg.filter((f) => passesRange(f.properties._pricePerSf, ppsfLo, ppsfHi));
   const ppsfHidden = afterBldg.length - afterPpsf.length;
+  wf.step('$/Lot SF', afterPpsf);
   const afterGroupSize = afterPpsf.filter((f) => passesGroupSizeFilter(f, groupSizeMode));
   const groupSizeHidden = afterPpsf.length - afterGroupSize.length;
+  wf.step('Parcels per sale', afterGroupSize);
   const condoGroups = condoMode === 'only' || condoMode === 'exclude' ? condoSaleGroups(saleFc.features) : null;
   const afterCondo = condoGroups ? afterGroupSize.filter((f) => passesCondoFilter(f, condoMode, condoGroups)) : afterGroupSize;
   const condoHidden = afterGroupSize.length - afterCondo.length;
+  wf.step('Condo', afterCondo);
   const afterRefine = afterCondo.filter((f) => passesSaleToAsmtCap(f, saleAsmtCap));
   const saleAsmtHidden = afterCondo.length - afterRefine.length;
+  wf.step('Max sale/assessment', afterRefine);
 
   // Far-flung. The threshold MARKS; only the Exclude tick removes. The
   // span is a group property, so a flagged sale drops whole — never
@@ -8909,6 +9486,7 @@ async function runSalesAnalysis() {
     ? afterRefine.filter((f) => !f.properties._farFlung)
     : afterRefine;
   const farFlungHidden = afterRefine.length - afterFarFlung.length;
+  wf.step('Far-flung', afterFarFlung);
   updateFarFlungCount(flaggedSales, farFlungKm, farFlungExclude);
 
   // Radius from the subject. Last, because it is the cut an appraiser
@@ -8926,6 +9504,8 @@ async function runSalesAnalysis() {
     ? afterFarFlung.filter((f) => passesRadiusFilter(f, radiusKm))
     : afterFarFlung;
   const radiusHidden = afterFarFlung.length - finalFeatures.length;
+  wf.step('Radius from subject', finalFeatures);
+  salesWaterfall = wf.result();
   updateRadiusNote(radiusKm, subjectCentroid != null, radiusHidden);
 
   const teardownCount = finalFeatures.filter((f) => f.properties._demoVerdict === 'teardown').length;
@@ -8960,6 +9540,7 @@ async function runSalesAnalysis() {
   )).length;
   const rows = finalFeatures.map((f) => ({ assess: f, survey: null }));
   const unmatched = rows.filter((r) => r.assess.properties._noLiveMatch).length;
+  renderUnmatchedPanel(unmatchedSaleRecords(finalFeatures));
   // Counted off the SHOWN rows rather than liveByRoll, which spans the
   // whole pre-class-filter set — subtracting it once the class filter
   // has narrowed things would understate (and could go negative).

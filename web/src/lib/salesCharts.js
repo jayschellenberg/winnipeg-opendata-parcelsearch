@@ -11,7 +11,12 @@
  * transaction, and letting it contribute three points would triple its
  * weight in every trendline. saleRecordsFromRows collapses by
  * instrument, keeping the group-level figures the grid already stamps.
+ *
+ * Its one import is lib/compTags.js (pure as well), so a record's comp-tag
+ * key is built by the same function the grid's star uses.
  */
+
+import { saleTagKey } from './compTags.js';
 
 /** Vacant-land use codes: the V prefix, plus condo-vacant. Kept in step
  *  with isVacantUseCode in lib/salesFilters.js — duplicated rather than
@@ -35,18 +40,50 @@ export function isLandUseCode(code) {
  *   pricePerAcre, pricePerLot, useCode, zoning, lots, isLand, roll, address,
  *   alreadyBuilt}>}
  */
+/**
+ * A grid row's sale as the comparable-tag input (lib/compTags.js
+ * saleTagKey): instrument, rolls, date, address. The grid's star and the
+ * charts page both build their key through this one function, so the two
+ * can never name a sale differently.
+ */
+export function saleTagInput(p) {
+  // A bare YYYY-MM-DD is read as a LOCAL date: Date.parse takes it as UTC
+  // midnight, which in Winnipeg is the evening before, and the remembered
+  // date of a tag would then read a day early.
+  const raw = String(p?._saleDate ?? '').trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  const ms = iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime() : (raw ? Date.parse(raw) : NaN);
+  return {
+    instrument: p?._saleInstrument ?? '',
+    rolls: p?.roll_number ? [String(p.roll_number)] : [],
+    dateMs: Number.isFinite(ms) ? ms : null,
+    dateText: p?._saleDate ?? '',
+    address: p?.full_address || '',
+  };
+}
+
 export function saleRecordsFromRows(rows, { parseDate } = {}) {
   const byInstrument = new Map();
   for (const row of rows || []) {
     const p = row?.assess?.properties;
     if (!p) continue;
     const key = String(p._saleInstrument ?? '');
-    if (byInstrument.has(key)) continue;   // one point per transaction
+    const seen = byInstrument.get(key);
+    if (seen) {
+      // One point per transaction, but the water facts are every member's:
+      // a sale that includes a fronting lot bought water (the Water tab).
+      seen.waters.push(String(p.property_influences ?? ''));
+      if (!p._waterLoaded) seen.waterLoaded = false;
+      continue;
+    }
     const price = Number(p._salePrice);
     if (!Number.isFinite(price) || price <= 0) continue;
     const ms = parseDate ? parseDate(p._saleDate) : Date.parse(p._saleDate);
     byInstrument.set(key, {
       instrument: key,
+      // The comparable-tag key (lib/compTags.js), built exactly as the grid's
+      // star builds it.
+      tagKey: saleTagKey(saleTagInput(p)),
       roll: p.roll_number || '',
       address: p.full_address || '',
       date: Number.isFinite(ms) ? ms : null,
@@ -88,6 +125,11 @@ export function saleRecordsFromRows(rows, { parseDate } = {}) {
       // Sale price over the CURRENT roll's total assessment, as a ratio
       // (lib/sales.js stamps it as a percentage).
       saleToAsmt: Number(p._saleToAsmt) > 0 ? Number(p._saleToAsmt) / 100 : null,
+      // The member parcels' property_influences (lib/salesWater.js), and
+      // whether every member's query asked for the field: absent is
+      // "unknown", never "no water" (lib/water.js).
+      waters: [String(p.property_influences ?? '')],
+      waterLoaded: !!p._waterLoaded,
       // Prefer the grid's permit-corrected category, so the charts and the
       // table cannot disagree about what "land" is. It carries two things
       // the raw code cannot: an already-built sale is no longer Land, and a
@@ -244,6 +286,8 @@ export function logTrend(points) {
   const lo = yr(slope - t * se);
   const hi = yr(slope + t * se);
   return {
+    // perDay: the slope in log units per day, which timeAdjustLog applies.
+    perDay: slope,
     pctPerYear: yr(slope), lo, hi, significant: lo > 0 || hi < 0, n,
     predict: (ms) => Math.exp(icpt + slope * (ms / 86400000)),
   };
@@ -255,4 +299,85 @@ export function logTrendWords(lt) {
   const f = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
   const range = `(95%: ${f(lt.lo)} to ${f(lt.hi)})`;
   return lt.significant ? `${f(lt.pctPerYear)}/yr ${range}` : `no measurable trend ${range}`;
+}
+
+// --- Time adjustment and percentile trim (ported from the Manitoba app,
+// 2026-12-02) ------------------------------------------------------------
+//
+// Manitoba's versions read `record[metric]` and `record.dateMs`; a Winnipeg
+// chart record carries `date`, and the rate fields are named for the city's
+// units ($/Lot SF, $/Bldg SF, $/Lot, total price), so these take the value
+// and the date directly. The arithmetic is Manitoba's, line for line.
+
+const MS_PER_DAY = 86400000;
+
+/** A value carried from `dateMs` to `effMs` at a log trend's slope (log units per day). */
+export function timeAdjustLog(value, dateMs, logPerDay, effMs) {
+  if (!(Number(value) > 0)) return null;
+  if (!Number.isFinite(dateMs) || !Number.isFinite(effMs) || !Number.isFinite(logPerDay)) return Number(value);
+  return Number(value) * Math.exp(logPerDay * ((effMs - dateMs) / MS_PER_DAY));
+}
+
+/**
+ * A stated annual rate as a share: "5" and "0.05" both mean five percent, the
+ * land template's rule. Null for blank, zero or nonsense: no stated rate.
+ */
+export function normalizeOverrideRate(input) {
+  if (input === '' || input == null) return null;
+  const n = Number(input);
+  if (!Number.isFinite(n) || n === 0) return null;
+  return Math.abs(n) > 1 ? n / 100 : n;
+}
+
+/**
+ * A value carried to `effMs` at a stated percent per year, simple interest
+ * as the template's override does (`price * (1 + rate * days/365)`), clamped
+ * at zero: a steep fall over a long gap must not show a negative rate.
+ */
+export function timeAdjustStated(value, dateMs, rate, effMs) {
+  if (!(Number(value) > 0)) return null;
+  if (!Number.isFinite(dateMs) || !Number.isFinite(effMs) || !Number.isFinite(rate)) return Number(value);
+  return Math.max(0, Number(value) * (1 + rate * (((effMs - dateMs) / MS_PER_DAY) / 365)));
+}
+
+/**
+ * Sample quantile, R's default (type 7), so a trimmed set here and in the
+ * land template hold the same sales.
+ */
+export function quantile7(values, p) {
+  const xs = (values || []).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!xs.length || !Number.isFinite(p)) return null;
+  const q = Math.min(1, Math.max(0, p));
+  const h = (xs.length - 1) * q;
+  const lo = Math.floor(h);
+  const hi = Math.ceil(h);
+  return xs[lo] + (h - lo) * (xs[hi] - xs[lo]);
+}
+
+/** Below this many sales the trim does nothing: the template's `nrow(CMS1) > 5`. */
+export const TRIM_MIN_SALES = 6;
+
+/**
+ * The template's CMS2: the sales whose NOMINAL `field` sits inside the
+ * [loPct, hiPct] percentile band. Trimmed on the value as sold, since the
+ * time trend is refitted on what is left. Keyed by instrument.
+ *
+ * @returns {{applied, keep:Set<string>, qLo, qHi, n, removed}}
+ */
+export function percentileTrim(records, field, loPct, hiPct) {
+  const withValue = (records || []).filter((r) => Number(r?.[field]) > 0);
+  const all = new Set(withValue.map((r) => r.instrument));
+  const lo = Number(loPct);
+  const hi = Number(hiPct);
+  const bandOk = Number.isFinite(lo) && Number.isFinite(hi) && lo >= 0 && hi <= 100 && lo < hi;
+  if (withValue.length < TRIM_MIN_SALES || !bandOk) {
+    return { applied: false, keep: all, qLo: null, qHi: null, n: withValue.length, removed: 0 };
+  }
+  const vals = withValue.map((r) => Number(r[field]));
+  const qLo = quantile7(vals, lo / 100);
+  const qHi = quantile7(vals, hi / 100);
+  const keep = new Set(withValue
+    .filter((r) => { const v = Number(r[field]); return v >= qLo && v <= qHi; })
+    .map((r) => r.instrument));
+  return { applied: true, keep, qLo, qHi, n: withValue.length, removed: withValue.length - keep.size };
 }

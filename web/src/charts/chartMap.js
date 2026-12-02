@@ -138,6 +138,22 @@ export function createChartMap() {
       },
     });
     // The subject (2026-11-01): a red ring with a white core over the sales.
+    // The comp number or Land Set place beside a tagged sale (ported from
+    // the Manitoba app, 2026-12-02): a feature's `label` property, blank
+    // for an untagged sale.
+    map.addLayer({
+      id: 'sales-tag-label', type: 'symbol', source: 'sales',
+      filter: ['!=', ['coalesce', ['get', 'label'], ''], ''],
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Open Sans Semibold'],
+        'text-size': 13,
+        'text-offset': [0, -1.1],
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: { 'text-color': '#7a3e00', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+    });
     map.addLayer({
       id: 'subject', type: 'circle', source: 'subject',
       paint: { 'circle-radius': 7, 'circle-color': '#ffffff', 'circle-stroke-color': '#b3261e', 'circle-stroke-width': 3 },

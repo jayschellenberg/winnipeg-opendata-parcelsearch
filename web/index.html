@@ -1265,6 +1265,25 @@
               title="Load a .yml search saved earlier. Anything the file does not mention is left as it is now, so a trimmed file is a partial recipe rather than a broken one."
             >📂 Load search</button>
             <input id="criteria-file" type="file" accept=".yml,.yaml,.txt" hidden />
+            <!-- Save / Open job (ported from the Manitoba app, 2026-12-02):
+                 the search above plus the ticks, comps, reasons and chart
+                 settings in one file. Never the sales themselves. -->
+            <button
+              type="button"
+              id="job-save"
+              class="secondary"
+              title="Save the whole job to one .json file: this search, the unticked rows, the comp numbers and Land Sets, the exclusion reasons, the sort and the Sales Charts settings. It does NOT hold the sales: it remembers which file they came from, and the unticked rows come back when you load that file again. The keys still name sales (roll, instrument, date), so keep it as privately as a CSV export."
+            >💼 Save job</button>
+            <button
+              type="button"
+              id="job-open"
+              class="secondary"
+              title="Open a saved job file: puts the search, comps, reasons and chart settings back at once, and the unticked rows when its sales file is loaded."
+            >📂 Open job…</button>
+            <input type="file" id="job-open-input" accept=".json,application/json" hidden />
+            <span class="job-recent-row" hidden>
+              <select id="job-recent" aria-label="Open a recent job"><option value="">Recent jobs</option></select>
+            </span>
             <button
               type="button"
               id="sales-export"
@@ -1286,6 +1305,24 @@
           </div>
 
           <span id="sales-count" class="count"></span>
+          <!-- Unmatched-sales drawer (ported from the Manitoba app,
+               2026-12-02): every CSV sale that did not reach the analysis
+               whole, with the reason. Filled by main.js renderUnmatchedPanel;
+               hidden while empty. -->
+          <details id="unmatched-panel" class="unmatched-panel" hidden>
+            <summary class="unmatched-summary"></summary>
+            <div class="unmatched-actions">
+              <button id="unmatched-download" type="button" class="secondary">Download Unmatched CSV</button>
+            </div>
+            <div class="unmatched-table-wrap">
+              <table class="unmatched-table">
+                <thead>
+                  <tr><th>Roll #</th><th>Instrument</th><th>Sale Date</th><th>Price</th><th>Address</th><th>Reason</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
         </section><!-- /tab-panel-sales -->
 
         <!-- Phone only: lib/phoneMode.js moves #results-wrap (the
@@ -1406,6 +1443,11 @@
               <option value="all" selected>All years</option>
             </select>
           </label>
+          <!-- New Condo Apartments: condo apartment buildings whose units the
+               assessor dates to 2016 or later. Built offline by
+               web/scripts/build-new-condos.mjs into public/new-condos.geojson
+               (lib/newCondos.js). -->
+          <button id="new-condos-toggle" type="button" data-icon="🏢" class="secondary" data-layer-set="planning" aria-pressed="false" title="New Condo Apartments — condominium apartment buildings whose units the assessor dates to 2016 or later, one dot per building (units grouped by the building's civic address; buildings of 3+ units). Dot size = unit count; darker blue = newer. Rental apartments are not included (the City gives them no year built), nor row-house condos (each has its own address and nothing ties them to a development). Click a dot for the year, unit count and median unit size.">New Condo Apts</button>
             </div>
           </details>
 
@@ -1626,6 +1668,17 @@
               <strong>New Plans (first seen in City data)</strong>
               <ul id="new-plans-legend-rows"></ul>
               <p class="legend-note">Survey plans not in the 2025-03-14 snapshot. Subdivision, consolidation or re-survey; verify at Land Titles.</p>
+            </div>
+            <!-- New Condo Apartments: static year ramp (lib/newCondos.js CONDO_YEAR_STOPS). -->
+            <div id="new-condos-legend" class="map-legend new-condos-legend" hidden>
+              <strong>New Condo Apartments (year built)</strong>
+              <ul>
+                <li><span class="swatch" style="background:#c6dbef"></span>2016</li>
+                <li><span class="swatch" style="background:#6baed6"></span>2019</li>
+                <li><span class="swatch" style="background:#2171b5"></span>2022</li>
+                <li><span class="swatch" style="background:#08306b"></span>2025</li>
+              </ul>
+              <p class="legend-note">CNAPT units grouped by building; dot size = units. Rental apartments and row-house condos not included.</p>
             </div>
             <div id="airport-legend" class="map-legend airport-legend" hidden>
               <strong>Airport Area</strong>

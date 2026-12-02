@@ -372,6 +372,12 @@ Log 'npm run refresh:new-plans'
 & npm --prefix (Join-Path $repo 'web') run refresh:new-plans *>> $log 2>&1
 if ($LASTEXITCODE -ne 0) { Log "new plans rebuild failed (exit $LASTEXITCODE) - keeping the previous file (non-fatal)" }
 
+# New Condo Apartments: CNAPT unit rolls dated 2016+, grouped by building.
+# Non-fatal: an Open Data outage keeps the previous file.
+Log 'npm run refresh:new-condos'
+& npm --prefix (Join-Path $repo 'web') run refresh:new-condos *>> $log 2>&1
+if ($LASTEXITCODE -ne 0) { Log "new condos rebuild failed (exit $LASTEXITCODE) - keeping the previous file (non-fatal)" }
+
 $assets = @(
   'web/public/transit-routes.geojson',
   'web/public/transit-stops.geojson',
@@ -381,7 +387,8 @@ $assets = @(
   'web/public/district-planners.geojson',
   'web/public/infill-guideline-areas.geojson',
   'web/public/zoning-amendments.json',
-  'web/public/new-plans.geojson'
+  'web/public/new-plans.geojson',
+  'web/public/new-condos.geojson'
 )
 $changed = & git -C $repo status --porcelain -- $assets
 if (-not $changed) { Log 'no asset changes - nothing to deploy.'; Log '=== done ==='; exit 0 }
@@ -395,20 +402,14 @@ if ($LASTEXITCODE -ne 0) {
   Log "ERROR: $why"; Mail-Fail $why
   exit 1
 }
-# Rebase onto origin first: PR merges leave main behind and the push is rejected (lib_git.ps1).
+# Rebase onto origin, push, and retry if origin moves in between: PR merges
+# leave main behind and the push is rejected (lib_git.ps1).
 . (Join-Path $PSScriptRoot 'lib_git.ps1')
-$sync = Sync-GitBeforePush $repo
-$sync.Output | ForEach-Object { Log "  $_" } | Out-Null
-if (-not $sync.Ok) {
-  $why = "NOT PUSHED - assets are committed locally but NOT deployed: $($sync.Reason)"
-  Log "ERROR: $why"; Mail-Fail $why
-  exit 1
-}
-& git -C $repo push origin main *>> $log 2>&1
-$pushExit = $LASTEXITCODE
-Log "git push exit: $pushExit"
-if ($pushExit -ne 0) {
-  $why = 'PUSH FAILED - assets are committed locally but NOT deployed. Push manually (git push origin main).'
+$push = Push-GitWithRetry $repo -Ref main
+$push.Output | ForEach-Object { Log "  $_" } | Out-Null
+Log "git push: $($push.Reason)" | Out-Null
+if (-not $push.Ok) {
+  $why = "PUSH FAILED - assets are committed locally but NOT deployed: $($push.Reason) Push manually (git push origin main)."
   Log "ERROR: $why"; Mail-Fail $why
   exit 1
 }

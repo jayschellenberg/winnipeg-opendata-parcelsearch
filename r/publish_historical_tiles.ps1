@@ -44,12 +44,10 @@ if (-not $changed) { Log 'Meta sidecar unchanged; nothing to commit.'; exit 0 }
 $msg = "Historical tile archives: $($Snapshots -join ', ') built and published`n`nr/build_historical_tiles.R --publish; sidecar refreshed with the new bytes, sha256 and size-change summaries.`n`nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 & git -C $repo -c core.safecrlf=false commit -q -m $msg
 if ($LASTEXITCODE -ne 0) { Log 'commit failed'; exit 1 }
-# Rebase onto origin first: PR merges during the long build leave main behind
-# and the push is rejected (lib_git.ps1).
+# Rebase onto origin, push, and retry if origin moves in between: PR merges
+# during the long build leave main behind and the push is rejected (lib_git.ps1).
 . (Join-Path $PSScriptRoot 'lib_git.ps1')
-$sync = Sync-GitBeforePush $repo
-$sync.Output | ForEach-Object { "  $_" }
-if (-not $sync.Ok) { Log "NOT pushed (committed locally): $($sync.Reason)"; exit 1 }
-& git -C $repo push origin main
-if ($LASTEXITCODE -ne 0) { Log 'push failed (Dropbox git lock? retry: git push origin main)'; exit 1 }
-Log 'Done: committed + pushed.'
+$push = Push-GitWithRetry $repo -Ref main
+$push.Output | ForEach-Object { "  $_" }
+if (-not $push.Ok) { Log "NOT pushed (committed locally): $($push.Reason) (Dropbox git lock? retry: git push origin main)"; exit 1 }
+Log "Done: committed + $($push.Reason)."
