@@ -5683,6 +5683,9 @@ function publishSalesToCharts(rows) {
           _saleGroupSize: p._saleGroupSize,
           _dist: p._dist,
           _farFlung: p._farFlung,
+          // The charts' Water tab (ported from the Manitoba app, 2026-12-02).
+          property_influences: p.property_influences,
+          _waterLoaded: p._waterLoaded,
           _buildVerdict: p._buildVerdict,
           _demoVerdict: p._demoVerdict,
           // The permit-corrected category, so the charts and the grid

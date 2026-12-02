@@ -231,3 +231,18 @@ test('percentileTrim: by instrument, on the nominal field, off below six sales',
 
 console.log(`${passed}/${passed + failed} passed`);
 if (failed > 0) process.exit(1);
+
+// --- the Water tab's inputs (2026-12-02) ---------------------------------
+{
+  const row = (roll, influences, loaded = true) => ({ assess: { properties: {
+    roll_number: roll, _saleInstrument: 'W1', _saleDate: '2024-05-01', _salePrice: 100000, _pricePerSf: 10,
+    property_influences: influences, _waterLoaded: loaded,
+  } } });
+  const recs = saleRecordsFromRows([row('1', 'PARK'), row('2', 'RED RIVER ADJACENT')]);
+  assert.equal(recs.length, 1, 'still one point per sale');
+  assert.deepEqual(recs[0].waters, ['PARK', 'RED RIVER ADJACENT'], 'every member parcel\'s water field');
+  assert.equal(recs[0].waterLoaded, true);
+  const partial = saleRecordsFromRows([row('1', undefined, true), row('2', undefined, false)]);
+  assert.equal(partial[0].waterLoaded, false, 'one unfetched member makes the sale unknown');
+  console.log('  ✓ saleRecordsFromRows: water field from every member, loaded only if all were');
+}

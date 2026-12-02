@@ -75,8 +75,11 @@ import {
 } from '../lib/salesCharts.js';
 import { addPngButton } from '../lib/pngExport.js';
 import {
-  drawChart, drawBars, fmtAxisMoney, fmtAxisDate, fmtMoney,
+  drawChart, drawBars, drawBoxes, fmtAxisMoney, fmtAxisDate, fmtMoney,
 } from '../lib/chartRender.js';
+import {
+  saleWaterFacts, boxStats, waterPremium, pairedSales, WATER_GROUPS,
+} from '../lib/salesWater.js';
 import { properCaseAddress } from '../lib/addressFormat.js';
 import { ISO_MIN_N, LOCFX_MIN_N } from '../lib/locationMaps.js';
 import { createChartMap, linkMaps } from './chartMap.js';
@@ -546,8 +549,211 @@ function chartsFor(rows) {
   ];
 }
 
-/** Chart tabs added by later ports (the Water tab). */
-function extraChartTabs() { return []; }
+// --- the Water tab (ported from the Manitoba app, 2026-12-02) ---------------
+// Flag-based: the City's assessors mark a parcel ADJACENT to water (its
+// frontage) or under its INFLUENCE (near, no frontage), in
+// property_influences. There is no frontage length or distance to water in
+// Winnipeg's data, so Manitoba's charts by water class, by distance and by
+// flood status are not here; the headline comparison, the water bodies, the
+// size chart per group, the premium regression and the paired sales are.
+
+const WATER_GROUP_COLORS = { Waterfront: '#0a4a94', 'Near water': '#8fc0ea', 'No water': '#b9bfbb' };
+let waterCache = new Map();
+/** A sale's water facts (lib/salesWater.js), cached per render. */
+function saleWater(rec) {
+  if (!waterCache.has(rec)) waterCache.set(rec, saleWaterFacts(rec));
+  return waterCache.get(rec);
+}
+const pct1 = (v) => (Number.isFinite(v) ? `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%` : '—');
+
+/** A card holding a table; `tableModel` lets the work file write it as a CSV. */
+function tableCard(title, columns, rows, { note = '', empty = 'Nothing to show.' } = {}) {
+  if (!rows.length) return emptyCard(title, empty);
+  const wrap = card(title);
+  wrap.tableModel = { columns, rows, note };
+  const scroll = document.createElement('div');
+  scroll.className = 'data-table-wrap';
+  const table = document.createElement('table');
+  table.className = 'data-table';
+  const hr = document.createElement('tr');
+  for (const c of columns) {
+    const th = document.createElement('th');
+    th.textContent = c.label;
+    if (c.num) th.className = 'num';
+    hr.appendChild(th);
+  }
+  table.createTHead().appendChild(hr);
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    row.forEach((v, j) => {
+      const td = document.createElement('td');
+      if (columns[j]?.num) td.className = 'num';
+      td.textContent = v ?? '';
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  }
+  scroll.appendChild(table);
+  wrap.appendChild(scroll);
+  if (note) wrap.appendChild(noteEl(note));
+  return wrap;
+}
+
+/** A box plot per group of `values`, in `order` (or largest group first). */
+function boxCard(title, byGroup, { order = null, minN = 2, maxGroups = Infinity, note = '', empty, yLabel }) {
+  let keys = [...byGroup.keys()].filter((k) => k && byGroup.get(k).length >= minN);
+  keys = order ? order.filter((k) => keys.includes(k)) : keys.sort((a, b) => byGroup.get(b).length - byGroup.get(a).length);
+  const dropped = Math.max(0, keys.length - maxGroups);
+  keys = keys.slice(0, maxGroups);
+  const groups = keys.map((k) => ({ label: k, stats: boxStats(byGroup.get(k)), color: WATER_GROUP_COLORS[k] || '#5b8fc7' }))
+    .filter((g) => g.stats);
+  if (!groups.length) return emptyCard(title, empty || 'No group has enough sales in the current filter.');
+  const all = groups.flatMap((g) => [g.stats.min, g.stats.max]);
+  const yScale = niceScale(Math.min(0, ...all), Math.max(...all), 5);
+  const wrap = card(title);
+  wrap.appendChild(drawBoxes({ groups, yScale, yFormat: fmtAxisMoney, yLabel }));
+  const extra = dropped ? `${dropped} smaller group${dropped === 1 ? '' : 's'} not shown.` : '';
+  wrap.appendChild(noteEl([groups.map((g) => `${g.label}: median ${fmtMoney(g.stats.median)} (n ${g.stats.n})`).join(' · '), note, extra].filter(Boolean).join(' ')));
+  return wrap;
+}
+
+function waterCharts(rows) {
+  waterCache = new Map();
+  const r0 = RATE[mode];
+  const an = analysisFor(rows, r0.field);
+  const rate = (r) => (an.adjusted ? an.adjust(r) : (r[r0.field] > 0 ? r[r0.field] : null));
+  const size = (r) => (r[r0.sizeField] > 0 ? r[r0.sizeField] : null);
+  const set = an.fitted;
+  const yWord = an.adjusted ? `${r0.title} (adjusted to ${opts.effDate})` : `${r0.title} (as sold)`;
+  const unknown = set.filter((r) => !saleWater(r).group).length;
+  const unknownNote = unknown
+    ? `${plural(unknown, 'sale')} without the water field ${unknown === 1 ? 'is' : 'are'} left out (the roll record was not fetched with it); unknown is never counted as no water.`
+    : '';
+  const groupOf = (keyOf) => {
+    const m = new Map();
+    for (const r of set) {
+      const k = keyOf(r);
+      const v = rate(r);
+      if (!k || !(v > 0)) continue;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(v);
+    }
+    return m;
+  };
+  const cards = [];
+
+  // 1. By water group: the headline comparison.
+  cards.push(boxCard(`${r0.title} by water influence`, groupOf((r) => saleWater(r).group), {
+    order: WATER_GROUPS, minN: 1, yLabel: yWord,
+    note: ['Waterfront = any parcel in the sale is assessed ADJACENT to water (frontage); Near water = INFLUENCE only (near, no frontage).', an.adjusted ? an.note : '', unknownNote].filter(Boolean).join(' '),
+    empty: 'No sales in the current filter carry the water field and a rate.',
+  }));
+
+  // 2. By water body, at least 2 sales each, the ten largest.
+  cards.push(boxCard(`${r0.title} by water body`, groupOf((r) => saleWater(r).body), {
+    minN: 2, maxGroups: 10, yLabel: yWord,
+    note: 'Waterfront and near-water sales, by the river, creek or pond the assessors name; at least 2 sales per body.',
+    empty: 'No water body has 2 or more sales in the current filter.',
+  }));
+
+  // 3. By size, coloured by group, a straight trend per group.
+  {
+    const pts = set
+      .map((r) => ({ x: size(r), y: rate(r), rec: r, color: WATER_GROUP_COLORS[saleWater(r).group], tag: tagOf(r) }))
+      .filter((p) => p.color && p.x > 0 && p.y > 0);
+    const title = `${r0.title} by ${mode === 'bldg' ? 'building' : 'lot'} size and water influence`;
+    if (pts.length < 2) {
+      cards.push(emptyCard(title, 'Fewer than two sales carry the water field, a size and a rate.'));
+    } else {
+      for (const p of pts) p.label = `${saleWater(p.rec).group}\n${properCaseAddress(p.rec.address) || p.rec.roll}\n${fmtMoney(p.rec.price)}`;
+      const lines = [];
+      const bits = [];
+      for (const g of WATER_GROUPS) {
+        const gp = pts.filter((p) => saleWater(p.rec).group === g);
+        if (!gp.length) continue;
+        const lin = gp.length >= 3 ? fitLinear(gp.map((p) => ({ x: p.x, y: p.y }))) : null;
+        if (lin) lines.push({ predict: lin.predict, color: WATER_GROUP_COLORS[g] });
+        bits.push(`${g}: ${gp.length}${lin ? '' : ' (too few for a line)'}`);
+      }
+      const xs = pts.map((p) => p.x);
+      const ys = pts.map((p) => p.y);
+      const wrap = card(title);
+      wrap.appendChild(drawChart({
+        points: pts, xScale: niceScale(Math.min(...xs), Math.max(...xs), 6), yScale: niceScale(Math.min(0, ...ys), Math.max(...ys), 5),
+        xFormat: n0, yFormat: fmtAxisMoney, fit: null, lines,
+        xLabel: r0.sizeLabel, yLabel: yWord, radius: dotRadius(pts.length),
+      }));
+      wrap.appendChild(noteEl(`Dark blue Waterfront, light blue Near water, grey No water. ${bits.join(' · ')}. The gap between the lines at a given size is the water effect; a line needs 3 sales.`));
+      cards.push(wrap);
+    }
+  }
+
+  // 4. Summary by group.
+  cards.push(tableCard('Water influence summary', [
+    { label: 'Group' }, { label: 'Sales', num: true }, { label: `Median ${mode === 'bldg' ? 'bldg' : 'lot'} SF`, num: true },
+    { label: `Median ${r0.title}`, num: true }, { label: `Median adj. ${r0.title}`, num: true }, { label: 'Median price', num: true },
+  ], WATER_GROUPS.map((g) => {
+    const recs = set.filter((r) => saleWater(r).group === g);
+    if (!recs.length) return null;
+    const nominal = recs.map((r) => r[r0.field]).filter((v) => v > 0);
+    const sizes = recs.map(size).filter((v) => v > 0);
+    return [g, String(recs.length), sizes.length ? n0(median(sizes)) : '—', nominal.length ? fmtMoney(median(nominal)) : '—',
+      an.adjusted ? fmtMoney(median(recs.map(rate).filter((v) => v > 0))) : '—', fmtMoney(median(recs.map((r) => r.price)))];
+  }).filter(Boolean), { note: unknownNote, empty: 'No sales in the current filter carry the water field.' }));
+
+  // 5. The premium: log(rate) ~ log(size) + group, against no-water sales.
+  {
+    const prem = waterPremium(set.map((r) => ({ rate: rate(r), size: size(r), group: saleWater(r).group })));
+    cards.push(tableCard('Water premium', [
+      { label: 'Group' }, { label: 'Sales', num: true }, { label: 'Premium vs no water', num: true }, { label: '95% range', num: true },
+    ], prem ? prem.groups.map((g) => [g.group, String(g.n), pct1(g.premium), `${pct1(g.lo)} to ${pct1(g.hi)}`]) : [], {
+      note: prem
+        ? `log(${r0.title}) ~ log(size) + water group, against ${prem.baseN} no-water sales. n = ${prem.n}, R² = ${prem.r2.toFixed(2)}, size elasticity ${prem.sizeElasticity.toFixed(2)}. `
+          + 'Controls for size, since waterfront lots are often a different size; a range that spans 0% is not a measured premium.'
+        : '',
+      empty: 'Needs sales in the No water group and at least one water group, each with a size and a rate.',
+    }));
+  }
+
+  // 6. Paired sales: each waterfront sale with the dry sale closest in size.
+  {
+    const pairs = pairedSales(set.map((r) => ({ rec: r, size: size(r), rate: rate(r), group: saleWater(r).group })));
+    const who = (r) => properCaseAddress(r.address) || r.roll;
+    cards.push(tableCard('Paired sales: waterfront vs no water', [
+      { label: 'Waterfront sale' }, { label: 'Sold' }, { label: 'Size', num: true }, { label: r0.title, num: true },
+      { label: 'Paired dry sale' }, { label: 'Size', num: true }, { label: r0.title, num: true }, { label: 'Difference', num: true },
+    ], pairs.map((p) => [
+      who(p.wet.rec), isoDay(p.wet.rec.date), n0(p.wet.size), fmtMoney(p.wet.rate),
+      who(p.dry.rec), n0(p.dry.size), fmtMoney(p.dry.rate), pct1(p.diff),
+    ]), {
+      note: pairs.length ? `Median difference across ${plural(pairs.length, 'pair')}: ${pct1(median(pairs.map((p) => p.diff)))}. Each waterfront sale is paired with the no-water sale closest in size, within half to double. ${an.adjusted ? an.note : ''}` : '',
+      empty: 'No waterfront sale has a no-water sale within half to double its size.',
+    }));
+  }
+  return cards.map((c) => ['Water', c]);
+}
+
+/** The sales on a map coloured by water group; unknown ones are left off. */
+function waterMap(key, rows, setName) {
+  waterCache = new Map();
+  const recs = rows.filter(located).filter((r) => saleWater(r).group);
+  const m = mapFor(key);
+  m.setSubject(subjectPoint());
+  m.setHeader(`${setName} – sales by water influence`);
+  m.setSurface(null);
+  m.setData({ fc: pointsFc(recs, (r) => WATER_GROUP_COLORS[saleWater(r).group]), fitKey: fitKeyOf(recs) });
+  const n = (g) => recs.filter((r) => saleWater(r).group === g).length;
+  m.setLegend(WATER_GROUPS.filter((g) => n(g)).map((g) => ({ color: WATER_GROUP_COLORS[g], label: `${g} (${n(g)})` })));
+  const unknown = rows.filter(located).length - recs.length;
+  m.setNote(recs.length
+    ? `The assessors' ADJACENT (waterfront) and INFLUENCE (near water) flags.${unknown ? ` ${plural(unknown, 'sale')} without the water field not shown.` : ''}`
+    : 'No sales in this set carry the water field and a location.');
+  return m;
+}
+
+/** Chart tabs added by later ports: the Water tab, land and buildings alike. */
+function extraChartTabs(rows) { return waterCharts(rows); }
 
 // --- maps ---------------------------------------------------------------------
 
@@ -732,7 +938,9 @@ function mapTabs(rows) {
   if (page === 'adf') {
     tabs.push(['Isovalue', () => [isovalueMap(k('iso'), rows, set)]]);
     tabs.push(['Location effect', () => locationMaps(rows, set)]);
-  } else {
+  }
+  tabs.push(['Water', () => [waterMap(k('water'), rows, set)]]);
+  if (page === 'cms') {
     // The Comparables map and its table (ported from the Manitoba app,
     // 2026-12-02): the tagged sales, numbered, beside the comp table.
     tabs.push(['Comparables', () => [compMap(k('comp'), rows), { figure: compTableCard(rows), resize() {} }]]);
@@ -1403,6 +1611,10 @@ function workItems() {
   if (pageCounts?.rowsList?.length) {
     for (const [tab, c] of chartsFor(pageCounts.rowsList)) {
       const title = c.querySelector('h2')?.textContent || 'Chart';
+      if (c.tableModel) {
+        items.push({ key: `chart:${tab}:${title}`, tabLabel: tab, title, kind: 'table', model: c.tableModel, empty: false });
+        continue;
+      }
       items.push({ key: `chart:${tab}:${title}`, tabLabel: tab, title, kind: 'chart', card: c, empty: c.classList.contains('is-empty') });
     }
   }

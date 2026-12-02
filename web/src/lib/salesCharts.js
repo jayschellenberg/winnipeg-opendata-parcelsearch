@@ -68,7 +68,14 @@ export function saleRecordsFromRows(rows, { parseDate } = {}) {
     const p = row?.assess?.properties;
     if (!p) continue;
     const key = String(p._saleInstrument ?? '');
-    if (byInstrument.has(key)) continue;   // one point per transaction
+    const seen = byInstrument.get(key);
+    if (seen) {
+      // One point per transaction, but the water facts are every member's:
+      // a sale that includes a fronting lot bought water (the Water tab).
+      seen.waters.push(String(p.property_influences ?? ''));
+      if (!p._waterLoaded) seen.waterLoaded = false;
+      continue;
+    }
     const price = Number(p._salePrice);
     if (!Number.isFinite(price) || price <= 0) continue;
     const ms = parseDate ? parseDate(p._saleDate) : Date.parse(p._saleDate);
@@ -118,6 +125,11 @@ export function saleRecordsFromRows(rows, { parseDate } = {}) {
       // Sale price over the CURRENT roll's total assessment, as a ratio
       // (lib/sales.js stamps it as a percentage).
       saleToAsmt: Number(p._saleToAsmt) > 0 ? Number(p._saleToAsmt) / 100 : null,
+      // The member parcels' property_influences (lib/salesWater.js), and
+      // whether every member's query asked for the field: absent is
+      // "unknown", never "no water" (lib/water.js).
+      waters: [String(p.property_influences ?? '')],
+      waterLoaded: !!p._waterLoaded,
       // Prefer the grid's permit-corrected category, so the charts and the
       // table cannot disagree about what "land" is. It carries two things
       // the raw code cannot: an already-built sale is no longer Land, and a

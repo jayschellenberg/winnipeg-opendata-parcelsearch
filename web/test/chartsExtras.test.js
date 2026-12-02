@@ -61,9 +61,9 @@ test('the trim is the CMS page\'s only; the ADF Overview shows every sale', () =
 
 test('the Comparables map tab is on the CMS page, beside the comp table', () => {
   const body = fnBody('mapTabs');
-  const els = body.indexOf('} else {');
+  const cms = body.indexOf("if (page === 'cms')");
   const comp = body.indexOf("tabs.push(['Comparables'");
-  assert.ok(els >= 0 && comp > els, 'in the CMS branch');
+  assert.ok(cms >= 0 && comp > cms, 'in the CMS branch');
   assert.ok(body.includes('compTableCard(rows)'));
 });
 
@@ -90,6 +90,25 @@ test('tags and reasons follow the grid through the storage event', () => {
 test('the effective date is not persisted unless pinned', () => {
   const body = fnBody('readOpts');
   assert.ok(body.includes('if (raw.effDatePinned'), 'a stale date never looks deliberate');
+});
+
+test('the Water tab and map: flag-based, on both pages', () => {
+  assert.ok(js.includes('function extraChartTabs(rows) { return waterCharts(rows); }'));
+  assert.ok(fnBody('mapTabs').includes("tabs.push(['Water'"));
+  const body = fnBody('waterCharts');
+  for (const want of ['waterPremium(', 'pairedSales(', 'WATER_GROUPS', 'boxCard(']) assert.ok(body.includes(want), want);
+  // No distance or flood chart: Winnipeg has neither per sale.
+  assert.ok(!/distFt|flood/i.test(body));
+  // Water tables reach the work file as tables, not blank PNGs.
+  assert.ok(fnBody('workItems').includes('if (c.tableModel)'));
+});
+
+test('the main window sends the water field with each chart row', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const at = main.indexOf('function publishSalesToCharts(');
+  const body = main.slice(at, at + 6000);
+  assert.ok(body.includes('property_influences: p.property_influences'));
+  assert.ok(body.includes('_waterLoaded: p._waterLoaded'));
 });
 
 test('rates are $/Lot SF and $/Bldg SF, not $/Acre', () => {
