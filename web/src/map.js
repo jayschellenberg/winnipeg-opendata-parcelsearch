@@ -4512,7 +4512,7 @@ function newCondoHtml(p) {
   const note = newCondoNote(p);
   return `<div style="max-width:300px;line-height:1.4"><strong>${escapeHtml(p.address)}</strong><br>${rows.join('<br>')}`
     + (note ? `<br><span style="color:#92400e">${escapeHtml(note)}</span>` : '')
-    + '<br><span style="color:#666">Type is the City\'s use code; year is the assessor\'s year built.</span></div>';
+    + '<br><span style="color:#666">Type is from PUCS; year is per assessment.</span></div>';
 }
 
 function newPlanHtml(p) {
