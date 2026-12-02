@@ -44,7 +44,9 @@ test('the registry carries a select column, right after # and before Roll Number
   assert.equal(col.sortable, false);
   assert.equal(col.theadId, 'select-all-th', 'the header names the <th> main.js injects the tick-all box into');
   assert.equal(COLUMN_KEYS.indexOf('select'), COLUMN_KEYS.indexOf('seq') + 1);
-  assert.equal(COLUMN_KEYS.indexOf('roll'), COLUMN_KEYS.indexOf('select') + 1);
+  // The sales-only comp star (2026-12-02) sits between the tick and the roll.
+  assert.equal(COLUMN_KEYS.indexOf('comp'), COLUMN_KEYS.indexOf('select') + 1);
+  assert.equal(COLUMN_KEYS.indexOf('roll'), COLUMN_KEYS.indexOf('comp') + 1);
 });
 
 test('the select column never reaches the CSV', () => {

@@ -6683,3 +6683,104 @@ body.sales-mode #results tbody tr.outlier:hover { background: #ffe8c2; }
 
 /* Export scope select (ported from Manitoba, 2026-12-02). */
 .sidebar .export-row > .export-scope { flex: 0 0 auto; max-width: 120px; font-size: 12px; }
+
+/* ---- Comparables, Land Sets, exclusion reasons, unmatched sales ----
+   Ported from the Manitoba app (2026-12-02). */
+#results .comp-col { width: 34px; text-align: center; padding: 2px 2px; }
+.comp-star {
+  background: transparent;
+  border: none;
+  color: #9aa3ad;
+  cursor: pointer;
+  font-size: 15px;
+  padding: 0 3px;
+  line-height: 1;
+  min-width: 1.6em;
+  white-space: nowrap;
+}
+.comp-star:hover { color: #c27c00; }
+.comp-star.active { color: #c27c00; font-weight: 700; }
+.comp-star.in-set { color: #6b5b2a; }
+.comp-star:focus-visible { outline: 2px solid #4a90e2; outline-offset: 2px; border-radius: 3px; }
+body.sales-mode #results tbody tr.starred { background: #fbf1dc; }
+body.sales-mode #results tbody tr.starred:hover { background: #f6e6c4; }
+.tag-menu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.tag-menu button {
+  padding: 5px 9px;
+  text-align: left;
+  font: inherit;
+  font-size: 12.5px;
+  color: #1e293b;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.tag-menu button:hover, .tag-menu button:focus-visible { background: #f1f5f9; }
+.tag-menu button.is-on { color: #92400e; font-weight: 600; }
+.excl-reason-pop {
+  position: fixed;
+  z-index: 60;
+  width: 260px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  font-size: 12.5px;
+}
+.excl-reason-pop label { display: block; font-weight: 600; color: #1e293b; }
+.excl-reason-pop input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px 7px;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+}
+.excl-reason-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.excl-reason-actions button { padding: 3px 10px; font: inherit; font-weight: 600; border-radius: 5px; cursor: pointer; }
+.unmatched-panel {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #fff7e0;
+  border: 1px solid #f0d273;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #5c3a00;
+}
+.unmatched-panel[hidden] { display: none; }
+.unmatched-panel .unmatched-summary { cursor: pointer; font-weight: 600; user-select: none; }
+.unmatched-panel .unmatched-actions { margin: 6px 0 4px; }
+.unmatched-panel .unmatched-actions button { font-size: 12px; padding: 4px 10px; }
+.unmatched-panel .unmatched-table-wrap {
+  max-height: 220px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #e8d8a8;
+  border-radius: 3px;
+}
+.unmatched-panel .unmatched-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.unmatched-panel .unmatched-table th,
+.unmatched-panel .unmatched-table td {
+  padding: 4px 6px;
+  text-align: left;
+  border-bottom: 1px solid #f0e0b0;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.unmatched-panel .unmatched-table th { background: #faedc8; position: sticky; top: 0; z-index: 1; font-weight: 600; }
+.unmatched-panel .unmatched-table td:last-child { white-space: normal; color: #7a4a00; font-style: italic; }

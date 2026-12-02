@@ -297,6 +297,7 @@ export function dedupAndGroupSales(rows) {
   // is a whole sale leaving the comp set, which the caller reports
   // rather than letting it vanish unremarked.
   let dropped = 0;
+  const droppedRows = [];
   // Gather each sale's rows before folding any of them into a record.
   // Both fixes below need to see a whole (roll, instrument) at once —
   // the twin collapse decides which rows are duplicates by comparing
@@ -309,7 +310,14 @@ export function dedupAndGroupSales(rows) {
     // their 11-digit d4mq-wa44 records (`06070731000`).
     const roll = normalizeRoll(r['Parcel ID']);
     const inst = String(r['Instrument Number'] ?? '').trim();
-    if (!roll || !inst) { dropped++; continue; }
+    if (!roll || !inst) {
+      dropped++;
+      // The unmatched-sales drawer lists these by name (ported from the
+      // Manitoba app, 2026-12-02): a count alone cannot be checked against
+      // the export.
+      droppedRows.push(droppedSaleRow(r, !roll ? 'No Parcel ID in the CSV row' : 'No Instrument Number in the CSV row'));
+      continue;
+    }
     const key = `${roll}|${inst}`;
     if (!byKey.has(key)) byKey.set(key, { roll, inst, rows: [] });
     byKey.get(key).rows.push(r);
@@ -456,7 +464,27 @@ export function dedupAndGroupSales(rows) {
     if (!groups.has(s.instrument)) groups.set(s.instrument, []);
     groups.get(s.instrument).push(s);
   }
-  return { sales, rolls, groups, dropped };
+  return { sales, rolls, groups, dropped, droppedRows };
+}
+
+/**
+ * One row of the unmatched-sales drawer: the facts that let a CSV row be
+ * found again in the export, and why it never entered the analysis. Used for
+ * rows dropped here and (from main.js) for sales whose roll is not on the
+ * live assessment roll.
+ */
+export function droppedSaleRow(r, reason) {
+  const street = [r?.['Street Number'], r?.['Street Direction'], r?.['Street Name']]
+    .map((v) => String(v ?? '').trim()).filter(Boolean).join(' ');
+  const date = String(r?.['Sale Dates'] ?? r?.['Sale Date'] ?? '').trim();
+  return {
+    roll: String(r?.['Parcel ID'] ?? '').trim(),
+    instrument: String(r?.['Instrument Number'] ?? '').trim(),
+    saleDate: date,
+    price: String(r?.['Sold Price'] ?? '').trim(),
+    address: street,
+    reason,
+  };
 }
 
 /**

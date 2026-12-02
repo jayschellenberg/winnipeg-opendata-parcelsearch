@@ -11,7 +11,12 @@
  * transaction, and letting it contribute three points would triple its
  * weight in every trendline. saleRecordsFromRows collapses by
  * instrument, keeping the group-level figures the grid already stamps.
+ *
+ * Its one import is lib/compTags.js (pure as well), so a record's comp-tag
+ * key is built by the same function the grid's star uses.
  */
+
+import { saleTagKey } from './compTags.js';
 
 /** Vacant-land use codes: the V prefix, plus condo-vacant. Kept in step
  *  with isVacantUseCode in lib/salesFilters.js — duplicated rather than
@@ -35,6 +40,28 @@ export function isLandUseCode(code) {
  *   pricePerAcre, pricePerLot, useCode, zoning, lots, isLand, roll, address,
  *   alreadyBuilt}>}
  */
+/**
+ * A grid row's sale as the comparable-tag input (lib/compTags.js
+ * saleTagKey): instrument, rolls, date, address. The grid's star and the
+ * charts page both build their key through this one function, so the two
+ * can never name a sale differently.
+ */
+export function saleTagInput(p) {
+  // A bare YYYY-MM-DD is read as a LOCAL date: Date.parse takes it as UTC
+  // midnight, which in Winnipeg is the evening before, and the remembered
+  // date of a tag would then read a day early.
+  const raw = String(p?._saleDate ?? '').trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  const ms = iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime() : (raw ? Date.parse(raw) : NaN);
+  return {
+    instrument: p?._saleInstrument ?? '',
+    rolls: p?.roll_number ? [String(p.roll_number)] : [],
+    dateMs: Number.isFinite(ms) ? ms : null,
+    dateText: p?._saleDate ?? '',
+    address: p?.full_address || '',
+  };
+}
+
 export function saleRecordsFromRows(rows, { parseDate } = {}) {
   const byInstrument = new Map();
   for (const row of rows || []) {
@@ -47,6 +74,9 @@ export function saleRecordsFromRows(rows, { parseDate } = {}) {
     const ms = parseDate ? parseDate(p._saleDate) : Date.parse(p._saleDate);
     byInstrument.set(key, {
       instrument: key,
+      // The comparable-tag key (lib/compTags.js), built exactly as the grid's
+      // star builds it.
+      tagKey: saleTagKey(saleTagInput(p)),
       roll: p.roll_number || '',
       address: p.full_address || '',
       date: Number.isFinite(ms) ? ms : null,

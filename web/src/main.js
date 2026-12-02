@@ -208,7 +208,12 @@ import {
 } from './lib/pucs.js';
 import { assessmentUrl } from './lib/links.js';   // walkscoreUrl/floodToolUrl used only inside registry render functions now
 import { properCaseAddress } from './lib/addressFormat.js';
-import { COLUMNS, csvSchemaForMode, buildThead, columnCellClasses } from './lib/columnsRegistry.js';
+import { COLUMNS, csvSchemaForMode, buildThead, columnCellClasses, setCompTagText } from './lib/columnsRegistry.js';
+import {
+  COMP_TAGS_KEY, EXCL_REASONS_KEY, EXCLUSION_REASONS, normalizeTags, normalizeReasons, saleTagKey,
+  toggleTag, tagNumber, tagDescriptions,
+} from './lib/compTags.js';
+import { saleTagInput } from './lib/salesCharts.js';
 import { assignParcelSeq, clearParcelSeq } from './lib/parcelNumbering.js';
 import { PILL_SPECS, modeFromChecked, checkedFromMode } from './lib/pillBinding.js';
 import { salesFilterChips, salesFilterChipText } from './lib/salesFilterChips.js';
@@ -318,6 +323,7 @@ const $tbody = document.querySelector('#results tbody');
 // would be attached to the dynamically-built ths.
 buildThead(document.querySelector('#results thead tr'));
 wireRowSelection();   // header tick-all + delegated row boxes (needs the thead)
+wireCompStars();      // the comp star column's clicks and tag menu
 wireRollSummary();    // toolbar: total land area + Copy rolls (joined by |)
 
 const $mapEl = document.getElementById('map');
@@ -423,7 +429,12 @@ function rowSelKey(row) {
 function stampRowSelKeys(rows) {
   for (const r of rows || []) {
     const key = rowSelKey(r);
-    if (r?.assess?.properties) r.assess.properties._selKey = key;
+    if (r?.assess?.properties) {
+      r.assess.properties._selKey = key;
+      // The comp star's key (lib/compTags.js): the sale's instrument. '' on
+      // a property row, which then draws no star.
+      r.assess.properties._compKey = rowCompKey(r);
+    }
     if (r?.survey?.properties) r.survey.properties._selKey = key;
   }
 }
@@ -475,6 +486,297 @@ function confirmCulledExport(culled, total, what) {
     + 'Tick them back on in the grid first if you want them included.\n\n'
     + 'Continue without them?',
   );
+}
+
+// ---------- Comparables, Land Sets and exclusion reasons ----------
+//
+// Ported from the Manitoba app (2026-12-02). The star IS the numbered comp:
+// starring a sale makes it the next comparable (★1, ★2…), unstarring takes it
+// off and renumbers the rest; right-click or Alt-click opens a menu that adds
+// it to Land Set 1 or 2 as well. An untick in Sales Analysis asks (optionally)
+// why the sale is out. Both stores are lib/compTags.js's localStorage keys,
+// shared with the Sales Charts page, which shows the numbers, reorders them
+// and lists the reasons; each page follows the other through the storage
+// event.
+//
+// WINNIPEG DIFFERENCE: Manitoba stars a PARCEL (a favourites set that also
+// drives a starred-only export and Route Starred) and keeps it in step with
+// the sale's comp tag. Winnipeg has neither of those, so the star here is
+// the comp tag alone: one store, nothing to keep in step, and no "Number
+// starred" button for stars made before the two were joined. A tag is keyed
+// on the sale's instrument number (lib/compTags.js says why).
+function readCompTags() {
+  try { return normalizeTags(JSON.parse(localStorage.getItem(COMP_TAGS_KEY) || 'null')); } catch { return normalizeTags(null); }
+}
+function readExclReasons() {
+  try { return normalizeReasons(JSON.parse(localStorage.getItem(EXCL_REASONS_KEY) || 'null')); } catch { return {}; }
+}
+let compTags = readCompTags();
+let exclReasons = readExclReasons();
+function saveCompTags(next) {
+  compTags = next;
+  try { localStorage.setItem(COMP_TAGS_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+  repaintStars();
+}
+function saveExclReason(key, text) {
+  const t = String(text ?? '').trim().slice(0, 200);
+  exclReasons = { ...exclReasons };
+  if (t) exclReasons[key] = t; else delete exclReasons[key];
+  try { localStorage.setItem(EXCL_REASONS_KEY, JSON.stringify(exclReasons)); } catch { /* private mode */ }
+}
+/** The comp-tag key of a grid row's sale; '' off the Sales tab. */
+function rowCompKey(row) {
+  const a = row?.assess?.properties;
+  if (!a || !a._saleInstrument) return '';
+  return saleTagKey(saleTagInput(a)) || '';
+}
+/** The facts a tag remembers, for listing it once its sale is filtered out. */
+function rowCompRec(row) {
+  return saleTagInput(row?.assess?.properties || {});
+}
+/** "Comp #2 · Land Set 1 #1" — the CSV's Comp Tag column. */
+setCompTagText((key) => (key ? tagDescriptions(compTags, key).join(' · ') : ''));
+
+/** Draw one star from the tags: ★3 for the third comp, ☆ otherwise, with any Land Set places after. */
+function paintStar(btn) {
+  const key = btn.dataset.compKey;
+  const n = tagNumber(compTags, 'comps', key);
+  const sets = [['set1', 'L1'], ['set2', 'L2']]
+    .map(([list, short]) => { const k = tagNumber(compTags, list, key); return k ? `${short}-${k}` : null; })
+    .filter(Boolean);
+  btn.textContent = (n ? `★${n}` : '☆') + (sets.length ? ` ${sets.join(' ')}` : '');
+  btn.classList.toggle('active', !!n);
+  btn.classList.toggle('in-set', !n && sets.length > 0);
+  btn.setAttribute('aria-pressed', String(!!n));
+  const tags = tagDescriptions(compTags, key);
+  btn.title = `${tags.length ? `${tags.join(' · ')} — ` : ''}`
+    + (n ? 'Click to remove from the comparables.' : 'Star — make this sale the next numbered comparable (shown on the Sales Charts too).')
+    + ' Right-click (or Alt-click) for Land Sets.';
+  btn.closest('tr')?.classList.toggle('starred', !!n);
+}
+function repaintStars() {
+  for (const el of document.querySelectorAll('#results button.comp-star')) paintStar(el);
+}
+
+/** Tooltip for a row's tick box: the exclusion reason once it is unticked. */
+function paintSelectBox(box) {
+  const reason = !box.checked && box.dataset.compKey ? exclReasons[box.dataset.compKey] : '';
+  box.title = reason
+    ? `Excluded: ${reason}. Tick to include this sale again.`
+    : 'Show this row on the map, in the CSV export and in the charts. Unticking hides it from all three for this session.';
+}
+
+/**
+ * The grid's tag menu: Comparable, Land Set 1 and Land Set 2 for one sale,
+ * each a toggle that says what a click will do. Escape or a click elsewhere
+ * closes it.
+ */
+let tagMenu = null;
+function closeTagMenu() {
+  if (!tagMenu) return;
+  document.removeEventListener('pointerdown', tagMenu.onDoc, true);
+  document.removeEventListener('keydown', tagMenu.onKey, true);
+  tagMenu.el.remove();
+  tagMenu = null;
+}
+function openTagMenu(anchor, key, rec) {
+  closeTagMenu();
+  const el = document.createElement('div');
+  el.className = 'tag-menu';
+  el.setAttribute('role', 'menu');
+  for (const [list, name] of [['comps', 'Comparable'], ['set1', 'Land Set 1'], ['set2', 'Land Set 2']]) {
+    const n = tagNumber(compTags, list, key);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitemcheckbox');
+    b.setAttribute('aria-checked', String(!!n));
+    b.className = n ? 'is-on' : '';
+    b.textContent = n ? `✓ ${name} #${n} — remove` : `Add as ${name} #${compTags[list].length + 1}`;
+    b.addEventListener('click', () => {
+      saveCompTags(toggleTag(compTags, list, key, rec));
+      closeTagMenu();
+    });
+    el.appendChild(b);
+  }
+  document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect();
+  el.style.left = `${Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left))}px`;
+  el.style.top = `${Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 8, r.bottom + 4))}px`;
+  const onDoc = (ev) => { if (!el.contains(ev.target)) closeTagMenu(); };
+  const onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); closeTagMenu(); anchor.focus(); } };
+  tagMenu = { el, onDoc, onKey };
+  document.addEventListener('pointerdown', onDoc, true);
+  document.addEventListener('keydown', onKey, true);
+  el.querySelector('button')?.focus();
+}
+
+/** The grid row a star or a tick box belongs to, from its row key. */
+function gridRowOf(el) {
+  const key = el?.dataset?.compKey;
+  if (!key) return null;
+  return currentRows.find((r) => r.assess?.properties?._compKey === key) || null;
+}
+
+/**
+ * The exclusion-reason popover beside an unticked box: a suggestion or free
+ * text, Enter or Save to keep it, Escape or Skip to leave it blank. Clicking
+ * away keeps whatever was typed. Either way the row stays unticked — the
+ * reason is optional.
+ */
+let reasonPrompt = null;
+function closeReasonPrompt(save) {
+  if (!reasonPrompt) return;
+  const { el, input, key, box, onDoc } = reasonPrompt;
+  reasonPrompt = null;
+  document.removeEventListener('pointerdown', onDoc, true);
+  if (save) saveExclReason(key, input.value);
+  el.remove();
+  paintSelectBox(box);
+}
+function openReasonPrompt(box, key) {
+  closeReasonPrompt(true);
+  const el = document.createElement('div');
+  el.className = 'excl-reason-pop';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Why exclude this sale?');
+  const label = document.createElement('label');
+  label.textContent = 'Why exclude this sale? (optional)';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 200;
+  input.placeholder = 'Pick or type a reason';
+  input.value = exclReasons[key] || '';
+  const listId = 'excl-reason-suggestions';
+  if (!document.getElementById(listId)) {
+    const dl = document.createElement('datalist');
+    dl.id = listId;
+    for (const r of EXCLUSION_REASONS) {
+      const o = document.createElement('option');
+      o.value = r;
+      dl.appendChild(o);
+    }
+    document.body.appendChild(dl);
+  }
+  input.setAttribute('list', listId);
+  label.appendChild(input);
+  const actions = document.createElement('div');
+  actions.className = 'excl-reason-actions';
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.textContent = 'Skip';
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'primary';
+  save.textContent = 'Save';
+  actions.append(skip, save);
+  el.append(label, actions);
+  document.body.appendChild(el);
+  const r = box.getBoundingClientRect();
+  el.style.left = `${Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.right + 8))}px`;
+  el.style.top = `${Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 8, r.top - 6))}px`;
+  const onDoc = (ev) => { if (!el.contains(ev.target)) closeReasonPrompt(true); };
+  reasonPrompt = { el, input, key, box, onDoc };
+  document.addEventListener('pointerdown', onDoc, true);
+  skip.addEventListener('click', () => closeReasonPrompt(false));
+  save.addEventListener('click', () => closeReasonPrompt(true));
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); closeReasonPrompt(true); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); closeReasonPrompt(false); }
+  });
+  input.focus();
+}
+
+/** Star clicks and the tag menu, for every row present and future. */
+function wireCompStars() {
+  $tbody.addEventListener('click', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('button.comp-star') : null;
+    if (!btn) return;
+    e.stopPropagation();   // the <tr> click would fly the map
+    const key = btn.dataset.compKey;
+    const rec = rowCompRec(gridRowOf(btn));
+    if (e.altKey) { openTagMenu(btn, key, rec); return; }
+    saveCompTags(toggleTag(compTags, 'comps', key, rec));
+  });
+  $tbody.addEventListener('contextmenu', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('button.comp-star') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openTagMenu(btn, btn.dataset.compKey, rowCompRec(gridRowOf(btn)));
+  });
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === COMP_TAGS_KEY) {
+    compTags = readCompTags();
+    repaintStars();
+  } else if (e.key === EXCL_REASONS_KEY) {
+    exclReasons = readExclReasons();
+    for (const box of document.querySelectorAll('#results input.row-select')) paintSelectBox(box);
+  }
+});
+
+/**
+ * The unmatched-sales drawer under the Sales Analysis count (ported from the
+ * Manitoba app, 2026-12-02): every sale in the CSV that did not reach the
+ * analysis whole, with the reason, and a CSV of them. Two Winnipeg buckets:
+ * a row with no Parcel ID or Instrument Number (never grouped, never shown),
+ * and a sale whose roll is not on the live assessment roll (d4mq-wa44) —
+ * still on the grid, but with no parcel to draw or assessment to compare.
+ * Manitoba's own buckets (blank or unrecognised municipality, roll not in
+ * Roll_Entry) do not arise here. Held in the DOM only; an empty list hides it.
+ */
+function renderUnmatchedPanel(list) {
+  const $panel = document.getElementById('unmatched-panel');
+  const $summary = $panel?.querySelector('.unmatched-summary');
+  const $body = $panel?.querySelector('.unmatched-table tbody');
+  const $download = document.getElementById('unmatched-download');
+  if (!$panel || !$summary || !$body || !$download) return;
+  if (!list || !list.length) {
+    $panel.hidden = true;
+    $body.textContent = '';
+    return;
+  }
+  $summary.textContent = `${list.length} unmatched sale record${list.length === 1 ? '' : 's'} — click to expand`;
+  $body.textContent = '';
+  for (const u of list) {
+    const tr = document.createElement('tr');
+    for (const v of [u.roll, u.instrument, u.saleDate, u.price, u.address, u.reason]) {
+      const td = document.createElement('td');
+      td.textContent = v ?? '';
+      tr.appendChild(td);
+    }
+    $body.appendChild(tr);
+  }
+  $panel.hidden = false;
+  $download.onclick = () => downloadUnmatchedCsv(list);
+}
+
+function downloadUnmatchedCsv(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  const lines = [['Roll Number', 'Instrument Number', 'Sale Date', 'Sold Price', 'Address', 'Reason'].map(csvCell).join(',')];
+  for (const u of list) lines.push([u.roll, u.instrument, u.saleDate, u.price, u.address, u.reason].map(csvCell).join(','));
+  downloadLocationBlob(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }),
+    `winnipeg-unmatched-sales-${nowStamp()}.csv`);
+}
+
+/** The drawer's rows for the sales just built: the dropped CSV rows, then
+ *  the sales whose roll has no live record. */
+function unmatchedSaleRecords(finalFeatures) {
+  const out = [...(salesData?.droppedRows || [])];
+  for (const f of finalFeatures || []) {
+    const p = f.properties || {};
+    if (!p._noLiveMatch) continue;
+    out.push({
+      roll: p._saleRoll || p.roll_number || '',
+      instrument: p._saleInstrument || '',
+      saleDate: p._saleDate || '',
+      price: p._salePrice != null ? String(p._salePrice) : '',
+      address: [p._saleStreetNumber, p._saleStreetName].filter(Boolean).join(' '),
+      reason: 'Roll not on the live assessment roll (d4mq-wa44): no parcel to map, no assessment to compare',
+    });
+  }
+  return out;
 }
 
 // Counts behind the "· X of Y shown (area filter)" clause setCount appends.
@@ -1960,6 +2262,8 @@ async function runSearch() {
   // the next search would hide rows the user never looked at. Not
   // persisted anywhere, so this is the whole reset.
   deselectedRowKeys = new Set();
+  // The unmatched-sales drawer describes a sales CSV, not this search.
+  renderUnmatchedPanel([]);
   // Entry order for "Number parcels": the Roll # chips, as entered. An
   // address / legal search leaves this null, which hides the checkbox.
   propertyRollOrder = buildEnteredRollOrder($roll.value);
@@ -4782,6 +5086,11 @@ function renderTable(rows) {
       const box = tr.querySelector('input.row-select');
       if (box) box.checked = false;
     }
+    // The comp star and the exclusion reason, from their stores.
+    const star = tr.querySelector('button.comp-star');
+    if (star) paintStar(star);
+    const selBox = tr.querySelector('input.row-select');
+    if (selBox) paintSelectBox(selBox);
     frag.appendChild(tr);
   }
   $tbody.appendChild(frag);
@@ -4869,6 +5178,12 @@ function wireRowSelection() {
     if (box.checked) deselectedRowKeys.delete(key);
     else deselectedRowKeys.add(key);
     box.closest('tr')?.classList.toggle('deselected', !box.checked);
+    paintSelectBox(box);
+    // An untick on the Sales tab asks why (optional); the reason travels
+    // with the comp tags to the charts page, the work file and a job file.
+    if (!box.checked && box.dataset.compKey && document.body.classList.contains('sales-mode')) {
+      openReasonPrompt(box, box.dataset.compKey);
+    }
     applySelectionEverywhere();
     syncSelectAllBox();
   });
@@ -8960,6 +9275,7 @@ async function runSalesAnalysis() {
   )).length;
   const rows = finalFeatures.map((f) => ({ assess: f, survey: null }));
   const unmatched = rows.filter((r) => r.assess.properties._noLiveMatch).length;
+  renderUnmatchedPanel(unmatchedSaleRecords(finalFeatures));
   // Counted off the SHOWN rows rather than liveByRoll, which spans the
   // whole pre-class-filter set — subtracting it once the class filter
   // has narrowed things would understate (and could go negative).

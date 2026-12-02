@@ -1286,6 +1286,24 @@
           </div>
 
           <span id="sales-count" class="count"></span>
+          <!-- Unmatched-sales drawer (ported from the Manitoba app,
+               2026-12-02): every CSV sale that did not reach the analysis
+               whole, with the reason. Filled by main.js renderUnmatchedPanel;
+               hidden while empty. -->
+          <details id="unmatched-panel" class="unmatched-panel" hidden>
+            <summary class="unmatched-summary"></summary>
+            <div class="unmatched-actions">
+              <button id="unmatched-download" type="button" class="secondary">Download Unmatched CSV</button>
+            </div>
+            <div class="unmatched-table-wrap">
+              <table class="unmatched-table">
+                <thead>
+                  <tr><th>Roll #</th><th>Instrument</th><th>Sale Date</th><th>Price</th><th>Address</th><th>Reason</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
         </section><!-- /tab-panel-sales -->
 
         <!-- Phone only: lib/phoneMode.js moves #results-wrap (the

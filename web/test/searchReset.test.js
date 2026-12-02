@@ -111,6 +111,10 @@ const PER_RESULT = [
 // State that SURVIVES a search on purpose. Listed with the reason, so the
 // decision is recorded rather than rediscovered.
 const PERSISTENT = {
+  compTags: 'the comp numbers and Land Sets, keyed by instrument and kept in localStorage with the charts page; a search does not end a job',
+  exclReasons: 'exclusion reasons by instrument, in localStorage like compTags; they describe sales, not one result set',
+  tagMenu: 'the open Land Set menu, if any: a transient popover closed by its own handlers',
+  reasonPrompt: 'the open exclusion-reason popover, if any: transient, closed by its own handlers',
   numberingOn: 'a display preference that should carry across searches',
   numberingEntryOrder: 'travels with numberingOn',
   pinOn: 'the one-parcel Locator choice (Shape or Pin), a display preference like numberingOn',
