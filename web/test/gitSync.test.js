@@ -4,8 +4,9 @@
 // WHY THIS EXISTS. A plain push from a working copy that is behind origin (a
 // PR merged on GitHub since the last pull) is rejected, and the deploy does
 // not happen -- the Manitoba parcel search hit exactly that on 2026-11-29.
-// The publish scripts below now call Sync-GitBeforePush (r/lib_git.ps1) before
-// each push; this checks a new push is not added without it.
+// The publish scripts below push through Push-GitWithRetry (r/lib_git.ps1),
+// which rebases onto origin first and, if origin moves between that and the
+// push, rebases again and retries; this checks no bare `git push` comes back.
 // rebuild_tiles.ps1 and publish_survey_tiles.ps1 have their own pull --rebase
 // retry loops and are not covered here.
 //
@@ -46,7 +47,7 @@ function stripPsComments(text) {
 
 const SCRIPTS = ['r/publish_historical_tiles.ps1', 'r/refresh_assets.ps1'];
 const PUSH = /&\s*git\b[^\n]*\spush\b/g;
-const SYNC = /Sync-GitBeforePush\s+\$/g;
+const RETRY_PUSH = /Push-GitWithRetry\s+\$/g;
 
 for (const name of SCRIPTS) {
   const src = stripPsComments(fs.readFileSync(path.join(repo, name), 'utf8'));
@@ -56,17 +57,13 @@ for (const name of SCRIPTS) {
       `${name} must dot-source the shared sync helper`);
   });
 
-  test(`${name}: every push is preceded by a sync`, () => {
-    const pushes = [...src.matchAll(PUSH)].map((m) => m.index);
-    const syncs = [...src.matchAll(SYNC)].map((m) => m.index);
-    assert.ok(pushes.length >= 1, `${name}: found no git push -- has the push moved?`);
-    let prev = -1;
-    for (const at of pushes) {
-      const line = src.slice(0, at).split('\n').length;
-      assert.ok(syncs.some((s) => s > prev && s < at),
-        `${name}:${line} pushes with no Sync-GitBeforePush since the previous push`);
-      prev = at;
+  test(`${name}: every push goes through Push-GitWithRetry`, () => {
+    for (const m of src.matchAll(PUSH)) {
+      const line = src.slice(0, m.index).split('\n').length;
+      assert.fail(`${name}:${line} is a bare git push -- use Push-GitWithRetry so it syncs and retries`);
     }
+    assert.equal([...src.matchAll(RETRY_PUSH)].length, 1,
+      `${name}: expected one Push-GitWithRetry call -- has the push moved?`);
   });
 }
 
