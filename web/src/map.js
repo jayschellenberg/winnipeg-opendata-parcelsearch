@@ -43,7 +43,7 @@ import { categoryColorExpression, noticePopupParts } from './lib/publicNoticesLa
 import { redevColorExpression, redevPopupParts } from './lib/redevelopmentPermits.js';
 import { flowPopupParts, bearingNear } from './lib/trafficFlowMap.js';
 import { newPlanPopupParts, windowColorExpression } from './lib/newPlans.js';
-import { CONDO_YEAR_STOPS, newCondoLines } from './lib/newCondos.js';
+import { CONDO_YEAR_STOPS, newCondoLines, newCondoNote } from './lib/newCondos.js';
 
 /**
  * True when a map TOOL already owns this click, so the layer handlers —
@@ -2333,16 +2333,19 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         },
       });
 
-      // New Condo Apartments (lib/newCondos.js, public/new-condos.geojson):
-      // one dot per condo apartment building whose units the assessor dates
-      // to 2016 or later. Size = unit count; colour = year built.
+      // New Condos (lib/newCondos.js, public/new-condos.geojson): one dot
+      // per condo parcel whose units the assessor dates to 2016 or later.
+      // Size = unit count; hue = apartments (blue) or row-house condos
+      // (orange); shade = year built.
       map.addSource('new-condos', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({
         id: 'new-condos-point', type: 'circle', source: 'new-condos',
         layout: { visibility: 'none' },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['get', 'units'], 3, 5, 50, 8, 200, 13],
-          'circle-color': ['interpolate', ['linear'], ['get', 'year'], ...CONDO_YEAR_STOPS.flat()],
+          'circle-color': ['case', ['==', ['get', 'kind'], 'townhouse'],
+            ['interpolate', ['linear'], ['get', 'year'], ...CONDO_YEAR_STOPS.townhouse.flat()],
+            ['interpolate', ['linear'], ['get', 'year'], ...CONDO_YEAR_STOPS.apartment.flat()]],
           'circle-stroke-color': '#ffffff',
           'circle-stroke-width': 1.5,
           'circle-opacity': 0.92,
@@ -2919,7 +2922,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
       }
 
-      // New Condo Apartments: click a building for its year and unit count.
+      // New Condos: click a development for its type, year and unit count.
       const newCondoPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
       onLayerClick(map, 'new-condos-point', (e) => {
         if (map.getLayoutProperty('new-condos-point', 'visibility') !== 'visible') return;
@@ -4488,20 +4491,28 @@ export function setNewPlansVisible(map, visible) {
   for (const id of NEW_PLAN_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
 }
 
-/** Push the New Condo Apartments buildings. */
+/** Push the New Condos developments. */
 export function setNewCondosData(map, fc) {
   map.getSource('new-condos')?.setData(fc);
 }
 
-/** Toggle the New Condo Apartments layer. */
+/** Toggle the New Condos layer. */
 export function setNewCondosVisible(map, visible) {
   if (map.getLayer('new-condos-point')) map.setLayoutProperty('new-condos-point', 'visibility', visible ? 'visible' : 'none');
 }
 
+/** Show 'all', or only 'apartment' or 'townhouse' developments. */
+export function setNewCondosKind(map, kind) {
+  if (!map.getLayer('new-condos-point')) return;
+  map.setFilter('new-condos-point', kind === 'apartment' || kind === 'townhouse' ? ['==', ['get', 'kind'], kind] : null);
+}
+
 function newCondoHtml(p) {
   const rows = newCondoLines(p).map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`);
+  const note = newCondoNote(p);
   return `<div style="max-width:300px;line-height:1.4"><strong>${escapeHtml(p.address)}</strong><br>${rows.join('<br>')}`
-    + '<br><span style="color:#666">Condo apartment units, dated by the assessor\'s year built.</span></div>';
+    + (note ? `<br><span style="color:#92400e">${escapeHtml(note)}</span>` : '')
+    + '<br><span style="color:#666">Type is the City\'s use code; year is the assessor\'s year built.</span></div>';
 }
 
 function newPlanHtml(p) {

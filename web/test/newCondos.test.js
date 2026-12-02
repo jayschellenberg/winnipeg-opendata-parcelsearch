@@ -1,10 +1,11 @@
-// Tests for lib/newCondos.js (the New Condo Apartments overlay) and its
-// wiring. Synthetic addresses and rolls only.
+// Tests for lib/newCondos.js (the New Condos overlay: apartments and
+// row-house condos) and its wiring. Synthetic addresses and rolls only.
 // Run: cd web && node test/newCondos.test.js
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildingAddress, groupCondoBuildings, newCondoLines, NEW_CONDO_SINCE, MIN_UNITS,
+  buildingAddress, condoKind, developmentLabel, groupCondoDevelopments, newCondoLines, newCondoNote,
+  NEW_CONDO_SINCE, MIN_UNITS,
 } from '../src/lib/newCondos.js';
 
 let passed = 0;
@@ -18,8 +19,10 @@ const mainJs = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const mapJs = readFileSync(new URL('../src/map.js', import.meta.url), 'utf8');
 const gitignore = readFileSync(new URL('../../.gitignore', import.meta.url), 'utf8');
 
-const unit = (roll, addr, year, lat = 49.9, lon = -97.1, sf = 900) => ({
-  roll_number: roll, full_address: addr, year_built: String(year),
+const APT = 'CNAPT - CONDO APARTMENT';
+const ROW = 'CNRES - CONDO RESIDENTIAL';
+const unit = (roll, addr, year, { code = APT, gisid = '1', lat = 49.9, lon = -97.1, sf = 900 } = {}) => ({
+  roll_number: roll, full_address: addr, property_use_code: code, gisid, year_built: String(year),
   centroid_lat: String(lat), centroid_lon: String(lon), total_living_area: String(sf),
 });
 
@@ -35,61 +38,95 @@ test('the unit prefix comes off; the civic number stays', () => {
   assert.equal(buildingAddress(''), '');
 });
 
-test('units group into one building at their mean centroid', () => {
+test('the kind is the assessor\'s use code', () => {
+  assert.equal(condoKind(APT), 'apartment');
+  assert.equal(condoKind(ROW), 'townhouse');
+  assert.equal(condoKind('CNCMP - CONDO COMMERCIAL'), '');
+  assert.equal(condoKind(''), '');
+});
+
+test('development label: shared address, number range, or street count', () => {
+  assert.equal(developmentLabel(['99 TEST STREET', '99 TEST STREET']), '99 TEST STREET');
+  assert.equal(developmentLabel(['117 TEST CRESCENT', '101 TEST CRESCENT', '105 TEST CRESCENT']), '101–117 TEST CRESCENT');
+  assert.equal(developmentLabel(['1 A STREET', '3 A STREET', '2 B STREET']), 'A STREET and 1 other street');
+  assert.equal(developmentLabel(['', '']), '');
+});
+
+test('units group by condo parcel, one development per parcel and kind', () => {
   const rows = [
-    unit('90000000001', '101-1 TEST STREET', 2020, 49.9, -97.1, 800),
-    unit('90000000002', '102-1 TEST STREET', 2020, 49.9, -97.1, 1000),
-    unit('90000000003', '103-1 TEST STREET', 2021, 49.9, -97.1, 1200),
-    unit('90000000004', '201-9 TEST AVENUE', 2017, 49.8, -97.2),
-    unit('90000000005', '202-9 TEST AVENUE', 2017, 49.8, -97.2),
+    unit('90000000001', '101-1 TEST STREET', 2020, { gisid: 'P1', sf: 800 }),
+    unit('90000000002', '102-1 TEST STREET', 2020, { gisid: 'P1', sf: 1000 }),
+    unit('90000000003', '201-1 TEST STREET', 2021, { gisid: 'P1', sf: 1200 }),
+    // Same civic address, another building on its own parcel.
+    unit('90000000004', '101-1 TEST STREET', 2022, { gisid: 'P2', lat: 49.8, lon: -97.2 }),
+    unit('90000000005', '102-1 TEST STREET', 2022, { gisid: 'P2', lat: 49.8, lon: -97.2 }),
+    unit('90000000006', '103-1 TEST STREET', 2022, { gisid: 'P2', lat: 49.8, lon: -97.2 }),
+    // Row-house condos: each with its own civic address, one shared parcel.
+    unit('90000000011', '101 TEST CRESCENT', 2019, { code: ROW, gisid: 'P3' }),
+    unit('90000000012', '103 TEST CRESCENT', 2019, { code: ROW, gisid: 'P3' }),
+    unit('90000000013', '105 TEST CRESCENT', 2019, { code: ROW, gisid: 'P3' }),
   ];
-  const fs = groupCondoBuildings(rows);
-  assert.equal(fs.length, 1, `buildings under ${MIN_UNITS} units are dropped`);
-  const p = fs[0].properties;
-  assert.deepEqual(fs[0].geometry.coordinates, [-97.1, 49.9]);
-  assert.equal(p.address, '1 TEST STREET');
-  assert.equal(p.units, 3);
-  assert.equal(p.year, 2020, 'the year most units carry');
-  assert.equal(p.year_min, 2020);
-  assert.equal(p.year_max, 2021);
-  assert.equal(p.median_sf, 1000);
+  const fs = groupCondoDevelopments(rows);
+  assert.equal(fs.length, 3);
+  const [row, a1, a2] = fs;
+  assert.equal(row.properties.kind, 'townhouse');
+  assert.equal(row.properties.address, '101–105 TEST CRESCENT');
+  assert.equal(row.properties.low_numbers, undefined, 'only apartments carry the numbering note');
+  assert.equal(a1.properties.kind, 'apartment');
+  assert.equal(a1.properties.address, '1 TEST STREET');
+  assert.equal(a1.properties.units, 3);
+  assert.equal(a1.properties.year, 2020, 'the year most units carry');
+  assert.equal(a1.properties.year_max, 2021);
+  assert.equal(a1.properties.median_sf, 1000);
+  assert.deepEqual(a1.geometry.coordinates, [-97.1, 49.9]);
+  assert.equal(a2.properties.year, 2022, 'the second building at the same address is its own point');
+  assert.deepEqual(a2.geometry.coordinates, [-97.2, 49.8]);
 });
 
-test('old, undated, unplaced and repeated units are left out', () => {
+test('apartments numbered 1, 2, 3 are flagged, not relabelled', () => {
+  const rows = [1, 2, 3, 4].map((n) => unit(`9000000002${n}`, `${n}-50 TEST AVENUE`, 2018, { gisid: 'P4' }));
+  const [f] = groupCondoDevelopments(rows);
+  assert.equal(f.properties.kind, 'apartment');
+  assert.equal(f.properties.low_numbers, 1);
+  assert.match(newCondoNote(f.properties), /stacked townhouses/);
+  assert.equal(newCondoNote({ kind: 'apartment' }), '');
+});
+
+test('old, undated, unplaced, other-code and repeated units are left out', () => {
   const rows = [
-    unit('90000000011', '1-5 TEST LANE', NEW_CONDO_SINCE - 1),
-    unit('90000000012', '2-5 TEST LANE', NEW_CONDO_SINCE),
-    unit('90000000013', '3-5 TEST LANE', NEW_CONDO_SINCE),
-    unit('90000000013', '3-5 TEST LANE', NEW_CONDO_SINCE),
-    { ...unit('90000000014', '4-5 TEST LANE', NEW_CONDO_SINCE), year_built: '' },
-    { ...unit('90000000015', '5-5 TEST LANE', NEW_CONDO_SINCE), centroid_lat: '' },
+    unit('90000000031', '1-5 TEST LANE', NEW_CONDO_SINCE - 1, { gisid: 'P5' }),
+    unit('90000000032', '2-5 TEST LANE', NEW_CONDO_SINCE, { gisid: 'P5' }),
+    unit('90000000033', '3-5 TEST LANE', NEW_CONDO_SINCE, { gisid: 'P5' }),
+    unit('90000000033', '3-5 TEST LANE', NEW_CONDO_SINCE, { gisid: 'P5' }),
+    { ...unit('90000000034', '4-5 TEST LANE', NEW_CONDO_SINCE, { gisid: 'P5' }), year_built: '' },
+    { ...unit('90000000035', '5-5 TEST LANE', NEW_CONDO_SINCE, { gisid: 'P5' }), centroid_lat: '' },
+    unit('90000000036', '6-5 TEST LANE', NEW_CONDO_SINCE, { gisid: 'P5', code: 'CNCMP - CONDO COMMERCIAL' }),
   ];
-  assert.equal(groupCondoBuildings(rows).length, 0, 'only two good units remain');
-  assert.equal(groupCondoBuildings(rows, { minUnits: 2 })[0].properties.units, 2);
+  assert.equal(groupCondoDevelopments(rows).length, 0, `two good units, under ${MIN_UNITS}`);
+  assert.equal(groupCondoDevelopments(rows, { minUnits: 2 })[0].properties.units, 2);
 });
 
-test('output is sorted by year then address (stable builds)', () => {
-  const rows = [];
-  for (const [a, y] of [['B', 2022], ['A', 2022], ['C', 2018]]) {
-    for (let i = 1; i <= 3; i++) rows.push(unit(`9${a.charCodeAt(0)}${i}`, `${i}-1 ${a} STREET`, y));
-  }
-  assert.deepEqual(groupCondoBuildings(rows).map((f) => f.properties.address), ['1 C STREET', '1 A STREET', '1 B STREET']);
+test('a unit with no parcel id falls back to its building address', () => {
+  const rows = [1, 2, 3].map((n) => unit(`9000000004${n}`, `${n}01-7 TEST WAY`, 2017, { gisid: '' }));
+  assert.equal(groupCondoDevelopments(rows)[0].properties.units, 3);
 });
 
-test('popup lines say the year span only when units differ', () => {
-  assert.deepEqual(newCondoLines({ year: 2020, year_min: 2020, year_max: 2020, units: 40, median_sf: 950 }),
-    [['Built', '2020'], ['Condo units', '40'], ['Median unit', '950 sf']]);
-  assert.equal(newCondoLines({ year: 2020, year_min: 2019, year_max: 2021, units: 5 })[0][1], '2020 (units dated 2019–2021)');
+test('popup lines name the type and say the year span only when units differ', () => {
+  assert.deepEqual(newCondoLines({ kind: 'townhouse', year: 2020, year_min: 2020, year_max: 2020, units: 40, median_sf: 950 }),
+    [['Type', 'Row-house condos (townhouses)'], ['Built', '2020'], ['Units', '40'], ['Median unit', '950 sf']]);
+  assert.equal(newCondoLines({ kind: 'apartment', year: 2020, year_min: 2019, year_max: 2021, units: 5 })[1][1], '2020 (units dated 2019–2021)');
 });
 
 console.log('newCondos wiring');
 
-test('toggle, layers, legend and data file are wired', () => {
+test('toggle, kind filter, layers, legend and data file are wired', () => {
   assert.match(html, /<button id="new-condos-toggle"[^>]*data-layer-set="planning"/);
+  assert.ok(html.includes('id="new-condos-kind"'));
   assert.ok(html.includes('id="new-condos-legend"'));
   assert.ok(mainJs.includes("fetch('/new-condos.geojson'"));
   assert.ok(/export function setNewCondosData\(/.test(mapJs));
   assert.ok(/export function setNewCondosVisible\(/.test(mapJs));
+  assert.ok(/export function setNewCondosKind\(/.test(mapJs));
   assert.ok(gitignore.includes('!web/public/new-condos.geojson'), 'the data file is not ignored');
 });
 

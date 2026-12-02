@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: try the second-pass Manitoba ports (comp workflow, charts extras, Water tab, Save/Open job) and the New Condo Apartments layer on a real job; merged and pushed to main 2026-12-02 | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: try the second-pass Manitoba ports (comp workflow, charts extras, Water tab, Save/Open job) and the New Condos layer on a real job; merged and pushed to main 2026-12-02, New Condos rebuilt with townhouses (local, not pushed) | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -245,8 +245,8 @@ already scrolls the table to its row).
   keys still name sales (roll, instrument, date), so keep job files as
   privately as a CSV export. `lib/jobFile.js`, `lib/recentJobs.js` (tested).
 
-**Stopped: New Multi-Family and New Condos.** Checked against the City's
-data on 2026-12-02 and not built, because it cannot be done honestly:
+**Stopped: New Multi-Family.** Checked against the City's data on
+2026-12-02 and not built, because it cannot be done honestly:
 
 - Manitoba finds new multi-family from 20 years of assessed building value.
   Winnipeg publishes no land / building split and no value history, and the
@@ -256,29 +256,35 @@ data on 2026-12-02 and not built, because it cannot be done honestly:
   `year_built` would be a better signal, but rental apartments (RESAP, 1,902
   rolls), RESMB and CNCMP carry it on no roll at all, and rental apartments
   are what this layer is mostly for.
-- Condo units do carry `year_built` (every CNAPT and CNRES roll), and
-  apartment condos group cleanly by building address. Row-house condos
-  (CNRES, 1,607 units since 2016) each have their own civic address, with no
-  building type and no condo plan number in the City's data, so grouping
-  them into developments needs the street-and-proximity guess Manitoba
-  measured at 36 to 62% precision and rejected.
 
 A New Multi-Family layer could come from the City's building-permit
 records instead of the roll; not built.
 
-**Built instead: New Condo Apartments** (Planning → **New Condo Apts**,
-2026-12-02). One dot per condominium apartment building whose units the
-assessor dates to 2016 or later: CNAPT unit rolls from Assessment Parcels
-(`d4mq-wa44`), grouped by the building's civic address (the unit prefix
-stripped, the same rule as `r/lib_dwelling_units.R`), buildings of 3+ units.
-Dot size is the unit count, colour the year most units carry; the popup
-gives the address, year (and the span when units differ), unit count and
-median unit size. The first build grouped 3,150 of 3,152 unit rolls into 69
-buildings. Left out, and said so on the button: rental apartments (no year
-built on the roll) and row-house condos (no building to group by). Built
-offline by `scripts/build-new-condos.mjs` (`npm run refresh:new-condos`)
-into `public/new-condos.geojson`, rebuilt by the quarterly asset refresh;
-not in the URL state. `lib/newCondos.js` (tested).
+**New Condos, built differently** (Planning → **New Condos**, 2026-12-02).
+Manitoba's layer reads the value history; Winnipeg's uses the assessor's
+`year_built`, which every condo unit roll carries. One dot per condominium
+development whose units are dated 2016 or later: CNAPT (condo apartment)
+and CNRES (condo residential: row-house and bare-land) unit rolls from
+Assessment Parcels (`d4mq-wa44`), grouped by the condo corporation's shared
+parcel (`gisid`), 3+ units. Grouping by parcel is exact: every unit of a
+development sits on it, including row-house units that each have their own
+civic address (an earlier note here said those could not be grouped; that
+was wrong). It also splits two buildings that share one civic address.
+
+Apartments are blue and row-house condos (townhouses) orange, by the City's
+own use code, with a Type picker to show one or both; darker is newer and
+size is the unit count. The popup gives the address (or the number range
+when each unit has its own), type, year (and the span when units differ),
+unit count and median unit size. Apartment sites whose units are numbered
+1, 2, 3 rather than by floor may be stacked townhouses or small walk-ups;
+they stay apartments, as the City codes them, and their popup says so.
+The 2026-12-02 build: 4,759 unit rolls, 61 apartment developments (3,150
+units, 14 with the numbering note) and 49 townhouse developments (1,599
+units). Rental apartments are not included (no `year_built` on their
+rolls). Built offline by `scripts/build-new-condos.mjs`
+(`npm run refresh:new-condos`) into `public/new-condos.geojson`, rebuilt by
+the quarterly asset refresh; not in the URL state. `lib/newCondos.js`
+(tested).
 
 ## Address aliases
 
@@ -967,7 +973,7 @@ principal back and says loudly which one it got.
 |---|---|---|---|
 | `WpgParcelTilesMonthly` | 2nd of each month, 03:00 | `parcels.pmtiles` — the Show All Parcels / Dwelling Units overlays. Fetches d4mq-wa44 live, tiles via WSL tippecanoe, publishes the release asset, commits the checksum, auto-deploys. Then `wpg-survey-parcels.pmtiles` (All Survey Parcels), on even months the historical per-snapshot archives, and the District Planners / Transit Walkshed GeoJSON from the legacy Property Map (planner names change). | No |
 | `WpgOpenDataSemiAnnualDownload` | Jun 1 + Dec 1, 03:00 | Downloads the `r/wpg_datasets.R` layers into the WpgSnapshots archive. | **Yes** — the only job that does |
-| `WpgAssetRefreshQuarterly` | Jan/Apr/Jul/Oct 1, 03:30 | Transit + neighbourhood GeoJSON, the legacy-map layers, the infill-area trace, the DMIS zoning-amendment index (`zoning-amendments.json`) New Plans (`new-plans.geojson`) and New Condo Apartments (`new-condos.geojson`); runs the staleness heartbeats. | No; New Plans carries its own first-seen windows forward |
+| `WpgAssetRefreshQuarterly` | Jan/Apr/Jul/Oct 1, 03:30 | Transit + neighbourhood GeoJSON, the legacy-map layers, the infill-area trace, the DMIS zoning-amendment index (`zoning-amendments.json`), New Plans (`new-plans.geojson`) and New Condos (`new-condos.geojson`); runs the staleness heartbeats. | No; New Plans carries its own first-seen windows forward |
 
 Tiles refresh on their own faster cadence than the snapshot archive on
 purpose: the overlay should track the current roll, while history stays

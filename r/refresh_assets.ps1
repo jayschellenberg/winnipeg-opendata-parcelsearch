@@ -372,7 +372,7 @@ Log 'npm run refresh:new-plans'
 & npm --prefix (Join-Path $repo 'web') run refresh:new-plans *>> $log 2>&1
 if ($LASTEXITCODE -ne 0) { Log "new plans rebuild failed (exit $LASTEXITCODE) - keeping the previous file (non-fatal)" }
 
-# New Condo Apartments: CNAPT unit rolls dated 2016+, grouped by building.
+# New Condos: CNAPT / CNRES condo unit rolls dated 2016+, grouped by condo parcel.
 # Non-fatal: an Open Data outage keeps the previous file.
 Log 'npm run refresh:new-condos'
 & npm --prefix (Join-Path $repo 'web') run refresh:new-condos *>> $log 2>&1

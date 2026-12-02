@@ -137,7 +137,7 @@ import {
   setZoningAmendments, setZoningChangesVisible,
   setPublicNoticesData, setPublicNoticesVisible,
   setRedevPermitsData, setRedevPermitsVisible, setRedevAreaData, setFlowHistoryProvider,
-  setNewPlansData, setNewPlansVisible, setNewCondosData, setNewCondosVisible,
+  setNewPlansData, setNewPlansVisible, setNewCondosData, setNewCondosVisible, setNewCondosKind,
   setClusterSelection, wireClusterPicker,
 } from './map.js';
 import {
@@ -302,6 +302,7 @@ const $publicNoticesParcelsMin = document.getElementById('public-notices-parcels
 const $publicNoticesParcelsMax = document.getElementById('public-notices-parcels-max');
 const $newPlansToggle       = document.getElementById('new-plans-toggle');
 const $newCondosToggle      = document.getElementById('new-condos-toggle');
+const $newCondosKind        = document.getElementById('new-condos-kind');
 const $newPlansLotsMin      = document.getElementById('new-plans-lots-min');
 const $newPlansLotsMax      = document.getElementById('new-plans-lots-max');
 const $newPlansYears        = document.getElementById('new-plans-years');
@@ -1206,6 +1207,7 @@ if ($publicNoticesSource) $publicNoticesSource.addEventListener('change', onPubl
 for (const el of [$publicNoticesParcelsMin, $publicNoticesParcelsMax]) if (el) el.addEventListener('change', onPublicNoticesParcelsChange);
 if ($newPlansToggle) $newPlansToggle.addEventListener('click', toggleNewPlans);
 if ($newCondosToggle) $newCondosToggle.addEventListener('click', toggleNewCondos);
+if ($newCondosKind) $newCondosKind.addEventListener('change', () => setNewCondosKind(map, $newCondosKind.value));
 if ($redevToggle) $redevToggle.addEventListener('click', toggleRedev);
 for (const el of [$redevYears, $redevHomes]) if (el) el.addEventListener('change', () => { queueUrlWrite(); refreshRedev(); });
 for (const el of [$newPlansLotsMin, $newPlansLotsMax]) if (el) el.addEventListener('change', onNewPlansLotsChange);
@@ -3238,10 +3240,11 @@ async function toggleNewPlans() {
   if (newPlansLoaded) applyNewPlansData(); else renderNewPlansLegend(null);
 }
 
-// New Condo Apartments (lib/newCondos.js): condo apartment buildings whose
-// units the assessor dates to 2016 or later, from the static
-// public/new-condos.geojson built by scripts/build-new-condos.mjs. Fetched
-// on first toggle. Not in the URL state.
+// New Condos (lib/newCondos.js): condo developments whose units the
+// assessor dates to 2016 or later, apartments and row-house condos apart,
+// from the static public/new-condos.geojson built by
+// scripts/build-new-condos.mjs. Fetched on first toggle. Not in the URL
+// state.
 async function toggleNewCondos() {
   newCondosEnabled = !newCondosEnabled;
   $newCondosToggle.setAttribute('aria-pressed', String(newCondosEnabled));
@@ -3256,9 +3259,10 @@ async function toggleNewCondos() {
     const res = await fetch('/new-condos.geojson', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`new-condos.geojson: ${res.status}`);
     setNewCondosData(map, await res.json());
+    setNewCondosKind(map, $newCondosKind?.value || 'all');
     newCondosLoaded = true;
   } catch (err) {
-    console.warn('New Condo Apartments failed to load', err);
+    console.warn('New Condos failed to load', err);
     newCondosEnabled = false;
     $newCondosToggle.classList.remove('active');
     $newCondosToggle.setAttribute('aria-pressed', 'false');
@@ -3266,7 +3270,7 @@ async function toggleNewCondos() {
     if ($legend) $legend.hidden = true;
   } finally {
     $newCondosToggle.disabled = false;
-    $newCondosToggle.textContent = 'New Condo Apts';
+    $newCondosToggle.textContent = 'New Condos';
   }
 }
 
