@@ -1,4 +1,4 @@
-# lib_git.tests.ps1 -- behaviour tests for Sync-GitBeforePush.
+# lib_git.tests.ps1 -- behaviour tests for Sync-GitBeforePush and Push-GitWithRetry.
 #
 # Each case builds a throwaway bare "origin" and two clones under %TEMP%: the
 # job's working copy, and a second clone standing in for a PR merged on GitHub.
@@ -119,6 +119,77 @@ Test-Case 'works under a caller with ErrorActionPreference Stop' {
   # (wrapperLogging.test.js scans for that literal).
   $r = & { $ErrorActionPreference = [System.Management.Automation.ActionPreference]::Stop; Sync-GitBeforePush $fx.Job }
   Assert $r.Ok "expected Ok, got: $($r.Reason)"
+}
+
+Write-Host 'Push-GitWithRetry'
+
+# Simulates a PR merged on GitHub DURING the job's push: a pre-push hook in the
+# job clone pushes a commit from the other clone, so origin moves after the job
+# fetched and its push is rejected. Races $times pushes, then lets them through.
+function Set-RaceHook($fx, [int]$times) {
+  $count = Join-Path (Split-Path $fx.Job) 'races'
+  Set-Content $count $times
+  $c = $count -replace '\\', '/'; $o = $fx.Other -replace '\\', '/'
+  $hook = @(
+    '#!/bin/sh',
+    'unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX',
+    "n=`$(cat '$c')",
+    '[ "$n" -gt 0 ] || exit 0',
+    "echo `$((n-1)) > '$c'",
+    "echo race`$n >> '$o/other.txt'",
+    "git -C '$o' commit -q -am `"PR merge during push `$n`" && git -C '$o' push -q origin main",
+    'exit 0'
+  ) -join "`n"
+  [System.IO.File]::WriteAllText((Join-Path $fx.Job '.git\hooks\pre-push'), "$hook`n")
+}
+
+Test-Case 'origin ahead: synced and pushed on the first try' {
+  $fx = New-Fixture 'retry-ahead'; Merge-OnGitHub $fx 'other.txt' 'merged on GitHub'; Commit-Job $fx
+  $r = Push-GitWithRetry $fx.Job -DelaySeconds 0
+  Assert $r.Ok "expected Ok, got: $($r.Reason)"
+  Assert ($r.Reason -notmatch 'attempt') "should not have retried: $($r.Reason)"
+  Assert ((Origin-Log $fx) -eq 're-pin / PR merge (other.txt) / init') "origin: $(Origin-Log $fx)"
+}
+
+Test-Case 'origin moves during the push: rejected once, retried, pushed' {
+  $fx = New-Fixture 'retry-race'; Commit-Job $fx; Set-RaceHook $fx 1
+  $r = Push-GitWithRetry $fx.Job -DelaySeconds 0
+  Assert $r.Ok "expected Ok, got: $($r.Reason)"
+  Assert ($r.Reason -match 'attempt 2 of 3') "reason: $($r.Reason)"
+  Assert ((Origin-Log $fx) -eq 're-pin / PR merge during push 1 / init') "origin: $(Origin-Log $fx)"
+}
+
+Test-Case 'origin keeps moving: gives up after the last attempt, commit kept' {
+  $fx = New-Fixture 'retry-giveup'; Commit-Job $fx; Set-RaceHook $fx 5
+  $r = Push-GitWithRetry $fx.Job -Attempts 2 -DelaySeconds 0
+  Assert (-not $r.Ok) 'expected failure'
+  Assert ($r.Reason -match 'rejected 2 time') "reason: $($r.Reason)"
+  Assert ((& git -C $fx.Job log -1 --format=%s) -eq 're-pin') 'local commit lost'
+  Assert ((Origin-Log $fx) -notmatch 're-pin') "should not have reached origin: $(Origin-Log $fx)"
+}
+
+Test-Case 'rebase conflict: not Ok, nothing pushed, no retry' {
+  $fx = New-Fixture 'retry-conflict'; Merge-OnGitHub $fx 'pin.txt' 'pin=someone-else'; Commit-Job $fx
+  $r = Push-GitWithRetry $fx.Job -DelaySeconds 0
+  Assert (-not $r.Ok) 'expected failure'
+  Assert ($r.Reason -match 'aborted') "reason: $($r.Reason)"
+  Assert ((Origin-Log $fx) -notmatch 're-pin') "should not have reached origin: $(Origin-Log $fx)"
+}
+
+Test-Case 'non-race push failure: not retried' {
+  $fx = New-Fixture 'retry-other'; Commit-Job $fx
+  [System.IO.File]::WriteAllText((Join-Path $fx.Job '.git\hooks\pre-push'), "#!/bin/sh`necho blocked by hook >&2`nexit 1`n")
+  $r = Push-GitWithRetry $fx.Job -DelaySeconds 0
+  Assert (-not $r.Ok) 'expected failure'
+  Assert ($r.Reason -match 'not retried') "reason: $($r.Reason)"
+  Assert (@($r.Output | Where-Object { $_ -match 'retrying' }).Count -eq 0) 'should not have retried'
+}
+
+Test-Case '-Ref main: pushes main by name, as the publish scripts always have' {
+  $fx = New-Fixture 'retry-ref'; Merge-OnGitHub $fx 'other.txt' 'merged on GitHub'; Commit-Job $fx
+  $r = Push-GitWithRetry $fx.Job -Ref main -DelaySeconds 0
+  Assert $r.Ok "expected Ok, got: $($r.Reason)"
+  Assert ((Origin-Log $fx) -eq 're-pin / PR merge (other.txt) / init') "origin: $(Origin-Log $fx)"
 }
 
 Remove-Item -Recurse -Force $base -ErrorAction SilentlyContinue
