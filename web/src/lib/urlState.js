@@ -157,14 +157,21 @@ export const SCHEMA = {
   // New Plans lot-count range; blank (no limit) is not emitted.
   newPlansLotsMin:      { param: 'nl', validate: cleanInt(1, 9999), format: (v) => String(v) },
   newPlansLotsMax:      { param: 'nx', validate: cleanInt(1, 9999), format: (v) => String(v) },
-  // New Plans years-back window (default all, not emitted).
-  newPlansYears:        { param: 'ny', validate: oneOf(['1', '2', '3', '5', '10']), format: (v) => v },
+  // The New development section's shared years-back window (New Plans,
+  // New Condos, Redevelopment Permits). Default 5, not emitted; '5' is still
+  // accepted from links made when the default was all.
+  newPlansYears:        { param: 'ny', validate: oneOf(['1', '2', '3', '5', '10', 'all']), format: (v) => v },
+  // New Condos overlay + its type (default all, not emitted).
+  newCondosToggle:      { param: 'nc', validate: cleanBool, format: formatBool },
+  newCondosKind:        { param: 'ck', validate: oneOf(['apartment', 'townhouse']), format: (v) => v },
 
-  // Redevelopment permits (Reference) + its years-back window (default 5)
+  // Redevelopment permits (New development) + which permits (default all)
   // and new-homes mode (default auto = fade in new subdivisions); defaults
-  // are not emitted.
+  // are not emitted. ry= is the old per-overlay period, read only: main.js
+  // applies it to the shared dropdown when a link has no ny=.
   redevToggle:          { param: 'rd', validate: cleanBool, format: formatBool },
   redevYears:           { param: 'ry', validate: oneOf(['3', '10']), format: (v) => v },
+  redevKind:            { param: 'rk', validate: oneOf(['demo', 'new']), format: (v) => v },
   redevHomes:           { param: 'rh', validate: oneOf(['all', 'hide']), format: (v) => v },
 
   // --- Neighbourhoods mode (1) ---

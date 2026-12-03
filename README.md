@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom, the new Tools and Data top-bar menus) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-03
+Status: Active | Next: try the New development section (one Within dropdown for New Plans, New Condos and Redevelopment Permits; permits Show = demolitions / new construction) on a real job; check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom, the new Tools and Data top-bar menus) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-03
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -14,9 +14,11 @@ zoning, traffic volumes (the City's Traffic Flow Maps for 2008-2024 (nine years)
 default, with each street's history in the popup; or the live count studies; see
 tools/traffic-flow), transit, OurWinnipeg policy areas, contaminated
 sites, neighbourhoods, parcel dimensions, MLS areas, rezoning by-laws and
-notices, newly registered survey plans, and redevelopment permits: new-construction and
-demolition permits over 3, 5 or 10 years with a teardown-rebuild flag and a summary card
-for the subject's neighbourhood cluster and a 1 km ring); browse **historical as-of-date
+notices, and a New development section: newly registered survey plans, new condos, and
+redevelopment permits (City Open Data new-construction and demolition permits, filterable to
+demolitions or new construction, with a teardown-rebuild flag and a summary card for the
+subject's neighbourhood cluster and a 1 km ring), all cut by one shared Within 1/2/3/5/10
+years / All dropdown); browse **historical as-of-date
 parcels** with inferred lineage and size-change highlighting, where Property
 Search answers for the as-of date (rolls since retired are found, rolls created
 since are left out, rows show the snapshot's record); analyse

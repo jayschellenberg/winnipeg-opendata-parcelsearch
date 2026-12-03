@@ -35,8 +35,18 @@
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import { permitAddressKey } from './permitEvidence.js';
 
-export const REDEV_YEAR_OPTIONS = ['3', '5', '10'];
+/**
+ * Period: the New development section's shared Within dropdown (New Plans,
+ * New Condos and this overlay). 'all' means everything loaded: the fetch
+ * reaches back to 1 January ten years ago.
+ */
+export const REDEV_YEAR_OPTIONS = ['1', '2', '3', '5', '10', 'all'];
 export const DEFAULT_REDEV_YEARS = '5';
+const FETCH_YEARS = 10;
+
+/** Which permits: all, demolitions (teardowns included), or new construction (teardowns included). */
+export const REDEV_KINDS = ['all', 'demo', 'new'];
+export const DEFAULT_REDEV_KIND = 'all';
 
 /** New homes in developing neighbourhoods: fade (default), show, hide. */
 export const REDEV_HOME_MODES = ['auto', 'all', 'hide'];
@@ -73,17 +83,31 @@ export function cleanRedevHomes(v) {
   return REDEV_HOME_MODES.includes(s) ? s : DEFAULT_REDEV_HOMES;
 }
 
-/** 'YYYY-MM-DD' `years` before `today`. */
+export function cleanRedevKind(v) {
+  const s = String(v ?? '').trim().toLowerCase();
+  return REDEV_KINDS.includes(s) ? s : DEFAULT_REDEV_KIND;
+}
+
+/** Is a feature of this category in the kind filter? A teardown rebuild is both. */
+export function redevKindMatches(category, kind) {
+  const k = cleanRedevKind(kind);
+  if (k === 'all' || category === 'rebuild') return true;
+  if (k === 'demo') return category === 'demo';
+  return String(category || '').startsWith('new-');
+}
+
+/** 'YYYY-MM-DD' `years` before `today`; 'all' = the start of the fetch. */
 export function redevCutoff(years, today = new Date()) {
-  const y = Number(cleanRedevYears(years));
+  const clean = cleanRedevYears(years);
+  if (clean === 'all') return redevFetchSince(today).slice(0, 10);
+  const y = Number(clean);
   const d = new Date(Date.UTC(today.getFullYear() - y, today.getMonth(), today.getDate()));
   return d.toISOString().slice(0, 10);
 }
 
 /** The fetch reaches back to 1 January ten years ago (a stable cache key). */
 export function redevFetchSince(today = new Date()) {
-  const y = Math.max(...REDEV_YEAR_OPTIONS.map(Number));
-  return `${today.getFullYear() - y}-01-01T00:00:00.000`;
+  return `${today.getFullYear() - FETCH_YEARS}-01-01T00:00:00.000`;
 }
 
 const isoDay = (v) => {
@@ -252,16 +276,20 @@ function feature(pt, properties) {
 }
 
 /**
- * Cut to the period and apply the new-homes mode. Returns copies with a
- * `faded` flag (1 = draw muted) so the source features stay untouched.
+ * Cut to the period, the kind (all / demo / new) and the new-homes mode.
+ * Returns copies with a `faded` flag (1 = draw muted) so the source
+ * features stay untouched. A teardown rebuild passes the period when
+ * either its demolition or its new permit falls inside it.
  */
-export function filterRedev(features, years, homes, today = new Date()) {
+export function filterRedev(features, years, homes, today = new Date(), kind = DEFAULT_REDEV_KIND) {
   const cut = redevCutoff(years, today);
   const mode = cleanRedevHomes(homes);
   const out = [];
   for (const f of features || []) {
     const p = f?.properties;
-    if (!p?.date || p.date < cut) continue;
+    if (!p?.date) continue;
+    if (p.date < cut && !(p.category === 'rebuild' && p.demoDate && p.demoDate >= cut)) continue;
+    if (!redevKindMatches(p.category, kind)) continue;
     if (p.developing && mode === 'hide') continue;
     out.push({ ...f, properties: { ...p, faded: p.developing && mode === 'auto' ? 1 : 0 } });
   }

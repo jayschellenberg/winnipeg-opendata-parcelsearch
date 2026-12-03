@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   buildingAddress, condoKind, developmentLabel, groupCondoDevelopments, newCondoLines, newCondoNote,
-  NEW_CONDO_SINCE, MIN_UNITS,
+  NEW_CONDO_SINCE, MIN_UNITS, condoSinceYear, filterCondosByYears,
 } from '../src/lib/newCondos.js';
 
 let passed = 0;
@@ -115,6 +115,17 @@ test('popup lines name the type and say the year span only when units differ', (
   assert.deepEqual(newCondoLines({ kind: 'townhouse', year: 2020, year_min: 2020, year_max: 2020, units: 40, median_sf: 950 }),
     [['Type', 'Row-house condos (townhouses)'], ['Built', '2020'], ['Units', '40'], ['Median unit', '950 sf']]);
   assert.equal(newCondoLines({ kind: 'apartment', year: 2020, year_min: 2019, year_max: 2021, units: 5 })[1][1], '2020 (units dated 2019–2021)');
+});
+
+test('Within years cuts by the newest units, all keeps everything', () => {
+  const today = new Date(2026, 11, 3);
+  assert.equal(condoSinceYear('3', today), 2023);
+  assert.equal(condoSinceYear('all', today), null);
+  const f = (year, year_max) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { year, year_max } });
+  const fc = { type: 'FeatureCollection', features: [f(2018, 2018), f(2021, 2024), f(2025, 2025)] };
+  assert.equal(filterCondosByYears(fc, '3', today).features.length, 2, 'phased project with 2024 units stays');
+  assert.equal(filterCondosByYears(fc, '1', today).features.length, 1);
+  assert.equal(filterCondosByYears(fc, 'all', today).features.length, 3);
 });
 
 console.log('newCondos wiring');

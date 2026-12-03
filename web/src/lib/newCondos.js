@@ -169,6 +169,29 @@ export function groupCondoDevelopments(rows, { since = NEW_CONDO_SINCE, minUnits
   return out;
 }
 
+/**
+ * The New development Within dropdown ('1'...'10' or 'all') as the first
+ * year built that is kept. Year built is a year, not a date, so "within 3
+ * years" in December 2026 keeps 2023 onward. null = no cut.
+ */
+export function condoSinceYear(years, today = new Date()) {
+  const n = Number(years);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return today.getFullYear() - n;
+}
+
+/**
+ * Developments with units dated within the period: kept when their newest
+ * units (year_max) reach the cutoff year, so a phased project that is still
+ * adding units stays on the map.
+ */
+export function filterCondosByYears(fc, years, today = new Date()) {
+  const since = condoSinceYear(years, today);
+  const features = (fc?.features || []).filter((f) => since == null
+    || Number(f?.properties?.year_max ?? f?.properties?.year) >= since);
+  return { type: 'FeatureCollection', features };
+}
+
 /** Year ramps for the dots, one hue per kind: older pale, newest dark. */
 export const CONDO_YEAR_STOPS = {
   apartment: [[2016, '#c6dbef'], [2019, '#6baed6'], [2022, '#2171b5'], [2025, '#08306b']],

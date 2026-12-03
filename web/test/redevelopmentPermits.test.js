@@ -3,7 +3,7 @@
 // Run: cd web && node test/redevelopmentPermits.test.js
 import assert from 'node:assert/strict';
 import {
-  REDEV_CATEGORIES, cleanRedevYears, cleanRedevHomes, redevCutoff, redevFetchSince,
+  REDEV_CATEGORIES, cleanRedevYears, cleanRedevHomes, cleanRedevKind, redevKindMatches, redevCutoff, redevFetchSince,
   permitEvents, developingNeighbourhoods, redevFeatures, filterRedev, summariseRedev,
   redevSummaryText, redevPopupParts, redevColorExpression, distanceKm,
 } from '../src/lib/redevelopmentPermits.js';
@@ -30,6 +30,10 @@ console.log('redevelopmentPermits');
 test('dropdown values clean to the defaults', () => {
   assert.equal(cleanRedevYears('3'), '3');
   assert.equal(cleanRedevYears('7'), '5');
+  assert.equal(cleanRedevYears('1'), '1');
+  assert.equal(cleanRedevYears('all'), 'all');
+  assert.equal(cleanRedevKind('DEMO'), 'demo');
+  assert.equal(cleanRedevKind('x'), 'all');
   assert.equal(cleanRedevHomes('HIDE'), 'hide');
   assert.equal(cleanRedevHomes(''), 'auto');
 });
@@ -38,6 +42,8 @@ test('cutoff and fetch-since dates', () => {
   assert.equal(redevCutoff('5', TODAY), '2021-11-27');
   assert.equal(redevCutoff('10', TODAY), '2016-11-27');
   assert.equal(redevFetchSince(TODAY), '2016-01-01T00:00:00.000');
+  assert.equal(redevCutoff('all', TODAY), '2016-01-01');
+  assert.equal(redevCutoff('1', TODAY), '2025-11-27');
 });
 
 test('permitEvents keeps new + demo, drops accessory, dupes and unplaced rows', () => {
@@ -118,6 +124,18 @@ test('filterRedev: period cut, fade and hide only touch developing homes', () =>
   assert.ok(filterRedev(fs, '5', 'all', TODAY).every((f) => f.properties.faded === 0));
   assert.deepEqual(ids(filterRedev(fs, '10', 'all', TODAY)), ['G', 'I', 'M', 'OLD']);
   assert.equal(fs.find((f) => f.properties.permitNumber === 'G').properties.faded, undefined, 'source untouched');
+});
+
+test('kind filter: demolitions or new construction, teardown rebuilds in both', () => {
+  assert.ok(redevKindMatches('rebuild', 'demo') && redevKindMatches('rebuild', 'new'));
+  assert.ok(redevKindMatches('demo', 'demo') && !redevKindMatches('demo', 'new'));
+  assert.ok(redevKindMatches('new-multi', 'new') && !redevKindMatches('new-multi', 'demo'));
+  const pt = (n, category, date, demoDate = null) => ({ type: 'Feature', geometry: near(), properties: { permitNumber: n, category, date, demoDate, developing: 0 } });
+  const fs = [pt('R', 'rebuild', '2024-01-01', '2023-01-01'), pt('D', 'demo', '2024-01-01'), pt('H', 'new-home', '2024-01-01')];
+  const ids = (list) => list.map((f) => f.properties.permitNumber).sort();
+  assert.deepEqual(ids(filterRedev(fs, '5', 'all', TODAY, 'demo')), ['D', 'R']);
+  assert.deepEqual(ids(filterRedev(fs, '5', 'all', TODAY, 'new')), ['H', 'R']);
+  assert.deepEqual(ids(filterRedev(fs, '5', 'all', TODAY)), ['D', 'H', 'R']);
 });
 
 test('summariseRedev counts the ring and the cluster polygons separately', () => {

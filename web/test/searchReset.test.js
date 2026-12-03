@@ -148,6 +148,7 @@ const PERSISTENT = {
   redevSummaryTextCache: 'the Copy-summary text for the card as last drawn; rebuilt on every card render, which a new search triggers',
   redevRefreshQueued: 'debounce flag for the card refresh; clears itself on the next tick',
   newPlansFc: 'session memo of the static new-plans.geojson; citywide, not tied to a search',
+  newCondosFc: 'session memo of the static new-condos.geojson; citywide, not tied to a search',
   addressFromBefore: "the From # field's previous value, so To can follow it; input bookkeeping, not a result",
   parcelSummaryRecord: "the parcel card's record for its Permits button; every search hides the card and the next row click overwrites it, so the button cannot reach a stale parcel",
   searchGeneration: 'the monotonic counter a search bumps to supersede the one before it; resetting it would let a stale search land (searchSuperseded)',

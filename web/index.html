@@ -1434,6 +1434,21 @@
             <input type="number" id="public-notices-parcels-max" min="1" max="9999" step="1" placeholder="max" aria-label="Public Notices and Rezonings: maximum by-law parcel count" />
           </label>
           <div class="overlay-subhead" role="heading" aria-level="3">New development</div>
+          <!-- One Within dropdown for the whole New development section:
+               New Plans (first seen in City data), New Condos (year built)
+               and Redevelopment Permits (issue date). Kept as
+               id="new-plans-years" so old links (ny=) still apply. -->
+          <label class="overlay-select-field overlay-row-start" data-layer-set="planning">
+            <span title="Applies to every layer in New development. New Plans: first appeared in the City data within this many years (coverage starts 2025-03-14; a plan dated to a window that straddles the cutoff is kept). New Condos: units dated (year built) within this many years; condos start at 2016. Redevelopment Permits: issued within this many years; permits are loaded from 1 January ten years ago, so All = that.">Within</span>
+            <select id="new-plans-years" aria-label="New development (plans, condos, permits): years back">
+              <option value="1">1 year</option>
+              <option value="2">2 years</option>
+              <option value="3">3 years</option>
+              <option value="5" selected>5 years</option>
+              <option value="10">10 years</option>
+              <option value="all">All years</option>
+            </select>
+          </label>
           <!-- New Plans: survey plans that were not in the oldest archived
                survey snapshot (2025-03-14), dated to the window they first
                appeared in. Built offline by web/scripts/build-new-plans.mjs
@@ -1445,28 +1460,38 @@
             <span>to</span>
             <input type="number" id="new-plans-lots-max" min="1" max="9999" step="1" placeholder="max" aria-label="New Plans: maximum lot count" />
           </label>
-          <label class="overlay-select-field" data-layer-set="planning">
-            <span title="Show only plans that first appeared in the City data within this many years of today. Coverage starts 2025-03-14 (the oldest survey snapshot). Plans are dated to a window, so a window that straddles the cutoff is kept whole.">Within</span>
-            <select id="new-plans-years" aria-label="New Plans: years back">
-              <option value="1">1 year</option>
-              <option value="2">2 years</option>
-              <option value="3">3 years</option>
-              <option value="5">5 years</option>
-              <option value="10">10 years</option>
-              <option value="all" selected>All years</option>
-            </select>
-          </label>
           <!-- New Condos: condo developments whose units the assessor dates
                to 2016 or later, apartments and row-house condos apart. Built
                offline by web/scripts/build-new-condos.mjs into
                public/new-condos.geojson (lib/newCondos.js). -->
-          <button id="new-condos-toggle" type="button" data-icon="🏢" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="New Condos — condominium developments whose units the assessor dates to 2016 or later, one dot per condo parcel (3+ units). Blue = condo apartments, orange = row-house condos (townhouses), by PUCS; darker = newer, bigger = more units. Some apartment sites number their units 1, 2, 3 rather than by floor and may be stacked townhouses; their popup says so. Click a dot for the type, year, unit count and median unit size.">New Condos</button>
+          <button id="new-condos-toggle" type="button" data-icon="🏢" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="New Condos — condominium developments whose units the assessor dates to 2016 or later and within the New development period above, one dot per condo parcel (3+ units). Blue = condo apartments, orange = row-house condos (townhouses), by PUCS; darker = newer, bigger = more units. Some apartment sites number their units 1, 2, 3 rather than by floor and may be stacked townhouses; their popup says so. Click a dot for the type, year, unit count and median unit size.">New Condos</button>
           <label class="overlay-select-field" data-layer-set="planning">
             <span title="Show both kinds of condo, or one.">Type</span>
             <select id="new-condos-kind" aria-label="New Condos: type">
               <option value="all" selected>Apartments and townhouses</option>
               <option value="apartment">Apartments only</option>
               <option value="townhouse">Townhouses only</option>
+            </select>
+          </label>
+          <!-- Redevelopment permits (lib/redevelopmentPermits.js): Construct New
+               and Demolish building permits (City Open Data it4w-cpf4) as
+               points, with a summary card for the subject's neighbourhood
+               cluster and a 1 km ring. Period = the section's Within. -->
+          <button id="redev-toggle" type="button" data-icon="🏗️" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="Redevelopment Permits — new-construction and demolition building permits from City of Winnipeg Open Data (sheds and garages excluded), issued within the New development period above. Purple = teardown rebuild (a demolition and a new building at the same address), red = demolition not yet rebuilt, green = new house / duplex / row, blue = multi-family (bigger = more units), orange = commercial and other. The summary card counts them for the selected parcel's (or the results') neighbourhood cluster and within 1 km. Click a point for the permit.">Redevelopment Permits</button>
+          <label class="overlay-select-field" data-layer-set="planning">
+            <span title="All permits; Demolitions = demolitions and teardown rebuilds; New construction = new buildings and teardown rebuilds. A teardown rebuild is both, so it shows under either.">Show</span>
+            <select id="redev-kind" aria-label="Redevelopment permits: which permits">
+              <option value="all" selected>Demolitions and new</option>
+              <option value="demo">Demolitions only</option>
+              <option value="new">New construction only</option>
+            </select>
+          </label>
+          <label class="overlay-select-field" data-layer-set="planning">
+            <span title="New houses, duplexes and row houses in developing subdivisions (neighbourhoods with 25+ new homes and more than 10 per demolition) are greenfield growth, not redevelopment. Fade draws them muted, Hide leaves them off the map and out of the counts. New homes in established neighbourhoods are always shown in full.">New homes</span>
+            <select id="redev-homes" aria-label="Redevelopment permits: new homes in developing subdivisions">
+              <option value="auto" selected>Fade new areas</option>
+              <option value="all">Show all</option>
+              <option value="hide">Hide new areas</option>
             </select>
           </label>
             </div>
@@ -1511,26 +1536,6 @@
           <label class="overlay-select-field" data-layer-set="reference">
             <span title="Show only parcels with at least this many dwelling units. 3 is the floor: 1- and 2-unit parcels are not multi-family.">DU &ge;</span>
             <input type="number" id="mf-min-du" min="3" max="9999" step="1" value="3" aria-label="Minimum dwelling units for Multi-Family" />
-          </label>
-          <!-- Redevelopment permits (lib/redevelopmentPermits.js): Construct New
-               and Demolish building permits as points, with a summary card
-               for the subject's neighbourhood cluster and a 1 km ring. -->
-          <button id="redev-toggle" type="button" data-icon="🏗️" class="secondary" data-layer-set="reference" aria-pressed="false" title="Redevelopment permits: new-construction and demolition building permits (City Open Data; sheds and garages excluded). Purple = teardown rebuild (a demolition and a new building at the same address), red = demolition not yet rebuilt, green = new house / duplex / row, blue = multi-family (bigger = more units), orange = commercial and other. The summary card counts them for the selected parcel's (or the results') neighbourhood cluster and within 1 km. Click a point for the permit.">Redevelopment Permits</button>
-          <label class="overlay-select-field" data-layer-set="reference">
-            <span title="Show only permits issued within this many years of today.">Within</span>
-            <select id="redev-years" aria-label="Redevelopment permits: years back">
-              <option value="3">3 years</option>
-              <option value="5" selected>5 years</option>
-              <option value="10">10 years</option>
-            </select>
-          </label>
-          <label class="overlay-select-field" data-layer-set="reference">
-            <span title="New houses, duplexes and row houses in developing subdivisions (neighbourhoods with 25+ new homes and more than 10 per demolition) are greenfield growth, not redevelopment. Fade draws them muted, Hide leaves them off the map and out of the counts. New homes in established neighbourhoods are always shown in full.">New homes</span>
-            <select id="redev-homes" aria-label="Redevelopment permits: new homes in developing subdivisions">
-              <option value="auto" selected>Fade new areas</option>
-              <option value="all">Show all</option>
-              <option value="hide">Hide new areas</option>
-            </select>
           </label>
           <div class="overlay-subhead" role="heading" aria-level="3">Environment</div>
           <button id="contam-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Manitoba Contaminated Sites Registry — designated and impacted sites in Winnipeg. Click any circle for details + a link to the official registry record.">Environmentally Tracked Sites</button>
@@ -1696,7 +1701,7 @@
             </div>
             <!-- New Condos: static ramps (lib/newCondos.js CONDO_YEAR_STOPS). -->
             <div id="new-condos-legend" class="map-legend new-condos-legend" hidden>
-              <strong>New Condos (year built)</strong>
+              <strong id="new-condos-legend-title">New Condos (year built)</strong>
               <ul>
                 <li><span class="swatch" style="background:#c6dbef"></span><span class="swatch" style="background:#6baed6"></span><span class="swatch" style="background:#2171b5"></span><span class="swatch" style="background:#08306b"></span> Apartments, 2016 → 2025</li>
                 <li><span class="swatch" style="background:#fdd0a2"></span><span class="swatch" style="background:#fd8d3c"></span><span class="swatch" style="background:#d94801"></span><span class="swatch" style="background:#7f2704"></span> Townhouses, 2016 → 2025</li>

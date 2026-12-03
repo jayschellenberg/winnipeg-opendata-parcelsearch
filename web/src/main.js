@@ -178,10 +178,11 @@ import {
   buildClusterIndex, clusterForFeature, clusterForPoint, nearestCluster, clusterForPointOrNearest,
 } from './lib/clusters.js';
 import {
-  REDEV_CATEGORIES, REDEV_RADIUS_KM, DEFAULT_REDEV_YEARS, DEFAULT_REDEV_HOMES, cleanRedevYears, cleanRedevHomes,
-  redevFetchSince, permitEvents, developingNeighbourhoods, redevFeatures, filterRedev, summariseRedev,
+  REDEV_CATEGORIES, REDEV_RADIUS_KM, DEFAULT_REDEV_HOMES, DEFAULT_REDEV_KIND, cleanRedevYears, cleanRedevHomes, cleanRedevKind,
+  redevFetchSince, redevKindMatches, permitEvents, developingNeighbourhoods, redevFeatures, filterRedev, summariseRedev,
   redevSummaryText, distanceKm as redevDistanceKm,
 } from './lib/redevelopmentPermits.js';
+import { filterCondosByYears, condoSinceYear, NEW_CONDO_SINCE } from './lib/newCondos.js';
 import { createMultiSelectFilter } from './lib/multiSelectFilter.js';
 import { createStreetSuggest, buildStreetIndex, isExactStreetPick } from './lib/streetSuggest.js';
 import { createMapAddressSearch } from './lib/mapAddressSearch.js';
@@ -302,7 +303,7 @@ const $mfLegend             = document.getElementById('mf-legend');
 const $contamToggle         = document.getElementById('contam-toggle');
 const $publicNoticesToggle  = document.getElementById('public-notices-toggle');
 const $redevToggle          = document.getElementById('redev-toggle');
-const $redevYears           = document.getElementById('redev-years');
+const $redevKind            = document.getElementById('redev-kind');
 const $redevHomes           = document.getElementById('redev-homes');
 const $publicNoticesYears   = document.getElementById('public-notices-years');
 const $publicNoticesSource  = document.getElementById('public-notices-source');
@@ -1216,10 +1217,12 @@ for (const el of [$publicNoticesParcelsMin, $publicNoticesParcelsMax]) if (el) e
 if ($newPlansToggle) $newPlansToggle.addEventListener('click', toggleNewPlans);
 if ($newCondosToggle) $newCondosToggle.addEventListener('click', toggleNewCondos);
 if ($newCondosKind) $newCondosKind.addEventListener('change', () => setNewCondosKind(map, $newCondosKind.value));
+if ($newCondosKind) $newCondosKind.addEventListener('change', queueUrlWrite);
 if ($redevToggle) $redevToggle.addEventListener('click', toggleRedev);
-for (const el of [$redevYears, $redevHomes]) if (el) el.addEventListener('change', () => { queueUrlWrite(); refreshRedev(); });
+for (const el of [$redevKind, $redevHomes]) if (el) el.addEventListener('change', () => { queueUrlWrite(); refreshRedev(); });
 for (const el of [$newPlansLotsMin, $newPlansLotsMax]) if (el) el.addEventListener('change', onNewPlansLotsChange);
-if ($newPlansYears) $newPlansYears.addEventListener('change', onNewPlansLotsChange);
+// The New development Within dropdown drives all three layers.
+if ($newPlansYears) $newPlansYears.addEventListener('change', () => { onNewPlansLotsChange(); applyNewCondosYears(); refreshRedev(); });
 if ($mlsToggle) $mlsToggle.addEventListener('click', toggleMls);
 $floodDfaToggle?.addEventListener('click', () => toggleFlood('dfa'));
 $floodSmaToggle?.addEventListener('click', () => toggleFlood('sma'));
@@ -1960,15 +1963,17 @@ function captureUrlState() {
   if (pnSource !== DEFAULT_NOTICE_SOURCE) s.publicNoticesSource = pnSource;
   const tSource = cleanTrafficSource($trafficSource?.value);
   if (tSource !== DEFAULT_TRAFFIC_SOURCE) s.trafficSource = tSource;
-  const rdYears = cleanRedevYears($redevYears?.value);
-  if (rdYears !== DEFAULT_REDEV_YEARS) s.redevYears = rdYears;
+  const rdKind = cleanRedevKind($redevKind?.value);
+  if (rdKind !== DEFAULT_REDEV_KIND) s.redevKind = rdKind;
+  const ncKind = String($newCondosKind?.value || 'all');
+  if (ncKind !== 'all') s.newCondosKind = ncKind;
   const rdHomes = cleanRedevHomes($redevHomes?.value);
   if (rdHomes !== DEFAULT_REDEV_HOMES) s.redevHomes = rdHomes;
   const npMin = cleanLotBound($newPlansLotsMin?.value);
   const npMax = cleanLotBound($newPlansLotsMax?.value);
   if (npMin != null) s.newPlansLotsMin = npMin;
   const npYears = newPlansYearsValue();
-  if (npYears !== 'all') s.newPlansYears = npYears;
+  if (npYears !== NEW_DEV_DEFAULT_YEARS) s.newPlansYears = npYears;
   const ppMin = cleanLotBound($publicNoticesParcelsMin?.value);
   const ppMax = cleanLotBound($publicNoticesParcelsMax?.value);
   if (ppMin != null) s.publicNoticesParcelsMin = ppMin;
@@ -1983,7 +1988,7 @@ function captureUrlState() {
     airportToggle: false, transitWalkshedToggle: false, districtPlannersToggle: false,
     transitToggle: false, contamToggle: false, mlsToggle: false, dimensionsToggle: false,
     floodDfaToggle: false, floodSmaToggle: false, floodF200Toggle: false, floodHistToggle: false, floodCorridorToggle: false, unitLabelsToggle: false,
-    streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, redevToggle: false,
+    streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, newCondosToggle: false, redevToggle: false,
   };
   const buttons = {
     surveyToggle: $surveyToggle, assessToggle: $assessToggle,
@@ -1997,7 +2002,7 @@ function captureUrlState() {
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
     floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
-    newPlansToggle: $newPlansToggle, redevToggle: $redevToggle,
+    newPlansToggle: $newPlansToggle, newCondosToggle: $newCondosToggle, redevToggle: $redevToggle,
   };
   for (const [key, btn] of Object.entries(buttons)) {
     if (!btn) continue;
@@ -2087,7 +2092,11 @@ function applyUrlState(state) {
   if ('newPlansLotsMin' in state && $newPlansLotsMin) $newPlansLotsMin.value = String(state.newPlansLotsMin);
   if ('newPlansLotsMax' in state && $newPlansLotsMax) $newPlansLotsMax.value = String(state.newPlansLotsMax);
   if ('trafficSource' in state && $trafficSource) $trafficSource.value = cleanTrafficSource(state.trafficSource);
-  if ('redevYears' in state && $redevYears) $redevYears.value = cleanRedevYears(state.redevYears);
+  // Links from before the shared Within dropdown carried the permits'
+  // own period (ry=); it applies when the link has no New development one.
+  if ('redevYears' in state && !('newPlansYears' in state) && $newPlansYears) $newPlansYears.value = cleanRedevYears(state.redevYears);
+  if ('redevKind' in state && $redevKind) $redevKind.value = cleanRedevKind(state.redevKind);
+  if ('newCondosKind' in state && $newCondosKind) $newCondosKind.value = state.newCondosKind;
   if ('redevHomes' in state && $redevHomes) $redevHomes.value = cleanRedevHomes(state.redevHomes);
   if ('publicNoticesSource' in state && $publicNoticesSource) {
     $publicNoticesSource.value = cleanNoticeSource(state.publicNoticesSource);
@@ -2109,7 +2118,7 @@ function applyUrlState(state) {
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
     floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
-    newPlansToggle: $newPlansToggle, redevToggle: $redevToggle,
+    newPlansToggle: $newPlansToggle, newCondosToggle: $newCondosToggle, redevToggle: $redevToggle,
   };
   for (const [key, btn] of Object.entries(toggles)) {
     if (!btn || !(key in state)) continue;
@@ -2221,7 +2230,7 @@ for (const btn of [
   $streetsToggle,
   $contamToggle, $mlsToggle, $dimensionsToggle,
   $floodDfaToggle, $floodSmaToggle, $floodF200Toggle, $floodHistToggle, $floodCorridorToggle, $unitLabelsToggle,
-  $publicNoticesToggle, $newPlansToggle, $redevToggle,
+  $publicNoticesToggle, $newPlansToggle, $newCondosToggle, $redevToggle,
 ]) {
   if (btn) btn.addEventListener('click', queueUrlWrite);
 }
@@ -2962,8 +2971,10 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
   $legend.hidden = !redevEnabled;
   if (!redevEnabled) return;
   const homes = cleanRedevHomes($redevHomes?.value);
-  if ($title) $title.textContent = `Redevelopment permits — last ${years} years`;
-  $rows.replaceChildren(...REDEV_CATEGORIES.map((c) => {
+  const kind = cleanRedevKind($redevKind?.value);
+  const kindLabel = kind === 'demo' ? 'Demolitions' : kind === 'new' ? 'New construction' : 'Redevelopment permits';
+  if ($title) $title.textContent = `${kindLabel} — ${years === 'all' ? `since ${redevFetchSince().slice(0, 4)}` : `last ${years} year${years === '1' ? '' : 's'}`}`;
+  $rows.replaceChildren(...REDEV_CATEGORIES.filter((c) => redevKindMatches(c.key, kind)).map((c) => {
     const li = document.createElement('li');
     const dot = document.createElement('span');
     dot.className = 'redev-dot';
@@ -2971,7 +2982,7 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
     li.append(dot, c.label);
     return li;
   }));
-  if (homes === 'auto') {
+  if (homes === 'auto' && kind !== 'demo') {
     const li = document.createElement('li');
     const dot = document.createElement('span');
     dot.className = 'redev-dot faded';
@@ -3075,9 +3086,9 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
 
 async function applyRedev() {
   if (!redevAll || !redevEnabled) return;
-  const years = cleanRedevYears($redevYears?.value);
+  const years = cleanRedevYears(newPlansYearsValue());
   const homes = cleanRedevHomes($redevHomes?.value);
-  const shown = filterRedev(redevAll.features, years, homes);
+  const shown = filterRedev(redevAll.features, years, homes, new Date(), $redevKind?.value);
   setRedevPermitsData(map, shown);
   const subject = redevSubject();
   let clusterName = null;
@@ -3148,9 +3159,13 @@ async function toggleRedev() {
 // visibility flip.
 // The New Plans years dropdown: '1'…'10' or 'all' (the default here, unlike
 // Public Notices, because coverage only starts at the 2025-03-14 snapshot).
+// Since the shared dropdown (2026-12-03) it is the whole New development
+// section's period, default 5 years: New Plans data starts 2025-03-14, so
+// 5 years is all of it.
+const NEW_DEV_DEFAULT_YEARS = '5';
 function newPlansYearsValue() {
-  const v = String($newPlansYears?.value || 'all');
-  return ['1', '2', '3', '5', '10'].includes(v) ? v : 'all';
+  const v = String($newPlansYears?.value || NEW_DEV_DEFAULT_YEARS);
+  return ['1', '2', '3', '5', '10', 'all'].includes(v) ? v : NEW_DEV_DEFAULT_YEARS;
 }
 
 // The loaded plans cut to the Within dropdown and the Lots min / max inputs.
@@ -3254,12 +3269,26 @@ async function toggleNewPlans() {
 // New Condos (lib/newCondos.js): condo developments whose units the
 // assessor dates to 2016 or later, apartments and row-house condos apart,
 // from the static public/new-condos.geojson built by
-// scripts/build-new-condos.mjs. Fetched on first toggle. Not in the URL
-// state.
+// scripts/build-new-condos.mjs. Fetched on first toggle, then cut to the
+// New development Within dropdown by year built.
+let newCondosFc = null;
+function applyNewCondosYears() {
+  if (!newCondosFc) return;
+  const years = newPlansYearsValue();
+  const shown = filterCondosByYears(newCondosFc, years);
+  setNewCondosData(map, shown);
+  const $title = document.getElementById('new-condos-legend-title');
+  if ($title) {
+    const since = condoSinceYear(years);
+    $title.textContent = `New Condos (year built${since != null && since > NEW_CONDO_SINCE ? `, ${since} on` : ''})`;
+  }
+}
+
 async function toggleNewCondos() {
   newCondosEnabled = !newCondosEnabled;
   $newCondosToggle.setAttribute('aria-pressed', String(newCondosEnabled));
   $newCondosToggle.classList.toggle('active', newCondosEnabled);
+  await mapReady;
   setNewCondosVisible(map, newCondosEnabled);
   const $legend = document.getElementById('new-condos-legend');
   if ($legend) $legend.hidden = !newCondosEnabled;
@@ -3269,7 +3298,8 @@ async function toggleNewCondos() {
   try {
     const res = await fetch('/new-condos.geojson', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`new-condos.geojson: ${res.status}`);
-    setNewCondosData(map, await res.json());
+    newCondosFc = await res.json();
+    applyNewCondosYears();
     setNewCondosKind(map, $newCondosKind?.value || 'all');
     newCondosLoaded = true;
   } catch (err) {

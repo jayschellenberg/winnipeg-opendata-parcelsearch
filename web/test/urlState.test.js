@@ -323,8 +323,8 @@ test('SCHEMA — param keys are unique', () => {
   }
 });
 
-test('SCHEMA — has exactly 65 entries (16 inputs + 27 toggles + 1 traffic source + 1 Multi-Family threshold + 2 new-plans lot bounds + 1 new-plans years + 2 public-notices parcel bounds + 1 public-notices years + 1 public-notices source + 1 redevelopment years + 1 redevelopment homes + 1 neighbourhoods-mode + 1 zoning-changes-mode + 2 sort + 1 tab + 2 numbering + 1 locator pin + 1 subjectRoll + 1 salesN1 + 1 salesRadiusKm)', () => {
-  assert.equal(Object.keys(SCHEMA).length, 65);
+test('SCHEMA — has exactly 68 entries (16 inputs + 28 toggles + 1 traffic source + 1 Multi-Family threshold + 2 new-plans lot bounds + 1 new-development years + 1 new-condos kind + 2 public-notices parcel bounds + 1 public-notices years + 1 public-notices source + 1 redevelopment years (legacy) + 1 redevelopment kind + 1 redevelopment homes + 1 neighbourhoods-mode + 1 zoning-changes-mode + 2 sort + 1 tab + 2 numbering + 1 locator pin + 1 subjectRoll + 1 salesN1 + 1 salesRadiusKm)', () => {
+  assert.equal(Object.keys(SCHEMA).length, 68);
 });
 
 test('encodeState / decodeState — Public Notices & Rezonings toggle and years round-trip (nz, py)', () => {
@@ -351,7 +351,10 @@ test('encodeState / decodeState — Public Notices & Rezonings toggle and years 
   assert.equal(pp.get('pb'), '5');
   assert.equal(decodeState('pa=3').publicNoticesParcelsMin, 3);
   assert.equal(new URLSearchParams(encodeState({ newPlansYears: '1' })).get('ny'), '1');
-  assert.equal(decodeState('ny=all').newPlansYears, undefined);
+  assert.equal(decodeState('ny=all').newPlansYears, 'all');
+  assert.equal(decodeState('rk=demo').redevKind, 'demo');
+  assert.equal(decodeState('rk=junk').redevKind, undefined);
+  assert.equal(decodeState('nc=1&ck=townhouse').newCondosKind, 'townhouse');
   assert.equal(decodeState('ny=5').newPlansYears, '5');
 });
 
