@@ -5671,8 +5671,11 @@ function exportCsv(explicitRows) {
     : '';
   // Provenance first: what the file is, when it was made and from what,
   // so a CSV found in a workfile a year on still says where it came from.
+  // Rows a Historical search answered for its date say so in the header
+  // and the file name, not only in their Record As Of column.
+  const asOf = [...new Set(exportRows.map((r) => r.assess?.properties?._asOfSnapshot).filter(Boolean))].sort().join(', ');
   const lines = provenanceCsvLines({
-    generated: `${today()} ${new Date().toTimeString().slice(0, 5)}`, mode, rows: exportRows.length, culled, scope, single,
+    generated: `${today()} ${new Date().toTimeString().slice(0, 5)}`, mode, rows: exportRows.length, culled, scope, single, asOf,
     build: stamp && stamp !== 'dev' ? stamp : '',
   }).map(csvCell);
   lines.push(shape(headers).map(csvCell).join(','));
@@ -5689,7 +5692,8 @@ function exportCsv(explicitRows) {
   const a = document.createElement('a');
   a.href = url;
   const roll = single ? (exportRows[0]?.assess?.properties?.roll_number || '') : '';
-  a.download = single && roll ? `winnipeg-parcel-${roll}-${nowStamp()}.csv` : `winnipeg-parcels-${nowStamp()}.csv`;
+  const asOfTag = asOf ? `asof-${asOf.replace(/, /g, '+')}-` : '';
+  a.download = single && roll ? `winnipeg-parcel-${roll}-${asOfTag}${nowStamp()}.csv` : `winnipeg-parcels-${asOfTag}${nowStamp()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

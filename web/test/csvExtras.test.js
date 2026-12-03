@@ -37,6 +37,13 @@ test('provenance lines: every row is a comment, then one blank row', () => {
   const prop = provenanceCsvLines({ generated: 'x', mode: 'property', rows: 1 });
   assert.ok(prop.includes('# View: Property search; 1 row'));
   assert.ok(!prop.some((l) => l.startsWith('# Columns') || l.startsWith('# Sales') || l.startsWith('# App build')));
+  // No as-of rows: nothing about a snapshot. With them: the view, and the
+  // exception to "as published on the date above", are stated.
+  assert.ok(!prop.some((l) => /Record As Of|as of/.test(l)));
+  const asOf = provenanceCsvLines({ generated: 'x', mode: 'property', rows: 2, asOf: '2024-12-12' });
+  assert.ok(asOf.includes('# View: Property search as of 2024-12-12; 2 rows'));
+  assert.ok(asOf.some((l) => l.startsWith('# Except rows with a Record As Of date')));
+  assert.ok(asOf.slice(0, -1).every((l) => l.startsWith('# ')));
 });
 
 test('source note names the parcel and the date', () => {

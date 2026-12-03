@@ -53,16 +53,23 @@ const sourceList = () => EXPORT_SOURCES.map((s) => `${s.label} (${s.id})`).join(
  * @param {'key'|'full'} [o.scope]
  * @param {string} [o.build]     app build stamp
  * @param {boolean} [o.single]   an Export Selected file
+ * @param {string} [o.asOf]      Historical snapshot date(s) of the rows that
+ *                               carry a Record As Of value, when any do
  */
 export function provenanceCsvLines(o = {}) {
   const lines = [
     '# Winnipeg Parcel Search export',
     `# Generated: ${o.generated || ''}`,
-    `# View: ${o.single ? 'Selected parcel' : o.mode === 'sales' ? 'Sales analysis' : 'Property search'}; ${o.rows ?? 0} row${o.rows === 1 ? '' : 's'}`
+    `# View: ${o.single ? 'Selected parcel' : o.mode === 'sales' ? 'Sales analysis' : 'Property search'}${o.asOf ? ` as of ${o.asOf}` : ''}; ${o.rows ?? 0} row${o.rows === 1 ? '' : 's'}`
       + (o.culled ? ` (${o.culled} unticked row${o.culled === 1 ? '' : 's'} left out)` : ''),
   ];
   if (o.mode === 'sales' && !o.single) lines.push(`# Columns: ${o.scope === 'key' ? 'Key fields' : 'Full details'}`);
   lines.push(`# Parcel data: City of Winnipeg Open Data (data.winnipeg.ca): ${sourceList()}, as published on the date above`);
+  if (o.asOf) {
+    // Without this the line above claims today's data for rows that are not.
+    lines.push("# Except rows with a Record As Of date: their address, zoning, lot size, assessed value and property use are from the Historical snapshot of that date (wpg-parcel-history). Their other columns are today's.");
+    lines.push("# The Assessment URL opens today's record, which a roll retired since may no longer have.");
+  }
   if (o.mode === 'sales') lines.push('# Sales: the sales file loaded into this browser by the user; prices and dates are as recorded there');
   if (o.build) lines.push(`# App build: ${o.build}`);
   lines.push('# Open data is provided as is. Confirm areas, zoning and assessed values against the source before relying on them.');

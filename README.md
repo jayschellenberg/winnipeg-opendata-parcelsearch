@@ -49,7 +49,8 @@ address search is answered for the "As of" date:
   wpg-parcel-history. The Roll Number cell carries an "(as of <date>)" tag
   whose hover lists today's values where they differ; lot / block / plan and
   description cells are marked "(today)". The CSV gains a **Record As Of**
-  column.
+  column; when any row carries one, the file's header says which columns
+  are the snapshot's and the file name gets `asof-<date>`.
 - Turning Historical on or off, or changing the date, re-runs the search in
   the grid.
 - On the map the as-of lot lines and labels (address + roll) stand in for
