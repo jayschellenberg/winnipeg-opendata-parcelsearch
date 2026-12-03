@@ -6894,3 +6894,9 @@ body:not(.phone) .topbar-summary { white-space: nowrap; }
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+
+/* Sticky tabs: stick at the sidebar's padding edge, not 12px below it. The
+   strip carries a -12px top margin to sit flush at rest; with top: 0 it
+   stuck one padding lower once scrolled, and the row scrolling past showed
+   through the gap above it (2026-12-03). */
+body:not(.phone) .sidebar-tabs { top: -12px; }

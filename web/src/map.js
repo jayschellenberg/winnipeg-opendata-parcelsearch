@@ -2723,6 +2723,49 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // under the click (not from e.features) so a parcel hit in both
       // layers renders one combined block, identical to hover.
       const resultClickPopup = new maplibregl.Popup({ closeButton: true });
+      // Keep the sticky parcel popup inside the map and clear of the Find
+      // box (2026-12-03). MapLibre's own placement only knows the map's
+      // edges, and only by the popup's size: on a short map (browser zoom
+      // leaves it 320px tall) the popup ran past the bottom edge, or sat
+      // above the point and under the Find box with its title and roll cut
+      // off. Left alone when the default placement already fits, so the
+      // full-size map looks as it did. Same idea as fitHover below: pick
+      // the side with more room, cap the height to it, scroll inside.
+      const fitResultPopup = (lngLat) => {
+        const el = resultClickPopup.getElement();
+        const content = el?.querySelector('.maplibregl-popup-content');
+        if (!content) return;
+        const host = map.getContainer().getBoundingClientRect();
+        const findEl = map.getContainer().parentElement?.querySelector('.map-address-search')
+          ?? document.querySelector('.map-address-search');
+        const find = findEl?.getBoundingClientRect();
+        const hits = (a, b) => !!a && !!b && a.width > 0 && b.width > 0
+          && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const now = content.getBoundingClientRect();
+        const outside = now.top < host.top || now.bottom > host.bottom
+          || now.left < host.left || now.right > host.right;
+        if (!outside && !hits(now, find)) return;
+        const pos = map.project(lngLat);
+        const W = host.width;
+        const H = host.height;
+        const w = now.width;
+        // Horizontal: centred on the point as MapLibre does, unless that
+        // runs off an edge; then to whichever side of the point it fits.
+        const sides = [['', pos.x - w / 2], ['-left', pos.x], ['-right', pos.x - w]];
+        const [side, x0] = sides.find(([, x]) => x >= 0 && x + w <= W) ?? sides[0];
+        // Room above stops at the Find box when the popup would sit under it.
+        const fx0 = find ? find.left - host.left : 0;
+        const fx1 = find ? find.right - host.left : 0;
+        const underFind = !!find && find.width > 0 && x0 < fx1 + 6 && x0 + w > fx0 - 6;
+        const ceiling = underFind ? find.bottom - host.top + 6 : 0;
+        const above = pos.y - ceiling;
+        const below = H - pos.y;
+        const TIP = 14;                           // the popup's tip, plus a hair
+        content.style.maxHeight = `${Math.max(96, Math.max(above, below) - TIP - 6)}px`;
+        content.style.overflowY = 'auto';
+        resultClickPopup.options.anchor = `${below >= above ? 'top' : 'bottom'}${side}`;
+        resultClickPopup.setLngLat(lngLat);
+      };
       const handleResultClick = (e) => {
         const key = e.features?.[0]?.properties?._rowKey;
         // Phone: the popup has no room on a 375px map, and the parcel's card
@@ -2768,6 +2811,13 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         const clickedGeom = primaryHits[0]?.geometry ?? contextHits[0]?.geometry;
         wireCoordsCopy(resultClickPopup,
           polygonBboxMidpoint(clickedGeom) ?? [e.lngLat.lng, e.lngLat.lat]);
+        // A popup opened on an earlier click may carry that click's fitted
+        // anchor and height; start from MapLibre's own placement each time.
+        const content = resultClickPopup.getElement()?.querySelector('.maplibregl-popup-content');
+        if (content) { content.style.maxHeight = ''; content.style.overflowY = ''; }
+        resultClickPopup.options.anchor = undefined;
+        resultClickPopup.setLngLat(e.lngLat);
+        fitResultPopup(e.lngLat);
       };
       // Registered per layer, so a click where both overlap fires twice.
       // Harmless and deliberate: the second pass recomputes the identical
