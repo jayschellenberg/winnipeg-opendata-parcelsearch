@@ -10,6 +10,15 @@
 //   - Roll-number search pushes Assessment Parcels geometry into it
 // The hover popup figures out which schema the feature is carrying.
 
+// Map hover on/off (the Hover pill beside Locator, Jason 2026-12-03). Off
+// stands every hover popup down (parcels, neighbourhoods, planning areas)
+// and the sale-group lift, exactly as an armed draw / measure tool does;
+// clicks still open the parcel popup.
+let hoverOff = false;
+export function setMapHoverEnabled(on) { hoverOff = !on; }
+export function isMapHoverEnabled() { return !hoverOff; }
+const hoverStoodDown = () => hoverOff || isShapeDrawing() || isMeasuring();
+
 import { DIMS_MIN_ZOOM, dimsSideFilter } from './lib/dimensionLabels.js';
 import { addMlsAreaLayers, mlsAreaHtml } from './lib/mlsAreas.js';
 import { addFloodLayers } from './lib/floodOverlay.js';
@@ -2597,7 +2606,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         if (!map.isStyleLoaded()) return;
         // Stand down while an area-selection tool is armed: the hover
         // popup would sit on top of the exact point being aimed at.
-        if (isShapeDrawing() || isMeasuring()) {
+        if (hoverStoodDown()) {
           hideHover();
           clearGroupHover();
           return;
@@ -3303,7 +3312,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         className: 'hood-hover-popup hover-popup',
       });
       const hoodHoverHandler = (labelKey) => (e) => {
-        if (isShapeDrawing() || isMeasuring()) {
+        if (hoverStoodDown()) {
           hoodHoverPopup.remove();
           return;
         }
@@ -3335,7 +3344,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // green dashed thing" answered without a click. The `help` cursor
       // is the affordance that there is more in the click popup.
       map.on('mousemove', 'infill-guideline-fill', (e) => {
-        if (isShapeDrawing() || isMeasuring()) { hoodHoverPopup.remove(); return; }
+        if (hoverStoodDown()) { hoodHoverPopup.remove(); return; }
         if (parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
         if (map.getLayoutProperty('infill-guideline-fill', 'visibility') !== 'visible') {
           hoodHoverPopup.remove();
@@ -3357,7 +3366,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
 
       // Infill class hover — names the Area / variant under the cursor.
       map.on('mousemove', 'infill-class-fill', (e) => {
-        if (isShapeDrawing() || isMeasuring()) { hoodHoverPopup.remove(); return; }
+        if (hoverStoodDown()) { hoodHoverPopup.remove(); return; }
         if (parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
         if (map.getLayoutProperty('infill-class-fill', 'visibility') !== 'visible') {
           hoodHoverPopup.remove();
@@ -3381,7 +3390,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
 
       // District Planners hover — district name and planner.
       map.on('mousemove', 'district-planners-fill', (e) => {
-        if (isShapeDrawing() || isMeasuring()) { hoodHoverPopup.remove(); return; }
+        if (hoverStoodDown()) { hoodHoverPopup.remove(); return; }
         if (parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
         if (map.getLayoutProperty('district-planners-fill', 'visibility') !== 'visible') {
           hoodHoverPopup.remove();
@@ -3406,7 +3415,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
 
       // Airport Area hover — one unlabelled polygon, same as infill.
       map.on('mousemove', 'airport-area-fill', (e) => {
-        if (isShapeDrawing() || isMeasuring()) { hoodHoverPopup.remove(); return; }
+        if (hoverStoodDown()) { hoodHoverPopup.remove(); return; }
         if (parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
         if (map.getLayoutProperty('airport-area-fill', 'visibility') !== 'visible') {
           hoodHoverPopup.remove();
@@ -3429,7 +3438,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // Transit walkshed hover — one unlabelled MultiPolygon, same as
       // infill and airport.
       map.on('mousemove', 'transit-walkshed-fill', (e) => {
-        if (isShapeDrawing() || isMeasuring()) { hoodHoverPopup.remove(); return; }
+        if (hoverStoodDown()) { hoodHoverPopup.remove(); return; }
         if (parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
         if (map.getLayoutProperty('transit-walkshed-fill', 'visibility') !== 'visible') {
           hoodHoverPopup.remove();

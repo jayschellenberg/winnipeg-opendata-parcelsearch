@@ -37,6 +37,8 @@ export const PILL_SPECS = {
   // One-parcel results: the parcel shape (default) or a locator pin in its
   // place, for reading the location at cluster or city zoom.
   locator: { inputs: ['pin-toggle'], modes: { shape: [false], pin: [true] } },
+  // Map hover popups on (default) or off. A preference, kept in localStorage.
+  hover:   { inputs: ['hover-off-toggle'], modes: { on: [false], off: [true] } },
   farflung: { inputs: ['far-flung-exclude'],   modes: { keep: [false], exclude: [true] } },
   nominal:  { inputs: ['sales-hide-sentinels'], modes: { exclude: [true], include: [false] } },
 };

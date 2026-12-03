@@ -85,7 +85,10 @@ test('MeasureControl stamps the flag on open and clears it on close', () => {
 });
 
 test('the hover handlers stand down while measuring', () => {
-  assert.ok((mapJs.match(/isShapeDrawing\(\) \|\| isMeasuring\(\)/g) || []).length >= 2);
+  // One guard, hoverStoodDown(), covers drawing, measuring and the Hover
+  // pill's Off; every hover handler calls it.
+  assert.match(mapJs, /const hoverStoodDown = \(\) => hoverOff \|\| isShapeDrawing\(\) \|\| isMeasuring\(\)/);
+  assert.ok((mapJs.match(/hoverStoodDown\(\)/g) || []).length >= 7);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

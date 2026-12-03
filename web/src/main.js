@@ -145,7 +145,7 @@ import {
   setZoningAmendments, setZoningChangesVisible,
   setPublicNoticesData, setPublicNoticesVisible,
   setRedevPermitsData, setRedevPermitsVisible, setRedevAreaData, setFlowHistoryProvider,
-  setNewPlansData, setNewPlansVisible, setNewCondosData, setNewCondosVisible, setNewCondosKind,
+  setNewPlansData, setNewPlansVisible, setMapHoverEnabled, setNewCondosData, setNewCondosVisible, setNewCondosKind,
   setClusterSelection, wireClusterPicker,
 } from './map.js';
 import {
@@ -397,6 +397,8 @@ const $numberingOrderToggle = document.getElementById('numbering-order-toggle');
 const $numberingOrderLabel  = document.getElementById('numbering-order-label');
 const $pinToggle        = document.getElementById('pin-toggle');
 const $pinRow           = document.getElementById('pin-row');
+const $locatorPillRow   = document.getElementById('locator-pill-row');
+const $hoverOffToggle   = document.getElementById('hover-off-toggle');
 
 const EMPTY_FC = { type: 'FeatureCollection', features: [] };
 
@@ -1244,6 +1246,16 @@ if ($numberingToggle) {
     document.body.classList.toggle('numbering-on', active);
     mapReady.then(() => setParcelNumbersVisible(map, active));
     queueUrlWrite();
+  });
+}
+// Map hover on/off: a browser preference (localStorage), not search state.
+const HOVER_OFF_KEY = 'wpg.mapHoverOff';
+if ($hoverOffToggle) {
+  try { $hoverOffToggle.checked = localStorage.getItem(HOVER_OFF_KEY) === '1'; } catch { /* storage blocked */ }
+  setMapHoverEnabled(!$hoverOffToggle.checked);
+  $hoverOffToggle.addEventListener('change', () => {
+    setMapHoverEnabled(!$hoverOffToggle.checked);
+    try { localStorage.setItem(HOVER_OFF_KEY, $hoverOffToggle.checked ? '1' : '0'); } catch { /* storage blocked */ }
   });
 }
 if ($pinToggle) {
@@ -2528,7 +2540,7 @@ function setParcels(surveyFc, assessFc = EMPTY_FC, { fit = true } = {}) {
   pinPoints = pinFeats.length === 1
     ? [shapeFeatureCentroid(pinFeats[0])].filter(Boolean)
     : clusterPinPoints(pinFeats);
-  if ($pinRow) $pinRow.hidden = !pinPoints.length;
+  if ($locatorPillRow) $locatorPillRow.hidden = !pinPoints.length;
   mapReady.then(() => {
     showResults(map, surveyFc, mapAssessFc, { fit });
     setResultPin(map, pinOn ? pinPoints : null);
@@ -5114,7 +5126,7 @@ function clearTable() {
   if ($numberingRow) $numberingRow.hidden = true;
   pinPoints = [];
   pinFeatureCount = 0;
-  if ($pinRow) $pinRow.hidden = true;
+  if ($locatorPillRow) $locatorPillRow.hidden = true;
   document.body.classList.remove('numbering-on');
   mapReady.then(() => {
     setParcelNumberData(map, []);

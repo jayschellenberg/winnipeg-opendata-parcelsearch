@@ -529,9 +529,23 @@
              swaps the parcel shapes for Google-style map pins, one per group of
              parcels that sit together, which still read when zoomed out to the
              cluster or city (the Manitoba app's form, 2026-11-25). -->
-        <div id="pin-row" class="numbering-row" hidden>
+        <div id="pin-row" class="numbering-row">
           <input type="checkbox" id="pin-toggle" class="pill-backing" hidden />
+          <input type="checkbox" id="hover-off-toggle" class="pill-backing" hidden />
+          <!-- Map hover popups on/off; remembered in this browser. -->
           <div
+            class="mode-pill-row numbering-toggle"
+            title="Turn the map's hover popups off (parcel details, neighbourhood and planning-area names, sale-group highlight) so they don't cover what you are looking at. Clicking a parcel still opens its popup. Remembered in this browser."
+          >
+            <span class="mode-pill-prefix">Hover:</span>
+            <div class="mode-pill" role="radiogroup" aria-label="Map hover popups" data-pill="hover">
+              <button type="button" class="mode-btn active" data-mode="on" aria-pressed="true">On</button>
+              <button type="button" class="mode-btn mode-btn-off" data-mode="off" aria-pressed="false">Off</button>
+            </div>
+          </div>
+          <div
+            id="locator-pill-row"
+            hidden
             class="mode-pill-row numbering-toggle"
             title="Show the parcels found as map pins instead of their shapes — easier to find when zoomed out to the cluster or city. Parcels that sit together (within about 100 m) share one pin. Clicking where a parcel is still opens it, and the pins are included in the Capture Map image and, for a multi-parcel subject, in the Addenda Pack neighbourhood and zoning maps."
           >
