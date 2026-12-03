@@ -89,6 +89,17 @@ for (const pt of SUBJECTS) {
     }
     if (pt) assert.ok(!hits(m.obstacles[i], pinBox(m.project(pt.lng, pt.lat))), `${at}: ${fc.features[i].properties.cluster} under the pin`);
   }
+  // The SUBJECT arrow crosses no label (Jason, 2026-12-03).
+  if (pt) {
+    const p = m.project(pt.lng, pt.lat);
+    const pl = placeCallout(p, estimateTextWidth('SUBJECT') + 16, { map: m });
+    const [t] = pl.tails;
+    for (let k = 1; k < 40; k++) {
+      const q = [t[0] + ((p[0] - t[0]) * k) / 40, t[1] + ((p[1] - t[1]) * k) / 40];
+      const on = m.obstacles.findIndex((o) => q[0] > o[0] && q[0] < o[2] && q[1] > o[1] && q[1] < o[3]);
+      assert.equal(on, -1, `${at}: arrow crosses ${on >= 0 && fc.features[on].properties.cluster}`);
+    }
+  }
 }
 
 console.log('clusterMap: all tests passed');

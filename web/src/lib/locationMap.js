@@ -336,6 +336,36 @@ function coveredArea(box, obstacles) {
   return covered;
 }
 
+/** Length of segment a→b inside `box` (Liang–Barsky clip); 0 when clear. */
+function segmentInBox(a, b, box) {
+  let t0 = 0, t1 = 1;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  for (const [p, q] of [[-dx, a[0] - box[0]], [dx, box[2] - a[0]], [-dy, a[1] - box[1]], [dy, box[3] - a[1]]]) {
+    if (p === 0) { if (q < 0) return 0; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return 0; if (r > t0) t0 = r; } else { if (r < t0) return 0; if (r < t1) t1 = r; }
+  }
+  return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) : 0;
+}
+
+/** An arrow drawn across a label is as bad as a box over part of one
+ *  (Jason, 2026-12-03): each point of arrow inside an obstacle costs
+ *  ARROW_COVER, so a 20-point crossing weighs about like covering half a
+ *  typical label. Measured from tail to the arrow's tip. An obstacle that
+ *  holds the target itself, or any of `also` (the two downtown circles on
+ *  the Winnipeg map, which the twin arrows run between), is not counted:
+ *  the arrow has to go in to reach it. */
+const ARROW_COVER = 25;
+function arrowCover(tail, target, obstacles, also = []) {
+  const tip = arrowTipAtPin(tail, target);
+  let len = 0;
+  for (const o of obstacles) {
+    if (!contains(o, target) && !also.some((q) => contains(o, q))) len += segmentInBox(tail, tip, o);
+  }
+  return len * ARROW_COVER;
+}
+
 const onPage = (box, map) => box[0] >= MARGIN && box[1] >= MARGIN
   && box[2] <= map.width - MARGIN && box[3] <= map.height - MARGIN;
 const contains = (box, p) => p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3];
@@ -367,7 +397,8 @@ function candidateBox(p, angle, leader, w, h) {
  *
  * Every candidate (36 directions, or five around the one asked for,
  * × 7 leader lengths) is scored by how much label / symbol area it would
- * cover, plus small pulls toward a short leader and the up-right direction
+ * cover (box over a label, or arrow across one), plus small pulls toward
+ * a short leader and the up-right direction
  * so that among clear spots the familiar one wins. A box that would leave
  * the page is never chosen.
  *
@@ -394,7 +425,8 @@ export function placeCallout(p, width, { map = BASE_MAPS.manitoba, direction = '
       const tip = arrowTipAtPin(tail, p);
       if (Math.hypot(tip[0] - tail[0], tip[1] - tail[1]) < MIN_ARROW) continue;
       const turn = Math.abs(((angle - PREFERRED + 540) % 360) - 180);
-      const score = coveredArea(box, map.obstacles) + leader * 0.25 + turn * 0.3;
+      const score = coveredArea(box, map.obstacles) + arrowCover(tail, p, map.obstacles)
+        + leader * 0.25 + turn * 0.3;
       if (!best || score < best.score) best = { score, box };
     }
   }
@@ -420,11 +452,15 @@ export function placeCallout(p, width, { map = BASE_MAPS.manitoba, direction = '
  */
 export function placeTwinCallout(pMain, pInset, width, { map = BASE_MAPS.winnipeg, height = CALLOUT.height } = {}) {
   const step = 4;
+  // The two circles are a hard line, not just a cost: once arrows across
+  // labels cost something too, a box half on a circle could otherwise win.
+  const circles = map.inset ? [circleBox(map.inset.source), circleBox(map.inset.circle)] : [];
   let best = null;
   for (let cy = height / 2 + MARGIN; cy <= map.height - height / 2 - MARGIN; cy += step) {
     for (let cx = width / 2 + MARGIN; cx <= map.width - width / 2 - MARGIN; cx += step) {
       const box = [cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2];
       if (contains(box, pMain) || contains(box, pInset) || inKeepOut(box, map)) continue;
+      if (circles.some((c) => overlapArea(box, c) > 0)) continue;
       if (overlapArea(box, pinBox(pMain)) > 0 || overlapArea(box, pinBox(pInset)) > 0) continue;
       const t1 = boxExit(box, pMain);
       const t2 = boxExit(box, pInset);
@@ -435,7 +471,8 @@ export function placeTwinCallout(pMain, pInset, width, { map = BASE_MAPS.winnipe
       const l1 = Math.hypot(e1[0] - t1[0], e1[1] - t1[1]);
       const l2 = Math.hypot(e2[0] - t2[0], e2[1] - t2[1]);
       if (l1 < MIN_ARROW || l2 < MIN_ARROW) continue;   // room for the arrowheads to read
-      const score = coveredArea(box, map.obstacles) + (l1 + l2) * 0.3 + Math.abs(l1 - l2) * 0.15;
+      const score = coveredArea(box, map.obstacles) + arrowCover(t1, pMain, map.obstacles, [pInset])
+        + arrowCover(t2, pInset, map.obstacles, [pMain]) + (l1 + l2) * 0.3 + Math.abs(l1 - l2) * 0.15;
       if (!best || score < best.score) best = { score, box, tails: [t1, t2] };
     }
   }
@@ -537,6 +574,7 @@ export function placeMultiCallout(targets, width, { map = BASE_MAPS.manitoba, he
       const tails = [];
       let total = 0;
       let crossings = 0;
+      let crossed = 0;
       let ok = true;
       for (let i = 0; i < targets.length && ok; i++) {
         const t = boxExit(box, targets[i]);
@@ -549,9 +587,10 @@ export function placeMultiCallout(targets, width, { map = BASE_MAPS.manitoba, he
         }
         tails.push(t);
         total += len;
+        crossed += arrowCover(t, targets[i], map.obstacles);
       }
       if (!ok) continue;
-      const score = coveredArea(box, map.obstacles) * 2 + total * 0.1 + crossings * 400;
+      const score = (coveredArea(box, map.obstacles) + crossed) * 2 + total * 0.1 + crossings * 400;
       if (!best || score < best.score) best = { score, box, tails };
     }
   }
