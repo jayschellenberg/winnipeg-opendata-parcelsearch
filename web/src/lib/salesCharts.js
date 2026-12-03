@@ -293,12 +293,14 @@ export function logTrend(points) {
   };
 }
 
-/** "+4.1%/yr (95%: +1.2% to +7.0%)", or the no-trend wording. */
+/** "+4.1%/yr (95%: +1.2% to +7.0%)", or "Not measurable" (no rate and no
+ *  range: a figure beside "spans zero" still reads as a finding) when the
+ *  range spans zero. Same wording as the Manitoba app. */
 export function logTrendWords(lt) {
   if (!lt) return 'too few dated sales for a trend';
   const f = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
   const range = `(95%: ${f(lt.lo)} to ${f(lt.hi)})`;
-  return lt.significant ? `${f(lt.pctPerYear)}/yr ${range}` : `no measurable trend ${range}`;
+  return lt.significant ? `${f(lt.pctPerYear)}/yr ${range}` : 'Not measurable';
 }
 
 // --- Time adjustment and percentile trim (ported from the Manitoba app,

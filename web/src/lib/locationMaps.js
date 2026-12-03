@@ -387,7 +387,7 @@ export function isovalueSurface(sales, { effMs = null, subject = null, unit = '$
   const how = rate !== 0 && effText
     ? `time-adjusted to ${effText} at ${pctYear >= 0 ? '+' : ''}${pctYear.toFixed(1)}% per year (the set's own trend, fitted on log value)`
     : test
-      ? `not time-adjusted: the set shows no measurable trend (95%: ${(100 * test.lo).toFixed(1)}% to ${(100 * test.hi).toFixed(1)}% a year)`
+      ? 'not time-adjusted: the trend in this set is not measurable'
       : 'not time-adjusted (too few dated sales to measure a trend)';
   let caption = `Smoothed (thin-plate spline) ${unit} surface from ${keepAdj.length} ${noun}s; areas more than ${fmtM(gr.mask)} m from a ${noun} are left blank${gr.maskAuto ? ' (auto)' : ''}.`;
   if (subjectValue != null) caption += ` Subject reads about ${fmt(subjectValue)}${unitWord}${subjectInside ? '.' : ' (outside the mask: an extrapolation).'}`;

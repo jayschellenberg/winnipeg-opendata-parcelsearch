@@ -270,7 +270,7 @@ function analysisFor(rows, field) {
     // An unmeasured trend is not applied: carrying every sale by a slope
     // the sales cannot tell from zero would put a number on the exhibit
     // that the data does not support.
-    note = `Values as sold: ${logTrendWords(lt)}, so no time adjustment is applied. Choose a stated rate to carry them anyway.`;
+    note = `Values as sold. Market trend: ${logTrendWords(lt)}, so no time adjustment is applied. Choose a stated rate to carry them anyway.`;
   }
   const a = {
     field, trim, applied, fitted, lt, adjust, adjusted, note,
@@ -369,7 +369,7 @@ function scatterCard({ title, rows, xOf, yOf, xFormat, yFormat, xLabel, yLabel, 
 
   const med = median(fitPts.map((p) => p.y));
   const bits = [`${points.length} sale${points.length === 1 ? '' : 's'}`, `median ${valueFmt(med)}`];
-  if (overTime) bits.push(logTrendWords(lt));
+  if (overTime) bits.push(lt && !lt.significant ? `trend: ${logTrendWords(lt)}` : logTrendWords(lt));
   else if (fit) {
     // A trendline off a handful of scattered points is arithmetic, not
     // evidence, so the strength of the fit is stated beside it.

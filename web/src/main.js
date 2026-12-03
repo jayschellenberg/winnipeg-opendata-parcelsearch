@@ -937,14 +937,14 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $secondaryPlansToggle,
     src:    'secondary-plans',
     fetch:  fetchSecondaryPlans,
-    onLabel:  'Hide Secondary Plans',
+    onLabel:  '',
     offLabel: 'Secondary Plans',
   },
   infill: {
     btn:    () => $infillToggle,
     src:    'infill-guideline',
     fetch:  fetchInfillGuidelineArea,
-    onLabel:  'Hide Infill Area',
+    onLabel:  '',
     offLabel: 'Infill Area',
     // Needs a legend: the six City classes are unlabelled fills and the
     // outer boundary (5guk-f7xw) publishes an `id` and nothing else, so
@@ -955,7 +955,7 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $airportToggle,
     src:    'airport-area',
     fetch:  fetchAirportArea,
-    onLabel:  'Hide Airport Area',
+    onLabel:  '',
     offLabel: 'Airport Area',
     // Same reason as infill: 3nva-2f66 publishes an `id` and nothing
     // else, so one unlabelled polygon needs the legend to name it.
@@ -965,7 +965,7 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $transitWalkshedToggle,
     src:    'transit-walkshed',
     fetch:  fetchFrequentTransitWalkshed,
-    onLabel:  'Hide Transit Walkshed',
+    onLabel:  '',
     offLabel: 'Transit Walkshed',
     // One unlabelled MultiPolygon (Zoning Schedule AC Map 2), so like
     // infill and airport it needs the legend to say what it is and
@@ -979,14 +979,14 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $districtPlannersToggle,
     src:    'district-planners',
     fetch:  fetchDistrictPlanners,
-    onLabel:  'Hide District Planners',
+    onLabel:  '',
     offLabel: 'District Planners',
   },
   mallsCorridors: {
     btn:    () => $mallsCorridorsToggle,
     src:    'malls-corridors',
     fetch:  fetchMallsAndCorridors,
-    onLabel:  'Hide Malls/Corridors',
+    onLabel:  '',
     offLabel: 'Malls/Corridors',
   },
 };
@@ -3294,7 +3294,7 @@ async function toggleContam() {
 
   if (contamEnabled) {
     if (contamLoaded) {
-      $contamToggle.textContent = 'Hide Environmentally Tracked Sites';
+      $contamToggle.textContent = 'Environmentally Tracked Sites';
       return;
     }
     $contamToggle.disabled = true;
@@ -3303,7 +3303,7 @@ async function toggleContam() {
       const fc = await fetchContaminatedSites();
       setContamData(map, fc);
       contamLoaded = true;
-      $contamToggle.textContent = 'Hide Environmentally Tracked Sites';
+      $contamToggle.textContent = 'Environmentally Tracked Sites';
     } catch (err) {
       console.warn('contaminated-sites overlay failed', err);
       contamEnabled = false;
@@ -3375,7 +3375,7 @@ async function showTrafficSource() {
     if ($trafficLegend) $trafficLegend.hidden = true;
   } finally {
     $trafficToggle.disabled = false;
-    $trafficToggle.textContent = trafficEnabled ? 'Hide Traffic' : 'Traffic';
+    $trafficToggle.textContent = 'Traffic';
   }
 }
 
@@ -3416,7 +3416,7 @@ async function toggleTransit() {
 
   if (transitEnabled) {
     if (transitLoaded) {
-      $transitToggle.textContent = 'Hide Transit';
+      $transitToggle.textContent = 'Transit';
       return;
     }
     $transitToggle.disabled = true;
@@ -3429,7 +3429,7 @@ async function toggleTransit() {
       setOverlayData(map, 'transit-routes', routesFc);
       setOverlayData(map, 'transit-stops', stopsFc);
       transitLoaded = true;
-      $transitToggle.textContent = 'Hide Transit';
+      $transitToggle.textContent = 'Transit';
     } catch (err) {
       console.warn('transit overlay failed', err);
       transitEnabled = false;
@@ -3455,7 +3455,7 @@ async function setStreetsEnabled(enabled) {
   streetsEnabled = enabled;
   $streetsToggle.setAttribute('aria-pressed', String(streetsEnabled));
   $streetsToggle.classList.toggle('active', streetsEnabled);
-  $streetsToggle.textContent = streetsEnabled ? 'Hide Current Streets' : 'Current Winnipeg Streets';
+  $streetsToggle.textContent = 'Current Winnipeg Streets';
   await mapReady;
   setOverlayVisible(map, 'streets', streetsEnabled);
 
@@ -3479,7 +3479,7 @@ async function setStreetsEnabled(enabled) {
       setOverlayVisible(map, 'streets', false);
     } finally {
       $streetsToggle.disabled = false;
-      $streetsToggle.textContent = streetsEnabled ? 'Hide Current Streets' : 'Current Winnipeg Streets';
+      $streetsToggle.textContent = 'Current Winnipeg Streets';
     }
   }
 }
@@ -3499,7 +3499,7 @@ function toggleWaterOverlay() {
   if (btn) {
     btn.classList.toggle('active', waterOverlayEnabled);
     btn.setAttribute('aria-pressed', String(waterOverlayEnabled));
-    btn.textContent = waterOverlayEnabled ? 'Hide Water Influence' : 'Water Influence';
+    btn.textContent = 'Water Influence';
   }
   mapReady.then(() => setWaterInfluenceVisible(map, waterOverlayEnabled));
 }
@@ -3929,7 +3929,7 @@ async function toggleDimensions() {
   dimensionsEnabled = !dimensionsEnabled;
   $dimensionsToggle.setAttribute('aria-pressed', String(dimensionsEnabled));
   $dimensionsToggle.classList.toggle('active', dimensionsEnabled);
-  $dimensionsToggle.textContent = dimensionsEnabled ? 'Hide Dimensions*' : 'Dimensions*';
+  $dimensionsToggle.textContent = 'Dimensions*';
   await mapReady;
   setDimensionsVisible(map, dimensionsEnabled);
   if (dimensionsEnabled) refreshDimensions();
@@ -4209,7 +4209,7 @@ async function toggleCitywideParcels() {
     return;
   }
   citywideParcelsEnabled = !citywideParcelsEnabled;
-  $allParcelsToggle.textContent = citywideParcelsEnabled ? 'Hide All Assessment Parcels' : 'All Assessment Parcels';
+  $allParcelsToggle.textContent = 'All Assessment Parcels';
   $allParcelsToggle.setAttribute('aria-pressed', String(citywideParcelsEnabled));
   $allParcelsToggle.classList.toggle('active', citywideParcelsEnabled);
   setCitywideParcelsVisible(map, citywideParcelsEnabled);
@@ -4242,7 +4242,7 @@ async function toggleCitywideSurvey() {
     setCitywideSurveyVisible(map, false);
     citywideSurveyEnabled = false;
   }
-  $allSurveyToggle.textContent = citywideSurveyEnabled ? 'Hide All Survey Parcels' : 'All Survey Parcels';
+  $allSurveyToggle.textContent = 'All Survey Parcels';
   $allSurveyToggle.setAttribute('aria-pressed', String(citywideSurveyEnabled));
   $allSurveyToggle.classList.toggle('active', citywideSurveyEnabled);
 }
@@ -4259,7 +4259,7 @@ async function toggleDwellingUnits() {
     return;
   }
   dwellingUnitsEnabled = !dwellingUnitsEnabled;
-  $dwellingUnitsToggle.textContent = dwellingUnitsEnabled ? 'Hide Dwelling Units' : 'Dwelling Units';
+  $dwellingUnitsToggle.textContent = 'Dwelling Units';
   $dwellingUnitsToggle.setAttribute('aria-pressed', String(dwellingUnitsEnabled));
   $dwellingUnitsToggle.classList.toggle('active', dwellingUnitsEnabled);
   setDwellingUnitsVisible(map, dwellingUnitsEnabled);
@@ -4280,7 +4280,7 @@ async function toggleMultiFamily() {
     return;
   }
   mfEnabled = !mfEnabled;
-  $mfToggle.textContent = mfEnabled ? 'Hide Multi-Family' : 'Multi-Family';
+  $mfToggle.textContent = 'Multi-Family';
   $mfToggle.setAttribute('aria-pressed', String(mfEnabled));
   $mfToggle.classList.toggle('active', mfEnabled);
   setMultiFamilyMinDu(map, clampMfMinDu($mfMinDu?.value));
@@ -4326,6 +4326,7 @@ async function runLegalSearch(inputs, gen) {
   const n = surveyFc.features.length;
   if (n === 0) {
     setCount('No parcels found.');
+    showEmptyState(false); // the banner is the result; "search to begin" would contradict it
     setParcels(EMPTY_FC, EMPTY_FC);
     return;
   }
@@ -4432,6 +4433,7 @@ async function runAssessmentSearch(inputs, gen) {
     setCount(asOf.active
       ? `No parcels found as of ${asOf.snap}.${missingHint}${asOfNote} Turn Historical off to search today’s roll.`
       : `No parcels found.${missingHint}`);
+    showEmptyState(false); // the banner is the result; "search to begin" would contradict it
     setParcels(EMPTY_FC, EMPTY_FC);
     return;
   }
@@ -4813,7 +4815,7 @@ async function loadHistorical(snap) {
     // Only the most-recent load owns the toggle button's state.
     if (myId === historicalLoadId) {
       $historicalToggle.disabled = false;
-      $historicalToggle.textContent = historicalActive ? 'Hide Historical' : 'Historical';
+      $historicalToggle.textContent = 'Historical';
     }
   }
 }
@@ -4885,17 +4887,47 @@ function renderCount() {
   // Phase 5: mirror the same message into the prominent status bar
   // above the results table. Hidden when text is empty so a fresh
   // load doesn't show an empty pill.
-  const status = document.getElementById('results-status');
-  if (status) {
-    if (!text) {
-      status.hidden = true;
-      status.textContent = '';
-    } else {
-      status.hidden = false;
-      status.textContent = text;
-    }
-  }
+  // Not on Sales Analysis while the grid holds no sales: there the bar is
+  // the sales tab's (renderSalesCount), so a Property Search count does not
+  // sit above a tab it does not describe.
+  if (!salesTabOwnsStatusBar()) paintStatusBar(text);
 }
+
+/** Sales Analysis is showing and the grid holds no sales: the property
+ *  result set is still loaded, but this tab does not present it. */
+function salesTabOwnsStatusBar() {
+  return getActiveTab() === 'sales' && !document.body.classList.contains('sales-mode');
+}
+
+/**
+ * Write the one status bar above the results table. It keeps its box when
+ * empty (.is-empty hides it with visibility, not display) so a message
+ * arriving or clearing never moves the table. A class rather than the
+ * `hidden` attribute: Tailwind's [hidden] rule is !important.
+ */
+function paintStatusBar(text) {
+  const bar = document.getElementById('results-status');
+  if (!bar) return null;
+  bar.textContent = text || '';
+  bar.classList.toggle('is-empty', !text);
+  return bar;
+}
+
+// Tab scope (2026-12-03). The grid and the map are shared by both tabs, so
+// after a Property Search the Sales Analysis tab used to show that search's
+// count, rolls summary and rows as if they were sales. body.tab-sales lets
+// style.css hide them until sales are loaded (body.sales-mode); the result
+// set itself is untouched, so going back to Property Search shows it again.
+function syncTabScope(tab) {
+  document.body.classList.toggle('tab-sales', tab === 'sales');
+  document.getElementById('results-status')?.classList.remove('results-status-error', 'results-status-busy');
+  renderCount();
+  renderSalesCount();
+}
+onTabChange(syncTabScope);
+// A ?t=sales link can select the tab before this line runs; the count
+// renderers are not safe to call this early, the class is.
+document.body.classList.toggle('tab-sales', getActiveTab() === 'sales');
 
 // ---------- Roll summary (toolbar) ----------
 // Distinct roll numbers among the rows the grid shows AND has ticked (the
@@ -4998,7 +5030,7 @@ function refreshCount() {
 function parcelCountMsg(n, fc) {
   return fc?.meta?.truncated
     ? `Showing first ${n} parcels (limit reached — refine your search)`
-    : `${n} parcels found`;
+    : `${n} parcel${n === 1 ? '' : 's'} found`;
 }
 
 /**
@@ -5224,6 +5256,12 @@ function renderTable(rows) {
       for (const y of years) counts.set(y, (counts.get(y) || 0) + 1);
       const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
       valueHeader.textContent = top ? `Assess-${top}` : 'Assessment';
+      // Say what the suffix is: the heading changes with the data, and
+      // "Assess-2027" alone does not say it is the assessment year.
+      if (top) {
+        valueHeader.dataset.baseTitle ??= valueHeader.title || '';
+        valueHeader.title = `Assessed value for the ${top} assessment year (the year in the heading). ${valueHeader.dataset.baseTitle}`.trim();
+      }
     } else {
       valueHeader.textContent = 'Assessment';
     }
@@ -8815,9 +8853,8 @@ function renderSalesCount() {
   // sales tab reports itself ONLY in the sidebar, so a long run over the
   // whole archive looks like a frozen page rather than a working one.
   const bar = document.getElementById('results-status');
-  if (bar && document.body.classList.contains('sales-mode')) {
-    bar.hidden = !text;
-    bar.textContent = text;
+  if (bar && (document.body.classList.contains('sales-mode') || getActiveTab() === 'sales')) {
+    paintStatusBar(text);
     bar.classList.remove('results-status-busy');
     bar.classList.toggle('results-status-error', lastSalesCountError && !!text);
   }
@@ -8839,8 +8876,7 @@ function renderSalesCount() {
 function setResultsProgress(text) {
   const bar = document.getElementById('results-status');
   if (!bar) return;
-  bar.hidden = !text;
-  bar.textContent = text || '';
+  paintStatusBar(text);
   bar.classList.remove('results-status-error');
   bar.classList.toggle('results-status-busy', !!text);
 }
@@ -9765,8 +9801,15 @@ async function runSalesAnalysis() {
   const matchedRows = rows.filter((r) => !r.assess.properties._noLiveMatch);
   const distinctShownRolls = new Set(matchedRows.map((r) => r.assess.properties.roll_number)).size;
   const repeatSales = matchedRows.length - distinctShownRolls;
+  // The grid has one row per parcel per sale, so a multi-parcel sale is
+  // several rows. "sales" only when the two counts agree; otherwise say
+  // rows, and how many sales they are (the Manitoba app's rule).
+  const distinctSales = new Set(rows.map((r) => r.assess.properties._saleInstrument || r.assess.properties._compKey || r)).size;
+  const rowsAreSales = distinctSales === rows.length;
   setSalesCount(
-    `${rows.length} sale${rows.length === 1 ? '' : 's'} shown` +
+    (rowsAreSales
+      ? `${rows.length} sale${rows.length === 1 ? '' : 's'} shown`
+      : `${rows.length} sale rows shown (${distinctSales} sale${distinctSales === 1 ? '' : 's'})`) +
     (repeatSales > 0 ? ` · ${repeatSales} repeat sale${repeatSales === 1 ? '' : 's'} of the same parcel` : '') +
     (unmatched ? ` · ${unmatched} not in d4mq-wa44` : '') +
     // Rows with no Parcel ID or no Instrument Number can't be placed or

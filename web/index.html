@@ -79,10 +79,10 @@
              export together). Icon-only to keep the topbar compact;
              each title spells out the gesture. Wired by drawShapes.js. -->
         <span id="shape-tools" class="shape-tools" role="group" aria-label="Area selection tools">
-          <button type="button" id="shape-tool-circle" class="shape-tool-btn" title="Draw radius — click the centre on the map, then click again to set the radius. Click a finished shape to flip Include/Exclude; Esc cancels.">◯</button>
-          <button type="button" id="shape-tool-rectangle" class="shape-tool-btn" title="Draw rectangle — click one corner on the map, then the opposite corner. Click a finished shape to flip Include/Exclude; Esc cancels.">▭</button>
-          <button type="button" id="shape-tool-polygon" class="shape-tool-btn" title="Draw polygon — click vertices on the map; double-click or click the first vertex to close. Click a finished shape to flip Include/Exclude; Esc cancels.">⬠</button>
-          <button type="button" id="shape-tool-clear" class="shape-tool-btn" title="Clear all drawn shapes">⌫</button>
+          <button type="button" id="shape-tool-circle" class="shape-tool-btn" aria-label="Draw circle" title="Draw radius — click the centre on the map, then click again to set the radius. Click a finished shape to flip Include/Exclude; Esc cancels.">◯</button>
+          <button type="button" id="shape-tool-rectangle" class="shape-tool-btn" aria-label="Draw rectangle" title="Draw rectangle — click one corner on the map, then the opposite corner. Click a finished shape to flip Include/Exclude; Esc cancels.">▭</button>
+          <button type="button" id="shape-tool-polygon" class="shape-tool-btn" aria-label="Draw polygon" title="Draw polygon — click vertices on the map; double-click or click the first vertex to close. Click a finished shape to flip Include/Exclude; Esc cancels.">⬠</button>
+          <button type="button" id="shape-tool-clear" class="shape-tool-btn" aria-label="Clear shapes" title="Clear all drawn shapes">⌫</button>
         </span>
         <a
           class="topbar-link"
@@ -313,14 +313,14 @@
                row's three fields share the single combined .tip on Street
                Name, so infoIcon.js renders one ⓘ at the end of the line. -->
           <span class="field address-from-field">
-            <input id="address-from" type="text" placeholder="From #" autocomplete="off" />
+            <input id="address-from" type="text" placeholder="From #" aria-label="From street number" autocomplete="off" />
           </span>
           <span class="field address-to-field">
-            <input id="address-to" type="text" placeholder="To #" autocomplete="off" />
+            <input id="address-to" type="text" placeholder="To #" aria-label="To street number" autocomplete="off" />
           </span>
           <span class="field address-street-field">
             <input
-              id="address-street" type="text" placeholder="Street Name"
+              id="address-street" type="text" placeholder="Street Name" aria-label="Street name"
               autocomplete="off"
               role="combobox" aria-expanded="false" aria-autocomplete="list"
               aria-controls="address-street-suggest"
@@ -410,14 +410,14 @@
           </div>
           <div class="du-row">
             <span class="field du-mode-field">
-              <select id="du-mode">
+              <select id="du-mode" aria-label="Dwelling units filter">
                 <option value="">Any dwelling units</option>
                 <option value="zero">0 DU only</option>
                 <option value="min">Min DU</option>
               </select>
             </span>
             <span class="field du-min-field">
-              <input id="du-min" type="number" min="1" step="1" placeholder="#" disabled />
+              <input id="du-min" type="number" min="1" step="1" placeholder="#" aria-label="Minimum dwelling units" disabled />
               <span class="tip">Dwelling units (DU) filter. "0 DU only" surfaces vacant or non-residential parcels; "Min DU" pairs with the # box for parcels with at least that many units.</span>
             </span>
           </div>
@@ -738,7 +738,7 @@
                  or Far-Flung Exclude silently drops comps. Filled by
                  renderSalesFiltersBadge() in main.js, which also repeats
                  the list on the count line above the table. -->
-            <summary><span class="more-filters-title">Additional filters</span><span
+            <summary><span class="more-filters-title">Additional Filters</span><span
               class="sales-filters-badge"
               id="sales-filters-badge"
               hidden
@@ -969,14 +969,14 @@
                "24 mo" means "this year, last year and the one before". -->
           <div class="date-presets" role="group" aria-label="Sale date range presets">
             <span class="date-presets-prefix">Date:</span>
-            <button type="button" class="date-preset-btn" data-months="3">3 mo</button>
-            <button type="button" class="date-preset-btn" data-months="6">6 mo</button>
-            <button type="button" class="date-preset-btn" data-months="12">12 mo</button>
-            <button type="button" class="date-preset-btn" data-months="24">24</button>
-            <button type="button" class="date-preset-btn" data-months="36">36</button>
-            <button type="button" class="date-preset-btn" data-months="48">48</button>
-            <button type="button" class="date-preset-btn" data-months="60">60</button>
-            <button type="button" class="date-preset-btn" data-months="72">72</button>
+            <button type="button" class="date-preset-btn" data-months="3" title="The last 3 months, to today">3 mo</button>
+            <button type="button" class="date-preset-btn" data-months="6" title="The last 6 months, to today">6 mo</button>
+            <button type="button" class="date-preset-btn" data-months="12" title="The last 12 months, to today">12 mo</button>
+            <button type="button" class="date-preset-btn" data-months="24" title="Last 2 calendar years: from Jan 1, 2 years back, to today">2 yr</button>
+            <button type="button" class="date-preset-btn" data-months="36" title="Last 3 calendar years: from Jan 1, 3 years back, to today">3 yr</button>
+            <button type="button" class="date-preset-btn" data-months="48" title="Last 4 calendar years: from Jan 1, 4 years back, to today">4 yr</button>
+            <button type="button" class="date-preset-btn" data-months="60" title="Last 5 calendar years: from Jan 1, 5 years back, to today">5 yr</button>
+            <button type="button" class="date-preset-btn" data-months="72" title="Last 6 calendar years: from Jan 1, 6 years back, to today">6 yr</button>
             <button type="button" class="date-preset-btn date-preset-clear" data-clear="1" title="Clear the date range">×</button>
           </div>
 
@@ -1793,7 +1793,7 @@
           <!-- Phase 5 status bar above the table. Mirrors the
                #count message in the sidebar but sits next to the
                table so it stays visible while scanning results. -->
-          <div class="results-status" id="results-status" role="status" aria-live="polite" hidden></div>
+          <div class="results-status is-empty" id="results-status" role="status" aria-live="polite"></div>
 
           <!-- Phase 5 toolbar: column preset on the left, gear popover
                on the right. -->
@@ -1878,6 +1878,15 @@
             <p>
               Search by civic address, roll number, or legal description to
               begin. Results will appear here.
+            </p>
+          </div>
+          <!-- Sales Analysis with no sales loaded (style.css shows it on
+               body.tab-sales:not(.sales-mode), where the Property Search
+               rows above are hidden). -->
+          <div id="results-empty-sales" class="results-empty results-empty-sales">
+            <p>
+              Search to load sales from the database, or import a CSV.
+              Sales will appear here.
             </p>
           </div>
         </div>

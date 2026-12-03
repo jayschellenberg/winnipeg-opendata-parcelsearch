@@ -2835,7 +2835,12 @@ body {
      never changes. The reserve is measured: table-pane padding + toolbar,
      header, 5 nowrap rows, plus the grid's horizontal scrollbar. */
   --map-table-reserve: 300px;
-  max-width: min(100%, calc((100dvh - var(--topbar-height, 44px) - var(--map-table-reserve)) * 1950 / 1050));
+  /* Floor: never narrower than the width that goes with the 320px
+     min-height at 1950:1050 (594px). Browser zoom shrinks the viewport
+     HEIGHT in CSS px, and without the floor a 250% zoom left a strip 59px
+     wide and 320px tall with its controls clipped (2026-12-03; same fix
+     as the Manitoba app). */
+  max-width: min(100%, max(calc(320px * 1950 / 1050), calc((100dvh - var(--topbar-height, 44px) - var(--map-table-reserve)) * 1950 / 1050)));
   background: #dfe6e2;
   border-bottom: 1px solid var(--ui-line);
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.65);
@@ -6811,3 +6816,81 @@ body.sales-mode #results tbody tr.starred:hover { background: #f6e6c4; }
 /* A layer's button that must begin a new row, so it never sits beside the
    previous layer's last option. */
 .sidebar .overlay-grid .overlay-group-body > .overlay-row-start { grid-column: 1; }
+
+
+/* ==========================================================================
+   Design-review fixes, 2026-12-03 (same pass as the Manitoba app's)
+   ========================================================================== */
+
+/* One status banner, in reserved space. The bar above the table is the
+   status; the sidebar copies (#count, #sales-count) repeated it and each
+   pushed the layout down as it appeared. The phone shell keeps its own. */
+body:not(.phone) #count,
+body:not(.phone) #sales-count { display: none; }
+body:not(.phone) .results-status { min-height: 32px; box-sizing: border-box; }
+body:not(.phone) .results-status.is-empty { visibility: hidden; }
+body.phone .results-status.is-empty { display: none; }
+
+/* Sales Analysis shows sales, not the last Property Search: until sales are
+   in the grid (body.sales-mode) its rows and rolls summary are hidden and
+   the sales prompt stands in. The rows are still there for Property Search. */
+body.tab-sales:not(.sales-mode) #results tbody,
+body.tab-sales:not(.sales-mode) #roll-summary,
+body.tab-sales:not(.sales-mode) #results-empty { display: none; }
+.results-empty.results-empty-sales { display: none; }
+body.tab-sales:not(.sales-mode) .results-empty.results-empty-sales { display: block; }
+
+/* Clear: outline, so Search is the only filled button in the row. */
+.controls button#clear.danger:not(:disabled),
+.controls button#sales-clear.danger:not(:disabled) {
+  background: #fff;
+  color: var(--ui-danger);
+  border-color: rgba(143, 53, 48, 0.42);
+  box-shadow: none;
+}
+.controls button#clear.danger:hover:not(:disabled),
+.controls button#sales-clear.danger:hover:not(:disabled) {
+  background: var(--ui-danger-soft);
+  color: #6f2824;
+  border-color: #6f2824;
+}
+
+/* Header: wrap onto more lines instead of running off the right (it used to
+   hold the page at 1201px wide whatever the viewport). */
+body:not(.phone) .topbar-nav { flex-wrap: wrap; min-width: 0; row-gap: 2px; justify-content: flex-end; }
+body:not(.phone) .topbar-link,
+body:not(.phone) .topbar-summary { white-space: nowrap; }
+
+/* A focus ring that can be seen: the 16% glow alone was too faint. */
+.controls input[type="text"]:focus-visible,
+.controls input[type="number"]:focus-visible,
+.controls select:focus-visible,
+.sales-date-input:focus-visible,
+.results-toolbar-presets select:focus-visible,
+.chip-input:focus-within {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+
+/* Parcel Pack (ZIP): wrap rather than clip to "Parcel Pack (Z…". */
+.sidebar .capture-row #parcel-pack-btn {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.15;
+}
+
+/* Data Status: one scroll area (the dialog's), not one per section. */
+#data-status-modal .data-status-scroll { max-height: none; overflow: visible; }
+#data-status-modal .data-status-table th { position: static; }
+
+/* "Not connected" and its kin: 4.4:1 on the panel tint, now 7:1. */
+.sales-db-status { color: var(--ui-ink-soft); }
+
+/* "Additional Filters" reads as the same kind of header as "Additional
+   Searches" on the other tab: same case, weight and tracking. */
+.sidebar details.more-filters > summary .more-filters-title {
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}

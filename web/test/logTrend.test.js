@@ -23,7 +23,7 @@ const ok = (c, m) => { assert.ok(c, m); n++; };
   const pts = Array.from({ length: 30 }, (_, i) => ({ x: i * 30 * DAY, y: 1000 * Math.exp((rnd() - 0.5) * 0.8) }));
   const lt = logTrend(pts);
   ok(!lt.significant && lt.lo < 0 && lt.hi > 0, 'a flat noisy market spans zero');
-  ok(logTrendWords(lt).startsWith('no measurable trend'), 'and is not called a trend');
+  ok(logTrendWords(lt) === 'Not measurable', 'and is not called a trend: no rate and no range printed');
 }
 ok(logTrend([{ x: 0, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 3 }]) === null, 'one date is not a trend');
 ok(Math.abs(t975(10) - 2.228) < 1e-9, 't quantile');
