@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-03
+Status: Active | Next: check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom, the new Tools and Data top-bar menus) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-03
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.

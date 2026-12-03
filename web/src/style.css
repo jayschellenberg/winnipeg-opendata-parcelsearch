@@ -2727,6 +2727,38 @@ body {
   padding: 16px 18px;
 }
 
+/* Tools menu (2026-12-03, ported from the Manitoba site): a short list of
+   links in the same drop-down surface as the Data panel. The links keep
+   .topbar-link for their hover and focus rules but take the panel's
+   dark-on-light colours. */
+.topbar-panel.topbar-menu-panel {
+  width: max-content;
+  max-width: 92vw;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.topbar-panel .topbar-link {
+  color: var(--ui-ink, #1a1a1a);
+  white-space: nowrap;
+  padding: 6px 10px;
+  gap: 6px;
+}
+.topbar-panel .topbar-link:hover {
+  color: var(--ui-ink, #1a1a1a);
+  background: var(--ui-accent-soft, #eef6fb);
+  border-color: transparent;
+}
+/* Data Status at the head of the Data panel. */
+.topbar-panel-action {
+  margin: -4px 0 10px -6px;
+  border: 1px solid var(--ui-line-strong, #d4d4d8) !important;
+}
+/* The bar's own labels never wrap; the menus are what make that fit. */
+.topbar-nav > .topbar-link,
+.topbar-summary { white-space: nowrap; }
+
 .topbar-panel-section + .topbar-panel-section {
   border-top-color: var(--ui-line);
 }

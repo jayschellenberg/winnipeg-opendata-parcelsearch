@@ -10011,3 +10011,24 @@ function haversineKm(a, b) {
             Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+
+// Top-bar menus (Tools, Data; 2026-12-03, as on the Manitoba site): one open
+// at a time, closed by a click elsewhere, by Escape, and by choosing a link in
+// the Tools list or the Data panel's Data Status button.
+{
+  const menus = [...document.querySelectorAll('.topbar-details')];
+  const closeAll = (except) => { for (const m of menus) if (m !== except) m.open = false; };
+  for (const m of menus) {
+    m.addEventListener('toggle', () => { if (m.open) closeAll(m); });
+    m.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !m.open) return;
+      m.open = false;
+      m.querySelector('summary')?.focus();
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const inside = e.target.closest?.('.topbar-details');
+    if (!inside) closeAll(null);
+    else if (e.target.closest('.topbar-menu-panel a, #data-status-open')) inside.open = false;
+  });
+}

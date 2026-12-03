@@ -90,48 +90,59 @@
           target="_blank"
           rel="noreferrer"
         ><span aria-hidden="true">🌾</span> Manitoba portal</a>
-        <!-- The Route Optimizer lives on the Manitoba site (route.html there)
-             and works for Winnipeg addresses too: paste a list of stops, get
-             the fastest driving order, a map and a printable check-off list. -->
-        <a
-          class="topbar-link"
-          href="https://manitoba-opendata-parcelsearch.vercel.app/route.html"
-          target="_blank"
-          rel="noreferrer"
-          title="Route Optimizer — put a list of stops in the fastest driving order and print a map and check-off list"
-        ><span aria-hidden="true">🧭</span> Route Optimizer</a>
-        <!-- Canada Post's Find a Postal Code page. A link, not an embedded
-             widget: the page refuses to be framed (X-Frame-Options SAMEORIGIN)
-             and its lookup API (AddressComplete) needs a paid key. -->
-        <a
-          class="topbar-link"
-          href="https://www.canadapost-postescanada.ca/cpc/en/tools/find-a-postal-code.page"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Postal Code Lookup — Canada Post's Find a Postal Code tool"
-        ><span aria-hidden="true">📮</span> Postal Code Lookup</a>
-        <a
-          class="topbar-link"
-          href="https://housing-economic-data.vercel.app/"
-          target="_blank"
-          rel="noreferrer"
-        ><span aria-hidden="true">📊</span> Housing/Data Portal</a>
-        <!-- Winnipeg Permits: the companion permits site (the Permits
-             project's published reports). -->
-        <a
-          class="topbar-link"
-          href="https://winnipeg-permits.vercel.app/"
-          target="_blank"
-          rel="noreferrer"
-          title="Winnipeg Permits — building-permit reports and maps"
-        ><span aria-hidden="true">📋</span> Winnipeg Permits</a>
-        <!-- Data Status. A button wearing the topbar-link look; opens the
-             #data-status-modal dialog (src/dataStatusDialog.js). Emoji is
-             aria-hidden so screen readers get the plain name. -->
-        <button type="button" class="topbar-link" id="data-status-open"><span aria-hidden="true">📅</span> Data Status</button>
+        <!-- Tools menu (2026-12-03, as the Manitoba site did on 2026-12-02):
+             the occasional links sit behind one label so the bar's labels
+             stop wrapping. Manitoba portal stays out, one click away. Open/
+             close behaviour (one menu at a time, outside click, Escape) is in
+             main.js, "Top-bar menus". -->
+        <details class="topbar-details topbar-menu" id="tools-menu">
+          <summary class="topbar-summary">Tools</summary>
+          <div class="topbar-panel topbar-menu-panel">
+            <!-- The Route Optimizer lives on the Manitoba site (route.html there)
+                 and works for Winnipeg addresses too: paste a list of stops, get
+                 the fastest driving order, a map and a printable check-off list. -->
+            <a
+              class="topbar-link"
+              href="https://manitoba-opendata-parcelsearch.vercel.app/route.html"
+              target="_blank"
+              rel="noreferrer"
+              title="Route Optimizer — put a list of stops in the fastest driving order and print a map and check-off list"
+            ><span aria-hidden="true">🧭</span> Route Optimizer</a>
+            <!-- Canada Post's Find a Postal Code page. A link, not an embedded
+                 widget: the page refuses to be framed (X-Frame-Options SAMEORIGIN)
+                 and its lookup API (AddressComplete) needs a paid key. -->
+            <a
+              class="topbar-link"
+              href="https://www.canadapost-postescanada.ca/cpc/en/tools/find-a-postal-code.page"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Postal Code Lookup — Canada Post's Find a Postal Code tool"
+            ><span aria-hidden="true">📮</span> Postal Code Lookup</a>
+            <a
+              class="topbar-link"
+              href="https://housing-economic-data.vercel.app/"
+              target="_blank"
+              rel="noreferrer"
+            ><span aria-hidden="true">📊</span> Housing/Data Portal</a>
+            <!-- Winnipeg Permits: the companion permits site (the Permits
+                 project's published reports). -->
+            <a
+              class="topbar-link"
+              href="https://winnipeg-permits.vercel.app/"
+              target="_blank"
+              rel="noreferrer"
+              title="Winnipeg Permits — building-permit reports and maps"
+            ><span aria-hidden="true">📋</span> Winnipeg Permits</a>
+          </div>
+        </details>
+        <!-- Data menu (2026-12-03): Data Status and the Data sources summary
+             under one label. The button opens the #data-status-modal dialog
+             (src/dataStatusDialog.js). Emoji are aria-hidden so screen
+             readers get the plain names. -->
         <details class="topbar-details" id="data-sources-details">
-          <summary class="topbar-summary">Data sources</summary>
+          <summary class="topbar-summary">Data</summary>
           <div class="topbar-panel" id="data-sources-panel">
+            <button type="button" class="topbar-link topbar-panel-action" id="data-status-open"><span aria-hidden="true">📅</span> Data Status</button>
             <section class="topbar-panel-section">
               <h2>About this tool</h2>
               <p>
