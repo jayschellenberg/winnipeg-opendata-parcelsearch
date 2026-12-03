@@ -1434,12 +1434,23 @@
             <input type="number" id="public-notices-parcels-max" min="1" max="9999" step="1" placeholder="max" aria-label="Public Notices and Rezonings: maximum by-law parcel count" />
           </label>
           <div class="overlay-subhead" role="heading" aria-level="3">New development</div>
+          <!-- New Plans: survey plans that were not in the oldest archived
+               survey snapshot (2025-03-14), dated to the window they first
+               appeared in. Built offline by web/scripts/build-new-plans.mjs
+               into public/new-plans.geojson (lib/newPlans.js). -->
+          <button id="new-plans-toggle" type="button" data-icon="🆕" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="New Plans — survey plans registered since 14 March 2025, the oldest archived survey snapshot: completed subdivisions (and consolidations / re-surveys; the City data does not say which). Each is dated to the window it first appeared in the City's Survey Parcels; darker green = more recent. Grey = an older plan the City added late. Lot outlines from zoom 13, a dot per plan below that. Click for the plan number and lot count.">New Plans</button>
+          <label class="overlay-select-field range-field" data-layer-set="planning">
+            <span title="Show only new plans with this many lots. Blank = no limit. 2 to 2 picks out lot splits; 10 and up, larger subdivisions.">Lots</span>
+            <input type="number" id="new-plans-lots-min" min="1" max="9999" step="1" placeholder="min" aria-label="New Plans: minimum lot count" />
+            <span>to</span>
+            <input type="number" id="new-plans-lots-max" min="1" max="9999" step="1" placeholder="max" aria-label="New Plans: maximum lot count" />
+          </label>
           <!-- One Within dropdown for the whole New development section:
                New Plans (first seen in City data), New Condos (year built)
                and Redevelopment Permits (issue date). Kept as
                id="new-plans-years" so old links (ny=) still apply. -->
-          <label class="overlay-select-field overlay-row-start" data-layer-set="planning">
-            <span title="Applies to every layer in New development. New Plans: first appeared in the City data within this many years (coverage starts 2025-03-14; a plan dated to a window that straddles the cutoff is kept). New Condos: units dated (year built) within this many years; condos start at 2016. Redevelopment Permits: issued within this many years; permits are loaded from 1 January ten years ago, so All = that.">Within</span>
+          <label class="overlay-select-field" data-layer-set="planning">
+            <span title="Applies to every layer in New development. New Plans: first appeared in the City data within this many years (coverage starts 2025-03-14; a plan dated to a window that straddles the cutoff is kept). New Condos: units dated (year built) within this many years; condos start at 2016. Redevelopment Permits: issued within this many years; permits are loaded from 1 January ten years ago, so All = that.">All within</span>
             <select id="new-plans-years" aria-label="New development (plans, condos, permits): years back">
               <option value="1">1 year</option>
               <option value="2">2 years</option>
@@ -1448,17 +1459,6 @@
               <option value="10">10 years</option>
               <option value="all">All years</option>
             </select>
-          </label>
-          <!-- New Plans: survey plans that were not in the oldest archived
-               survey snapshot (2025-03-14), dated to the window they first
-               appeared in. Built offline by web/scripts/build-new-plans.mjs
-               into public/new-plans.geojson (lib/newPlans.js). -->
-          <button id="new-plans-toggle" type="button" data-icon="🆕" class="secondary" data-layer-set="planning" aria-pressed="false" title="New Plans — survey plans registered since 14 March 2025, the oldest archived survey snapshot: completed subdivisions (and consolidations / re-surveys; the City data does not say which). Each is dated to the window it first appeared in the City's Survey Parcels; darker green = more recent. Grey = an older plan the City added late. Lot outlines from zoom 13, a dot per plan below that. Click for the plan number and lot count.">New Plans</button>
-          <label class="overlay-select-field range-field" data-layer-set="planning">
-            <span title="Show only new plans with this many lots. Blank = no limit. 2 to 2 picks out lot splits; 10 and up, larger subdivisions.">Lots</span>
-            <input type="number" id="new-plans-lots-min" min="1" max="9999" step="1" placeholder="min" aria-label="New Plans: minimum lot count" />
-            <span>to</span>
-            <input type="number" id="new-plans-lots-max" min="1" max="9999" step="1" placeholder="max" aria-label="New Plans: maximum lot count" />
           </label>
           <!-- New Condos: condo developments whose units the assessor dates
                to 2016 or later, apartments and row-house condos apart. Built
