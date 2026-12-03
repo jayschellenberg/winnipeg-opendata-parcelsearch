@@ -2562,6 +2562,26 @@ body:not(.numbering-on) .seq-col {
 .numbering-row .numbering-toggle {
   margin-left: 0;
 }
+/* The map-options row: Hover and Pins are plain checkboxes so all three
+   controls fit one sidebar line; Numbering keeps its pill, with the short
+   labels ("Number:", "Roll #", "Entry"). font-size:0 hides the long text
+   but keeps it in the accessibility tree. */
+#pin-row { gap: 4px 14px; flex-wrap: nowrap; }
+#pin-row .map-opt-check { margin-left: 0; }
+#pin-row .numbering-group .mode-pill-prefix { font-size: 0; margin-right: 5px; }
+#pin-row .numbering-group .mode-pill-prefix::after { content: "Number:"; font-size: 12px; }
+#pin-row .numbering-group .mode-btn { padding-left: 7px; padding-right: 7px; }
+#pin-row .numbering-group .mode-btn[data-short] { font-size: 0; }
+#pin-row .numbering-group .mode-btn[data-short]::after { content: attr(data-short); font-size: 12px; }
+/* Numbering's pill inside the map-options row (#pin-row): a group that
+   comes and goes with the results, laid out inline with Hover and Locator. */
+.numbering-group {
+  display: inline-flex;
+  align-items: center;
+}
+.numbering-group[hidden] {
+  display: none;
+}
 
 /* Checkbox-with-label used by the numbering row and, on the results
    toolbar, by "Include legend in map image" (left of the spacer, so it

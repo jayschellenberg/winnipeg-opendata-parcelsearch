@@ -509,52 +509,39 @@
              the URL state read them); the pill is a view — lib/pillBinding.js.
              main.js hides the Entry order segment (#numbering-order-label)
              unless the results came from an entered roll list. -->
-        <div id="numbering-row" class="numbering-row" hidden>
-          <input type="checkbox" id="numbering-toggle" class="pill-backing" hidden />
-          <input type="checkbox" id="numbering-order-toggle" class="pill-backing" hidden />
-          <div
-            id="numbering-toggle-label"
-            class="mode-pill-row numbering-toggle"
-            title="Number the result parcels 1..N on the map and show a matching # column in the grid. Ordered by roll number (or by entry order); a multi-parcel sale and a repeat sale of the same parcel each carry one number. The number stays fixed to a parcel through re-sorts and area filters, and joins the Current Map View image and the CSV export."
-          >
-            <span class="mode-pill-prefix">Numbering:</span>
-            <div class="mode-pill" role="radiogroup" aria-label="Parcel numbering" data-pill="numbering">
-              <button type="button" class="mode-btn active mode-btn-off" data-mode="off" aria-pressed="true">Off</button>
-              <button type="button" class="mode-btn" data-mode="roll" data-short="Roll #" aria-pressed="false" title="Number the parcels by roll number.">By roll #</button>
-              <button id="numbering-order-label" type="button" class="mode-btn" data-mode="entry" data-short="Entry" aria-pressed="false" hidden title="Number the parcels in the order you entered them — the Roll # chips here, or the pasted / uploaded rows on Sales Analysis — instead of by roll number. Entering 01003547800 then 01003546600 makes 01003547800 #1. A multi-parcel sale still carries one number, taken from its first-entered parcel; rolls the list did not name follow, by roll number. Only offered when the results came from an entered list of two or more rolls.">Entry order</button>
-            </div>
-          </div>
-        </div>
-        <!-- Numbering's counterpart, shown whenever parcels are on the map. Pin
-             swaps the parcel shapes for Google-style map pins, one per group of
-             parcels that sit together, which still read when zoomed out to the
-             cluster or city (the Manitoba app's form, 2026-11-25). -->
+        <!-- The map-options row, always shown and MOVED under the active tab
+             by main.js (placeNumberingRow): Hover (always), then Numbering
+             (#numbering-row, results with 2+ parcels) and Locator
+             (#locator-pill-row, whenever parcels are on the map). Locator's
+             Pin swaps the parcel shapes for Google-style map pins, one per
+             group of parcels that sit together, which still read when zoomed
+             out to the cluster or city (the Manitoba app's form, 2026-11-25). -->
         <div id="pin-row" class="numbering-row">
-          <input type="checkbox" id="pin-toggle" class="pill-backing" hidden />
-          <input type="checkbox" id="hover-off-toggle" class="pill-backing" hidden />
           <!-- Map hover popups on/off; remembered in this browser. -->
-          <div
-            class="mode-pill-row numbering-toggle"
-            title="Turn the map's hover popups off (parcel details, neighbourhood and planning-area names, sale-group highlight) so they don't cover what you are looking at. Clicking a parcel still opens its popup. Remembered in this browser."
-          >
-            <span class="mode-pill-prefix">Hover:</span>
-            <div class="mode-pill" role="radiogroup" aria-label="Map hover popups" data-pill="hover">
-              <button type="button" class="mode-btn active" data-mode="on" aria-pressed="true">On</button>
-              <button type="button" class="mode-btn mode-btn-off" data-mode="off" aria-pressed="false">Off</button>
+          <label class="numbering-toggle map-opt-check" title="Map hover popups: parcel details, neighbourhood and planning-area names, sale-group highlight. Untick to stop them covering what you are looking at; clicking a parcel still opens its popup. Remembered in this browser.">
+            <input type="checkbox" id="hover-toggle" checked />
+            Hover
+          </label>
+          <div id="numbering-row" class="numbering-group" hidden>
+            <input type="checkbox" id="numbering-toggle" class="pill-backing" hidden />
+            <input type="checkbox" id="numbering-order-toggle" class="pill-backing" hidden />
+            <div
+              id="numbering-toggle-label"
+              class="mode-pill-row numbering-toggle"
+              title="Number the result parcels 1..N on the map and show a matching # column in the grid. Ordered by roll number (or by entry order); a multi-parcel sale and a repeat sale of the same parcel each carry one number. The number stays fixed to a parcel through re-sorts and area filters, and joins the Current Map View image and the CSV export."
+            >
+              <span class="mode-pill-prefix">Numbering:</span>
+              <div class="mode-pill" role="radiogroup" aria-label="Parcel numbering" data-pill="numbering">
+                <button type="button" class="mode-btn active mode-btn-off" data-mode="off" aria-pressed="true">Off</button>
+                <button type="button" class="mode-btn" data-mode="roll" data-short="Roll #" aria-pressed="false" title="Number the parcels by roll number.">By roll #</button>
+                <button id="numbering-order-label" type="button" class="mode-btn" data-mode="entry" data-short="Entry" aria-pressed="false" hidden title="Number the parcels in the order you entered them — the Roll # chips here, or the pasted / uploaded rows on Sales Analysis — instead of by roll number. Entering 01003547800 then 01003546600 makes 01003547800 #1. A multi-parcel sale still carries one number, taken from its first-entered parcel; rolls the list did not name follow, by roll number. Only offered when the results came from an entered list of two or more rolls.">Entry order</button>
+              </div>
             </div>
           </div>
-          <div
-            id="locator-pill-row"
-            hidden
-            class="mode-pill-row numbering-toggle"
-            title="Show the parcels found as map pins instead of their shapes — easier to find when zoomed out to the cluster or city. Parcels that sit together (within about 100 m) share one pin. Clicking where a parcel is still opens it, and the pins are included in the Capture Map image and, for a multi-parcel subject, in the Addenda Pack neighbourhood and zoning maps."
-          >
-            <span class="mode-pill-prefix">Locator:</span>
-            <div class="mode-pill" role="radiogroup" aria-label="Parcel locator" data-pill="locator">
-              <button type="button" class="mode-btn active mode-btn-off" data-mode="shape" aria-pressed="true">Shape</button>
-              <button type="button" class="mode-btn" data-mode="pin" aria-pressed="false">Pin</button>
-            </div>
-          </div>
+          <label id="locator-pill-row" class="numbering-toggle map-opt-check" hidden title="Locator pins: show the parcels found as map pins instead of their shapes — easier to find when zoomed out to the cluster or city. Parcels that sit together (within about 100 m) share one pin. Clicking where a parcel is still opens it, and the pins are included in the Capture Map image and, for a multi-parcel subject, in the Addenda Pack neighbourhood and zoning maps.">
+            <input type="checkbox" id="pin-toggle" />
+            Pins
+          </label>
         </div>
         <span id="count" class="count"></span>
         </section><!-- /tab-panel-property -->

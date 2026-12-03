@@ -398,7 +398,7 @@ const $numberingOrderLabel  = document.getElementById('numbering-order-label');
 const $pinToggle        = document.getElementById('pin-toggle');
 const $pinRow           = document.getElementById('pin-row');
 const $locatorPillRow   = document.getElementById('locator-pill-row');
-const $hoverOffToggle   = document.getElementById('hover-off-toggle');
+const $hoverToggle      = document.getElementById('hover-toggle');
 
 const EMPTY_FC = { type: 'FeatureCollection', features: [] };
 
@@ -1250,12 +1250,12 @@ if ($numberingToggle) {
 }
 // Map hover on/off: a browser preference (localStorage), not search state.
 const HOVER_OFF_KEY = 'wpg.mapHoverOff';
-if ($hoverOffToggle) {
-  try { $hoverOffToggle.checked = localStorage.getItem(HOVER_OFF_KEY) === '1'; } catch { /* storage blocked */ }
-  setMapHoverEnabled(!$hoverOffToggle.checked);
-  $hoverOffToggle.addEventListener('change', () => {
-    setMapHoverEnabled(!$hoverOffToggle.checked);
-    try { localStorage.setItem(HOVER_OFF_KEY, $hoverOffToggle.checked ? '1' : '0'); } catch { /* storage blocked */ }
+if ($hoverToggle) {
+  try { $hoverToggle.checked = localStorage.getItem(HOVER_OFF_KEY) !== '1'; } catch { /* storage blocked */ }
+  setMapHoverEnabled($hoverToggle.checked);
+  $hoverToggle.addEventListener('change', () => {
+    setMapHoverEnabled($hoverToggle.checked);
+    try { localStorage.setItem(HOVER_OFF_KEY, $hoverToggle.checked ? '0' : '1'); } catch { /* storage blocked */ }
   });
 }
 if ($pinToggle) {
@@ -1651,27 +1651,22 @@ onTabChange(() => queueUrlWrite());
 // both panels, so there is one checkbox state and no syncing — the
 // Manitoba app's placeMapOptionsRow pattern.
 function placeNumberingRow(tab) {
-  if (!$numberingRow) return;
+  // The one map-options row (#pin-row: Hover, Numbering, Locator) moves;
+  // #numbering-row is a group inside it.
+  if (!$pinRow) return;
   const panel = document.querySelector(`.sidebar-tab-panel[data-tab="${tab}"]`);
   if (!panel) return;
-  // Each panel marks where the pill belongs. On Property that slot sits
-  // inside the Import list row, so numbering shares a half-width row with
-  // the control that produces a list to number; on Sales it is a row of
-  // its own. Falling back to "after the first action row" keeps the old
+  // Each panel marks where the row belongs (on its own line under Search /
+  // Clear). Falling back to "after the first action row" keeps the old
   // behaviour for any panel that has not declared a slot.
-  // The locator row (one-parcel results) rides along right after it: the
-  // two never show together, so they share the one slot.
   const slot = panel.querySelector('[data-numbering-slot]');
   if (slot) {
-    if ($numberingRow.parentElement !== slot) slot.appendChild($numberingRow);
+    if ($pinRow.parentElement !== slot) slot.appendChild($pinRow);
   } else {
     const actionRow = panel.querySelector(':scope > .action-row');
-    if (actionRow && actionRow.nextElementSibling !== $numberingRow) {
-      actionRow.insertAdjacentElement('afterend', $numberingRow);
+    if (actionRow && actionRow.nextElementSibling !== $pinRow) {
+      actionRow.insertAdjacentElement('afterend', $pinRow);
     }
-  }
-  if ($pinRow && $numberingRow.nextElementSibling !== $pinRow) {
-    $numberingRow.insertAdjacentElement('afterend', $pinRow);
   }
 }
 onTabChange(placeNumberingRow);
