@@ -15,6 +15,7 @@ import {
   streetNameSet,
   suggestStreets,
   suggestHint,
+  suggestStreetRows,
   STREET_SUGGEST_MIN_QUERY,
 } from '../src/lib/streetSuggest.js';
 
@@ -137,7 +138,9 @@ test('the type-stripping fallback only fires when the literal pass finds nothing
   assert.deepEqual(names(suggestStreets(INDEX, 'Portage Ave')), ['PORTAGE']);
   // The fallback re-runs the FULL ranking on the widened query, so it
   // offers the same set typing "ELM" would.
-  assert.deepEqual(names(suggestStreets(INDEX, 'Elm Street')), ['ELM', 'ELM PARK']);
+  // A typed type narrows to names that have it (2026-12-03): ELM PARK is a
+  // ROAD, so "Elm Street" offers ELM only.
+  assert.deepEqual(names(suggestStreets(INDEX, 'Elm Street')), ['ELM']);
   // Genuinely absent stays absent — the fallback must not invent a hit.
   assert.deepEqual(suggestStreets(INDEX, 'ZZZZ'), []);
 });
@@ -173,6 +176,19 @@ test('suggestHint names every type the street has, then the count', () => {
   const m = INDEX.find((e) => e.name === 'MIDDLE GATE');
   assert.equal(suggestHint(m), '40 parcels');
   assert.equal(suggestHint({ types: [], count: 1 }), '1 parcel');
+});
+
+test('rows: one per street and type, so Assiniboine Avenue can be picked apart', () => {
+  const labels = (q) => suggestStreetRows(INDEX, q).map((r) => r.label);
+  assert.deepEqual(labels('ASSINIBOINE'), ['ASSINIBOINE', 'ASSINIBOINE AVENUE', 'ASSINIBOINE CRESCENT', 'ASSINIBOINE GROVE']);
+  // A typed or part-typed type keeps only the matching rows.
+  assert.deepEqual(labels('Assiniboine Ave'), ['ASSINIBOINE AVENUE']);
+  assert.deepEqual(labels('assiniboine c'), ['ASSINIBOINE CRESCENT']);
+  assert.deepEqual(labels('assiniboine g'), ['ASSINIBOINE GROVE']);
+  const ave = suggestStreetRows(INDEX, 'Assiniboine Ave')[0];
+  assert.equal(ave.count, 333, 'the row counts its own type');
+  assert.equal(suggestHint(ave), '333 parcels');
+  assert.match(suggestHint(suggestStreetRows(INDEX, 'ASSINIBOINE')[0]), /^AVENUE · CRESCENT · GROVE/);
 });
 
 console.log('streetSuggest.test.js: all assertions passed');

@@ -2566,7 +2566,7 @@ body:not(.numbering-on) .seq-col {
    controls fit one sidebar line; Numbering keeps its pill, with the short
    labels ("Number:", "Roll #", "Entry"). font-size:0 hides the long text
    but keeps it in the accessibility tree. */
-#pin-row { gap: 4px 14px; flex-wrap: nowrap; }
+#pin-row { gap: 4px 14px; flex-wrap: nowrap; justify-content: flex-start; margin-left: 0; }
 #pin-row .map-opt-check { margin-left: 0; }
 #pin-row .numbering-group .mode-pill-prefix { font-size: 0; margin-right: 5px; }
 #pin-row .numbering-group .mode-pill-prefix::after { content: "Number:"; font-size: 12px; }
@@ -6952,3 +6952,36 @@ body:not(.phone) .topbar-summary { white-space: nowrap; }
    stuck one padding lower once scrolled, and the row scrolling past showed
    through the gap above it (2026-12-03). */
 body:not(.phone) .sidebar-tabs { top: -12px; }
+
+/* ==========================================================================
+   Compact search boxes, 2026-12-03 (Jason: "more like MB"): the Manitoba
+   app's 30px fields (5px padding) and single-line Roll # strip, desktop
+   only; phone mode keeps its 44px touch targets.
+   ========================================================================== */
+body:not(.phone) .controls input[type="text"],
+body:not(.phone) .controls input[type="number"],
+body:not(.phone) .controls input[type="date"],
+body:not(.phone) .controls select {
+  min-height: 30px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  line-height: 17.5px;
+}
+body:not(.phone) .controls .chip-input {
+  min-height: 30px;
+  padding: 2px 6px;
+}
+body:not(.phone) .controls .chip-input .chip-input-text {
+  min-height: 0;
+  padding: 2px 1px;
+}
+body:not(.phone) .sidebar details.additional-searches > summary {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+/* .controls button's 36px min-height stretched every row with an ⓘ past
+   its 30px boxes (the Manitoba app's 2026-10-22 fix). */
+body:not(.phone) .controls .field .info-icon {
+  min-height: 0;
+  align-self: center;
+}

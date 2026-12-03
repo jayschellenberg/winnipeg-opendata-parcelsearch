@@ -291,10 +291,27 @@ test('buildAddressClauses — a picked street matches exactly, not as a substrin
     buildAddressClauses({ addressStreet: "ST MARY'S", addressStreetExact: true }),
     [`${STREET_COL} = 'ST MARYS'`]
   );
+  // A name ending in a type word reads either way: the whole name (ELM
+  // PARK) or the name plus that type, whichever the roll has.
   assert.deepEqual(
     buildAddressClauses({ addressStreet: 'ELM PARK', addressStreetExact: true }),
-    [`${STREET_COL} = 'ELM PARK'`]
+    [`(${STREET_COL} = 'ELM PARK' OR (${STREET_COL} = 'ELM' AND upper(street_type) in ('PARK', 'PK')))`]
   );
+});
+
+test('buildAddressClauses — a street type narrows to that type, in both datasets spellings', () => {
+  // Picked from the per-type rows.
+  assert.deepEqual(
+    buildAddressClauses({ addressStreet: 'VICTORIA AVENUE', addressStreetExact: true }),
+    [`(${STREET_COL} = 'VICTORIA AVENUE' OR (${STREET_COL} = 'VICTORIA' AND upper(street_type) in ('AVENUE', 'AVE', 'AV')))`]
+  );
+  // Typed, abbreviated.
+  assert.deepEqual(
+    buildAddressClauses({ addressStreet: 'Victoria Cres' }),
+    [`(${STREET_COL} like '%VICTORIA%' AND upper(street_type) in ('CRESCENT', 'CRES', 'CRESC'))`]
+  );
+  // No type typed: every type, as before.
+  assert.deepEqual(buildAddressClauses({ addressStreet: 'Victoria' }), [`${STREET_COL} like '%VICTORIA%'`]);
 });
 
 test('buildAddressClauses — number + street compose; garbage numbers are ignored', () => {

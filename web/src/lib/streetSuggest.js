@@ -30,7 +30,7 @@
  * exported separately from the DOM controller so the ranking rules can be
  * unit tested without a browser.
  */
-import { streetKey, normalizeStreetQuery } from '../soda.js';
+import { streetKey, normalizeStreetQuery, STREET_TYPE_WORDS } from '../soda.js';
 
 /** Rows shown at once. Eight fills the sidebar without covering the
  *  Roll # field below it. */
@@ -88,9 +88,9 @@ export function buildStreetIndex(rows) {
   }
   const index = [];
   for (const entry of byName.values()) {
-    entry.types = [...entry._types.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([t]) => t);
+    const sorted = [...entry._types.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    entry.types = sorted.map(([t]) => t);
+    entry.typeCounts = Object.fromEntries(sorted);
     delete entry._types;
     index.push(entry);
   }
@@ -151,13 +151,64 @@ function rank(index, q, limit) {
  * ends in a type word still reaches its own street.
  */
 export function suggestStreets(index, query, limit = STREET_SUGGEST_LIMIT) {
+  return suggestMatches(index, query, limit).entries;
+}
+
+/** The rows the list shows: suggestStreets' names, one row per type. */
+export function suggestStreetRows(index, query, limit = STREET_SUGGEST_LIMIT) {
+  const { entries, only } = suggestMatches(index, query, limit);
+  return expandTypes(entries, only, limit);
+}
+
+function suggestMatches(index, query, limit) {
+  const none = { entries: [], only: null };
   const q = suggestKey(query);
-  if (q.length < STREET_SUGGEST_MIN_QUERY) return [];
+  if (q.length < STREET_SUGGEST_MIN_QUERY) return none;
   const direct = rank(index || [], q, limit);
-  if (direct.length) return direct;
+  if (direct.length) return { entries: direct, only: null };
+  // A typed (part of a) street type at the end: "VICTORIA AV", "VICTORIA C".
+  // Rank on the name and keep only the matching types.
+  const tokens = q.split(' ');
+  if (tokens.length > 1) {
+    const types = typesStartingWith(tokens[tokens.length - 1]);
+    const rest = tokens.slice(0, -1).join(' ');
+    if (types.size && rest.length >= STREET_SUGGEST_MIN_QUERY) {
+      const hits = rank(index || [], rest, limit).filter((e) => e.types?.some((t) => types.has(t)));
+      if (hits.length) return { entries: hits, only: types };
+    }
+  }
   const relaxed = suggestKey(normalizeStreetQuery(query));
-  if (!relaxed || relaxed === q || relaxed.length < STREET_SUGGEST_MIN_QUERY) return [];
-  return rank(index || [], relaxed, limit);
+  if (!relaxed || relaxed === q || relaxed.length < STREET_SUGGEST_MIN_QUERY) return none;
+  return { entries: rank(index || [], relaxed, limit), only: null };
+}
+
+/** Full type words whose name or an abbreviation starts with `tail`. */
+function typesStartingWith(tail) {
+  const out = new Set();
+  if (!tail) return out;
+  for (const [full, abbrs] of Object.entries(STREET_TYPE_WORDS)) {
+    if (full.startsWith(tail) || abbrs.some((a) => a.startsWith(tail))) out.add(full);
+  }
+  return out;
+}
+
+/**
+ * One row per street AND type, so Victoria Avenue can be picked apart from
+ * Victoria Crescent (Jason, 2026-12-03). A name with several types first
+ * gets an "all types" row (the old behaviour), then a row per type, biggest
+ * first. `only` (a Set of full type words) keeps just those types and drops
+ * the all-types row. Each row: { name, type, label, count, types }.
+ */
+export function expandTypes(entries, only = null, limit = STREET_SUGGEST_LIMIT) {
+  const out = [];
+  for (const e of entries || []) {
+    const types = (e.types || []).filter((t) => !only || only.has(t));
+    if (!only && types.length !== 1) out.push({ ...e, type: null, label: e.name });
+    for (const t of types) {
+      out.push({ ...e, type: t, label: `${e.name} ${t}`, count: e.typeCounts?.[t] ?? e.count, types: [t] });
+    }
+  }
+  return out.slice(0, limit);
 }
 
 /** The grey half of a row: "AVENUE · CRESCENT · 449 parcels". Types
@@ -165,7 +216,8 @@ export function suggestStreets(index, query, limit = STREET_SUGGEST_LIMIT) {
  *  the count is the tiebreaker the eye uses after that. */
 export function suggestHint(entry) {
   const parts = [];
-  if (entry?.types?.length) parts.push(entry.types.join(' · '));
+  // A per-type row already names its type in the label.
+  if (!entry?.type && entry?.types?.length) parts.push(entry.types.join(' · '));
   const n = Number(entry?.count) || 0;
   parts.push(`${n.toLocaleString()} parcel${n === 1 ? '' : 's'}`);
   return parts.join(' · ');
@@ -242,14 +294,15 @@ export function createStreetSuggest({ inputId, listId, loadIndex, onSearch }) {
   function accept(entry) {
     if (!entry) return;
     accepting = true;
-    $input.value = entry.name;
+    const value = entry.label || entry.name;
+    $input.value = value;
     // A pick names ONE street, so it searches as an exact match — CHARLES
     // must not also return ST CHARLES. Stored as the picked name rather
     // than a flag so any script write to the field (URL restore, map
     // address pick, clear) can only ever turn it off, never mislabel a
     // different value. Set before the 'input' below so the URL writer
     // sees it.
-    $input.dataset.exactStreet = entry.name;
+    $input.dataset.exactStreet = value;
     // main.js hangs the URL-state writer off 'input', and setting .value
     // in script fires nothing.
     $input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -276,7 +329,7 @@ export function createStreetSuggest({ inputId, listId, loadIndex, onSearch }) {
       row.setAttribute('aria-selected', 'false');
       const name = document.createElement('span');
       name.className = 'street-suggest-name';
-      name.textContent = entry.name;
+      name.textContent = entry.label || entry.name;
       const hint = document.createElement('span');
       hint.className = 'street-suggest-hint';
       hint.textContent = suggestHint(entry);
@@ -300,7 +353,7 @@ export function createStreetSuggest({ inputId, listId, loadIndex, onSearch }) {
       // The field can have moved on while the first fetch was in flight.
       if (document.activeElement !== $input) return;
       if (suggestKey($input.value).length < STREET_SUGGEST_MIN_QUERY) { close(); return; }
-      matches = suggestStreets(index, $input.value);
+      matches = suggestStreetRows(index, $input.value);
       active = -1;
       render();
     });

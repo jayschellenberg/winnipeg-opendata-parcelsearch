@@ -199,7 +199,9 @@ const run = async () => {
     await type(input, 'PARK');
     test('list opens with the ranked matches', () => {
       assert.equal(list.hidden, false);
-      assert.deepEqual(optionNames(list), ['PARK', 'PARK EAST', 'PARK WEST']);
+      // One row per street AND type (2026-12-03): PARK has three types, so an
+      // all-types row comes first, then each type; one-type names show theirs.
+      assert.deepEqual(optionNames(list), ['PARK', 'PARK BOULEVARD', 'PARK PLACE', 'PARK CIRCLE', 'PARK EAST DRIVE', 'PARK WEST DRIVE']);
       assert.equal(input.getAttribute('aria-expanded'), 'true');
       // The .tip tooltip drops into the same spot; two stacked panels
       // read as a rendering bug.
@@ -223,15 +225,15 @@ const run = async () => {
       assert.equal(activeIndex(list), -1, 'nothing highlighted until asked');
       key(input, 'ArrowDown'); assert.equal(activeIndex(list), 0);
       key(input, 'ArrowDown'); assert.equal(activeIndex(list), 1);
-      key(input, 'ArrowDown'); assert.equal(activeIndex(list), 2);
+      for (let i = 2; i <= 5; i++) { key(input, 'ArrowDown'); assert.equal(activeIndex(list), i); }
       // Past the last row lands back on "my own typing", not on row 0.
       key(input, 'ArrowDown'); assert.equal(activeIndex(list), -1);
       // And up from there wraps to the LAST row.
-      key(input, 'ArrowUp');   assert.equal(activeIndex(list), 2);
-      key(input, 'ArrowUp');   assert.equal(activeIndex(list), 1);
+      key(input, 'ArrowUp');   assert.equal(activeIndex(list), 5);
+      key(input, 'ArrowUp');   assert.equal(activeIndex(list), 4);
     });
     test('the active row is announced to a screen reader', () => {
-      assert.equal(input.getAttribute('aria-activedescendant'), 'address-street-suggest-opt-1');
+      assert.equal(input.getAttribute('aria-activedescendant'), 'address-street-suggest-opt-4');
     });
   }
 
@@ -242,8 +244,8 @@ const run = async () => {
     key(input, 'ArrowDown');
     const ev = key(input, 'Enter');
     test('Enter accepts the highlighted street BEFORE the search reads the field', () => {
-      assert.equal(input.value, 'PARK EAST');
-      assert.deepEqual(searches, ['PARK EAST'], 'searched the accepted name, not the typed text');
+      assert.equal(input.value, 'PARK BOULEVARD');
+      assert.deepEqual(searches, ['PARK BOULEVARD'], 'searched the accepted street and type, not the typed text');
       assert.equal(ev.defaultPrevented, true);
       assert.equal(list.hidden, true, 'list closes on accept');
     });
@@ -286,7 +288,7 @@ const run = async () => {
     key(input, 'ArrowDown');
     key(input, 'Enter');
     test('a pick makes the field an exact-street search', () => {
-      assert.equal(input.value, 'PARK EAST');
+      assert.equal(input.value, 'PARK BOULEVARD');
       assert.equal(isExactStreetPick(input), true);
     });
     await type(input, 'PARK EAS');

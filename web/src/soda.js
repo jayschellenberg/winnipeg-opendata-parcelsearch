@@ -3515,6 +3515,35 @@ const STREET_QUERY_TYPE_TOKENS = new Set([
 const STREET_QUERY_FRENCH_PREFIXES = new Set([
   'RUE', 'AVENUE', 'BOULEVARD', 'CHEMIN', 'PROMENADE', 'IMPASSE', 'ALLEE',
 ]);
+// Street types by full word (the assessment roll's spelling) with the
+// abbreviations people type and the Civic Addresses dataset (cam2-ii3u)
+// stores: the roll says AVENUE, cam2 says AVE. A type clause matches every
+// spelling so both datasets agree. Values checked against both datasets'
+// distinct street_type lists, 2026-12-03.
+export const STREET_TYPE_WORDS = {
+  AVENUE: ['AVE', 'AV'], STREET: ['ST'], DRIVE: ['DR'], ROAD: ['RD'],
+  CRESCENT: ['CRES', 'CRESC'], BAY: [], BOULEVARD: ['BLVD', 'BVD'], PLACE: ['PL'],
+  WAY: ['WY'], COVE: ['CV'], HIGHWAY: ['HWY'], LANE: ['LN'], COURT: ['CRT', 'CT'],
+  TRAIL: ['TRL'], GATE: [], ROW: [], CLOSE: ['CL'], POINT: ['PT'], PATH: [],
+  PARK: ['PK'], CIRCLE: ['CIR'], GROVE: ['GRV'], WALK: [], PARKWAY: ['PKWY', 'PKY'],
+  TERRACE: ['TERR', 'TER'], PROMENADE: ['PROM'], COMMON: [], CROSSING: ['CROSS'],
+  BEND: [], SQUARE: ['SQ'], KEY: [], RIDGE: [], GARDENS: ['GDNS'], GARDEN: ['GDN'],
+  RUN: [], ALLEY: [], MEWS: [], FREEWAY: ['FWY'], PASS: [], VISTA: [], HOLLOW: [],
+};
+const STREET_TYPE_CANON = new Map();
+for (const [full, abbrs] of Object.entries(STREET_TYPE_WORDS)) {
+  STREET_TYPE_CANON.set(full, full);
+  for (const a of abbrs) STREET_TYPE_CANON.set(a, full);
+}
+/** 'AVE' / 'AVENUE' / 'AV' -> 'AVENUE'; null when not a street type. */
+export function canonicalStreetType(token) {
+  return STREET_TYPE_CANON.get(String(token ?? '').toUpperCase().replace(/\./g, '').trim()) || null;
+}
+/** Every spelling of one canonical type, for an IN (...) clause. */
+export function streetTypeSpellings(full) {
+  return [full, ...(STREET_TYPE_WORDS[full] || [])];
+}
+
 const STREET_QUERY_DIRECTIONS = new Set([
   'N', 'S', 'E', 'W', 'NORTH', 'SOUTH', 'EAST', 'WEST',
 ]);
@@ -3571,18 +3600,35 @@ let KNOWN_STREET_NAMES = null;
  * right direction for the same reason it is everywhere else here.
  */
 export function normalizeStreetQuery(raw, known = KNOWN_STREET_NAMES) {
+  return splitStreetQuery(raw, known).name;
+}
+
+/**
+ * normalizeStreetQuery's name plus the street TYPE it dropped, as the
+ * roll's full word: "Victoria Ave" -> { name: 'VICTORIA', type: 'AVENUE' }.
+ * The type is what lets a search mean Victoria Avenue and not Victoria
+ * Crescent (Jason, 2026-12-03). null when no type was typed, or when the
+ * whole string is itself a street the roll carries (ELM PARK keeps PARK
+ * as part of its name, not as a type).
+ */
+export function splitStreetQuery(raw, known = KNOWN_STREET_NAMES) {
   const s = streetKey(raw);
-  if (!s) return '';
+  if (!s) return { name: '', type: null };
   const tokens = s.split(' ');
   if (tokens.length > 1 && STREET_QUERY_FRENCH_PREFIXES.has(tokens[0])) tokens.shift();
   if (tokens[0] === 'SAINT') tokens[0] = 'ST';
   const isKnown = () => known != null && known.has(tokens.join(' '));
-  if (isKnown()) return tokens.join(' ');
+  if (isKnown()) return { name: tokens.join(' '), type: null };
   if (tokens.length > 1 && STREET_QUERY_DIRECTIONS.has(tokens[tokens.length - 1])) tokens.pop();
-  if (isKnown()) return tokens.join(' ');
-  if (tokens.length > 1 && STREET_QUERY_TYPE_TOKENS.has(tokens[tokens.length - 1])) tokens.pop();
-  return tokens.join(' ');
+  if (isKnown()) return { name: tokens.join(' '), type: null };
+  let type = null;
+  if (tokens.length > 1 && STREET_QUERY_TYPE_TOKENS.has(tokens[tokens.length - 1])) {
+    type = canonicalStreetType(tokens.pop());
+  }
+  return { name: tokens.join(' '), type };
 }
+
+const streetTypeClause = (full) => `upper(street_type) in (${streetTypeSpellings(full).map((t) => `'${t}'`).join(', ')})`;
 
 /**
  * Punctuation-insensitive street_name match. Strips apostrophes and periods
@@ -3597,13 +3643,26 @@ function streetNameClause(value, exact = false) {
   // the roll's own spelling and means that one street: CHARLES must not
   // also return ST CHARLES, which a substring LIKE always would. No
   // normalizeStreetQuery here — a picked name is never a typed "Ave".
+  //
+  // A pick can carry its type ("VICTORIA AVENUE", from the per-type rows).
+  // Matched as either the whole string being the name (ELM PARK) or the
+  // name plus that type, so it reads right whether or not the known-name
+  // list has loaded yet (a link restored on a cold tab).
   if (exact) {
     const key = streetKey(value);
-    return key ? `${column} = '${escapeSoql(key)}'` : null;
+    if (!key) return null;
+    const whole = `${column} = '${escapeSoql(key)}'`;
+    const tokens = key.split(' ');
+    const type = tokens.length > 1 ? canonicalStreetType(tokens[tokens.length - 1]) : null;
+    if (!type) return whole;
+    const rest = tokens.slice(0, -1).join(' ');
+    return `(${whole} OR (${column} = '${escapeSoql(rest)}' AND ${streetTypeClause(type)}))`;
   }
-  const normalized = normalizeStreetQuery(value);
-  if (!normalized) return null;
-  return `${column} like '%${escapeSoql(normalized)}%'`;
+  // Typed: "Victoria Ave" searches the VICTORIA names with type AVENUE.
+  const { name, type } = splitStreetQuery(value);
+  if (!name) return null;
+  const like = `${column} like '%${escapeSoql(name)}%'`;
+  return type ? `(${like} AND ${streetTypeClause(type)})` : like;
 }
 
 // Row endpoint for the assessment dataset. ASSESS_URL is the .geojson
