@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: run r\setup_schedule.ps1 from an elevated PowerShell so the snapshot download moves to Jan 1 + Jul 1; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try the Find as of that date box, the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: run r\setup_schedule.ps1 from an elevated PowerShell so the snapshot download moves to Jan 1 + Jul 1; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -17,8 +17,9 @@ sites, neighbourhoods, parcel dimensions, MLS areas, rezoning by-laws and
 notices, newly registered survey plans, and redevelopment permits: new-construction and
 demolition permits over 3, 5 or 10 years with a teardown-rebuild flag and a summary card
 for the subject's neighbourhood cluster and a 1 km ring); browse **historical as-of-date
-parcels** with inferred lineage and size-change highlighting, and find a parcel
-in a snapshot by roll number or address (including rolls since retired); analyse
+parcels** with inferred lineage and size-change highlighting, where Property
+Search answers for the as-of date (rolls since retired are found, rolls created
+since are left out, rows show the snapshot's record); analyse
 comparable sales from SABRE exports (drop a file, paste a block, or connect a
 folder as a local sales database); export results to CSV.
 
@@ -31,10 +32,34 @@ by `r/build_historical_tiles.R` from the companion
 data repo, which still serves the lineage and as-of zoning files via CDN).
 Tiles cannot be searched, so the same script writes a search lookup per
 snapshot beside its archive (`wpg-hist-<date>-search.json.gz`: roll, address
-and a point for every assessment parcel) for the **Find as of that date** box
-under the Historical toggle (`web/src/lib/historicalSearch.js`);
+and a point for every assessment parcel; `web/src/lib/historicalSearch.js`);
 `Rscript r/build_historical_tiles.R --search-only --publish` rebuilds and
 uploads the lookups alone.
+
+**Property Search with Historical on** (`web/src/lib/asOfSearch.js`, since
+2026-12-02; it replaced the separate Find as of that date box). A roll or
+address search is answered for the "As of" date:
+
+- Rolls today's roll returns that the snapshot lacks are left out, and the
+  count line says how many and which ("created after <date>").
+- Rolls and addresses only the snapshot has are added as rows marked "roll
+  since retired", with the rolls inferred to have taken the land in the hover.
+- Every row shows the snapshot's address, zoning, lot size, assessed value,
+  property use and outline, read from the neighbourhood parcel shards in
+  wpg-parcel-history. The Roll Number cell carries an "(as of <date>)" tag
+  whose hover lists today's values where they differ; lot / block / plan and
+  description cells are marked "(today)". The CSV gains a **Record As Of**
+  column.
+- Turning Historical on or off, or changing the date, re-runs the search in
+  the grid.
+- On the map the as-of lot lines and labels (address + roll) stand in for
+  today's, and hovering any as-of parcel shows its record.
+
+Limits: the 2025-03-14 snapshot has survey parcels only, so searches there show
+today's records and say so. Legal (lot / block / plan) searches are always
+today's. A result spread over more than 12 neighbourhoods keeps today's records
+(with a note) instead of loading that many shards. Successor rolls are inferred
+lineage, not a City record. The roll link always opens today's assessment.
 
 ## Quickstart
 

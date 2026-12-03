@@ -2639,6 +2639,22 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         // richer (e.g. address-enrichment + partial-lot flags).
         let citywideHits = [];
         let surveyLot = null;
+        // Under an as-of date the one hover box off the results is the
+        // as-of parcel's: what that land was THEN. Today's fabric and survey
+        // tooltips stand down, so two boxes naming two rolls never show.
+        // (A result row already carries the snapshot's record.)
+        if (!primaryHits.length && !contextHits.length && historicalOn
+            && map.getLayer('historical-parcels-fill')) {
+          const asOfHit = map.queryRenderedFeatures(e.point, { layers: ['historical-parcels-fill'] })[0];
+          if (asOfHit) {
+            map.getCanvas().style.cursor = 'pointer';
+            hoverTo({
+              html: historicalParcelHtml(asOfHit.properties, historicalSnap ?? ''),
+              lngLat: e.lngLat, geom: null, isResult: false,
+            }, e.point);
+            return;
+          }
+        }
         if (!primaryHits.length && !contextHits.length) {
           if (map.getLayer('citywide-parcels-fill')) {
             citywideHits = map.queryRenderedFeatures(e.point, { layers: ['citywide-parcels-fill'] });
@@ -3459,8 +3475,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       let histPopupToken = 0;
       // lineageKind: which archive file answers this layer ('lineage' by roll,
       // 'survey-lineage' by survey id), or null for zoning, which has none.
-      // Open the popup for one feature's properties at a point. Shared by the
-      // layer clicks below and by focusHistoricalParcel (the find box).
+      // Open the popup for one feature's properties at a point.
       const openHistPopup = (lngLat, p, htmlFn, lineageKind = null, key = null) => {
         const snap = historicalSnap ?? '';
         const token = ++histPopupToken;
@@ -3477,8 +3492,6 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           }).catch(() => { /* lineage is a bonus; the popup already stands */ });
         }
       };
-      openHistParcelPopup = (lngLat, p) => openHistPopup(lngLat, p, historicalParcelHtml, 'lineage',
-        p.roll_number != null && p.roll_number !== '' ? String(p.roll_number) : null);
       const wireHist = (layerId, htmlFn, deferTo = [], lineageKind = null, keyOf = null) => {
         onLayerClick(map, layerId, (e) => {
           if (!map.getLayer(layerId) || map.getLayoutProperty(layerId, 'visibility') !== 'visible') return;
@@ -4211,10 +4224,19 @@ export function setWaterInfluenceVisible(map, visible) {
 }
 
 export function setCitywideParcelsVisible(map, visible) {
-  const v = visible ? 'visible' : 'none';
-  if (map.getLayer('citywide-parcels-fill')) map.setLayoutProperty('citywide-parcels-fill', 'visibility', v);
-  if (map.getLayer('citywide-parcels-line')) map.setLayoutProperty('citywide-parcels-line', 'visibility', v);
-  if (map.getLayer('citywide-parcels-label')) map.setLayoutProperty('citywide-parcels-label', 'visibility', v);
+  citywideParcelsWanted = !!visible;
+  applyCitywideParcelsVisibility(map);
+}
+
+// Today's parcel fabric draws when All Assessment Parcels is on AND no
+// as-of overlay is: under an as-of date the dashed as-of lots and their
+// labels are the lot lines on screen, and today's grey ones under them
+// would show two dates' boundaries at once.
+function applyCitywideParcelsVisibility(map) {
+  const v = citywideParcelsWanted && !historicalOn ? 'visible' : 'none';
+  for (const id of ['citywide-parcels-fill', 'citywide-parcels-line', 'citywide-parcels-label']) {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
+  }
   // The badges sit above the parcel labels only while those draw.
   repositionParcelNumbers(map);
 }
@@ -5254,6 +5276,19 @@ function popupHtml(p) {
     const lines = [];
     if (p.roll_number) lines.push(`<strong>Roll #</strong> ${rollDetailLink(p.roll_number, `Open Roll ${p.roll_number} on the City assessment site`)}`);
     if (p.full_address) lines.push(escapeHtml(properCaseAddress(p.full_address)));
+    // A row Property Search answered for an as-of date (lib/asOfSearch.js):
+    // said right under the identity lines, because the link above still
+    // opens today's record.
+    if (p._asOfOnly || p._asOfRow) {
+      const now = p._asOfSuccessors
+        ? ` Its land is inferred to be roll ${escapeHtml(String(p._asOfSuccessors))} now.` : '';
+      lines.push(`<strong style="color:#b45309">Parcel as of ${escapeHtml(p._asOfSnapshot || 'the selected snapshot')}</strong>`
+        + '<br><small style="color:#888">'
+        + (p._asOfOnly ? `Roll since retired.${now} ` : '')
+        + 'Address, zoning, size, assessed value, use and boundary are that date\u2019s record'
+        + (p._asOfOnly ? '.' : '; the roll link opens today\u2019s assessment.')
+        + ' Verify against by-law / title.</small>');
+    }
     lines.push(...useAndZoningLines(p));
     const size = parcelSizeLine(p);
     if (size) lines.push(size);
@@ -5641,13 +5676,14 @@ const HIST_TILE_SOURCE = 'historical-tiles';
 const HIST_TILE_LAYERS = ['historical-zoning-fill', 'historical-zoning-line', 'historical-zoning-label',
                           'historical-parcels-fill', 'historical-parcels-line',
                           'historical-survey-fill', 'historical-survey-line',
-                          'historical-found-line'];
+                          'historical-parcels-label'];
 let historicalTilesUrlLoaded = null;
-// The roll the find box last went to: outlined by `historical-found-line`
-// until another is found or the overlay is hidden. Kept here so a snapshot
-// swap, which rebuilds the layers, does not carry a stale outline across.
-let historicalFoundRoll = null;
-const histFoundFilter = (roll) => ['==', ['to-string', ['get', 'roll_number']], roll || '__none__'];
+// True while the as-of overlay is drawing. Today's parcel fabric and its
+// labels (All Assessment Parcels) stand down for as long as it is, so the
+// lot lines and labels on screen are one date's (applyCitywideParcelsVisibility),
+// and the hover names the as-of parcel.
+let historicalOn = false;
+let citywideParcelsWanted = false;
 // The archive floor is z11, but its z11 tiles are thinned to the 2 MB tile
 // budget (--drop-densest-as-needed), which drops about a quarter of the zoning
 // district pieces there. The overlay is meant to be read from z12
@@ -5735,38 +5771,29 @@ function addHistoricalTileLayers(map, beforeId) {
     layout: { visibility: 'none' },
     paint: { 'line-color': '#7c3aed', 'line-width': 1.6, 'line-opacity': 0.9, 'line-dasharray': [2, 2] },
   }, beforeId);
-  // The parcel the find box went to: a solid outline over the dashed one.
+  // Address and roll as the snapshot recorded them, in the overlay's
+  // amber-brown: under an as-of date these replace today's parcel labels.
+  // Read off the parcel polygons (the archive has no label points), so a lot
+  // cut by a tile edge can be named on each side of it.
   map.addLayer({
-    id: 'historical-found-line', type: 'line', source: HIST_TILE_SOURCE, 'source-layer': 'parcels',
-    layout: { visibility: 'none', 'line-join': 'round' },
-    filter: histFoundFilter(historicalFoundRoll),
-    paint: { 'line-color': '#0891b2', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 4.5], 'line-opacity': 0.95 },
-  }, beforeId);
-}
-
-/**
- * Go to one parcel of the snapshot on screen (the find box): outline it, fly
- * there, and open its as-of popup once its tile has arrived. `hit` is a
- * lib/historicalSearch.js match: { roll, address, lon, lat }. The popup reads
- * the tile's own properties; if the parcel's tile never shows (a failed
- * request), it falls back to the roll and address the lookup carries.
- */
-export function focusHistoricalParcel(map, hit) {
-  if (!hit || !map.getSource(HIST_TILE_SOURCE)) return;
-  const roll = String(hit.roll);
-  historicalFoundRoll = roll;
-  if (map.getLayer('historical-found-line')) map.setFilter('historical-found-line', histFoundFilter(roll));
-  const lngLat = [hit.lon, hit.lat];
-  const open = () => {
-    if (historicalFoundRoll !== roll) return;          // another find superseded this one
-    const feats = map.querySourceFeatures(HIST_TILE_SOURCE, { sourceLayer: 'parcels', filter: histFoundFilter(roll) });
-    const p = feats[0]?.properties || { roll_number: roll, full_address: hit.address };
-    openHistParcelPopup?.(lngLat, p);
-  };
-  map.once('moveend', () => {
-    if (map.areTilesLoaded()) open(); else map.once('idle', open);
+    id: 'historical-parcels-label', type: 'symbol', source: HIST_TILE_SOURCE, 'source-layer': 'parcels',
+    minzoom: 16,
+    layout: {
+      visibility: 'none',
+      'text-field': ['step', ['zoom'],
+        ['format', ['coalesce', ['get', 'full_address'], ''], {}],
+        17,
+        ['format', ['coalesce', ['get', 'full_address'], ''], {}, '\n',
+          ['to-string', ['get', 'roll_number']], { 'font-scale': 0.85 }]],
+      'text-font': ['Open Sans Semibold'],
+      'text-size': 10,
+      'symbol-placement': 'point',
+      'text-allow-overlap': false,
+      'text-ignore-placement': false,
+      'text-max-width': 8,
+    },
+    paint: { 'text-color': '#92400e', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.2 },
   });
-  map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), 17), duration: 900 });
 }
 
 /**
@@ -5783,7 +5810,6 @@ export function setHistoricalTileSnapshot(map, url, snap) {
   for (const id of HIST_TILE_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource(HIST_TILE_SOURCE)) map.removeSource(HIST_TILE_SOURCE);
   historicalTilesUrlLoaded = pm;
-  historicalFoundRoll = null;      // a found roll belongs to the snapshot it was found in
   if (!pm) return;
   map.addSource(HIST_TILE_SOURCE, { type: 'vector', url: pm, minzoom: 11, maxzoom: 18 });
   addHistoricalTileLayers(map, historicalBeforeId(map));
@@ -5812,20 +5838,16 @@ export function setHistoricalLineageProvider(fn) {
 // the overlay can close it — otherwise a popup quoting an as-of parcel sat
 // open over a map that no longer showed the overlay (seen live, 2026-09-14).
 let histClickPopup = null;
-// (lngLat, tileProperties) => opens the as-of parcel popup; set in setupLayers.
-let openHistParcelPopup = null;
 
 export function setHistoricalVisible(map, on) {
   const vis = on ? 'visible' : 'none';
-  if (!on) {
-    historicalFoundRoll = null;
-    if (map.getLayer('historical-found-line')) map.setFilter('historical-found-line', histFoundFilter(null));
-  }
   for (const id of ['historical-parcels-fill', 'historical-parcels-line',
                     'historical-survey-fill', 'historical-survey-line',
-                    'historical-found-line']) {
+                    'historical-parcels-label']) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
   }
+  historicalOn = !!on;
+  applyCitywideParcelsVisibility(map);
   if (!on && histClickPopup?.isOpen()) histClickPopup.remove();
 }
 

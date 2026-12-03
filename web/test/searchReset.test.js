@@ -106,6 +106,9 @@ const PER_RESULT = [
   // was built for; a property search clears it so the previous comp
   // search's colours cannot sit over unrelated parcels.
   'categoryColorSlots',
+  // Whether the grid holds a Property Search (so Historical on / off / date
+  // re-runs it). Dropped by clearTable, set again by runSearch.
+  'propertySearchShown',
 ];
 
 // State that SURVIVES a search on purpose. Listed with the reason, so the

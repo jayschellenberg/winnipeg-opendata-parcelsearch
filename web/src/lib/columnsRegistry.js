@@ -17,7 +17,7 @@
 import { formatSqFt, formatAcres } from './format.js';
 import { assessmentUrl, walkscoreUrl, floodToolUrl } from './links.js';
 import {
-  td, badgeTd, truncatedTd, addressTd, linkTd, assessmentTd, noShapeTd,
+  td, badgeTd, truncatedTd, addressTd, linkTd, assessmentTd, noShapeTd, asOfRollTd, markTodayOnAsOfRow,
   formatDollars, formatPct, formatZone2, formatCoord, formatDist,
   stripZoningCode, propertyTypeBadgeClass, pucsBadgeClass,
 } from './cells.js';
@@ -293,8 +293,14 @@ export const COLUMNS = [
     csv: { header: 'Comp Tag', extract: (a) => compTagText(a._compKey) } },
 
   { key: 'roll',         header: 'Roll Number',   mode: 'always', sortable: true,
-    render: (a) => linkTd(assessmentUrl(a), a.roll_number),
-    csv: { header: 'Roll Number', extract: (a) => a.roll_number } },
+    render: (a) => asOfRollTd(linkTd(assessmentUrl(a), a.roll_number), a),
+    // Record As Of: blank on a row that is today's record. A date means the
+    // row's address, zoning, lot size, assessed value, property use and
+    // outline are that snapshot's (Historical on); the rest is today's.
+    csv: [
+      { header: 'Roll Number', extract: (a) => a.roll_number },
+      { header: 'Record As Of', extract: (a) => a._asOfSnapshot ?? '' },
+    ] },
 
   // Every civic address on the parcel, not just the assessment record's
   // own — the cross-reference against cam2-ii3u finds the side doors and
@@ -666,19 +672,19 @@ export const COLUMNS = [
   { key: 'lot',          header: 'Lot',           mode: 'always', sortable: true,
     // _noShape is stamped by joinAssessmentWithSurvey on a roll with no
     // geometry: the lot is unknowable, not still loading.
-    render: (a, s) => (a._noShape && s.lot == null ? noShapeTd() : truncatedTd(s.lot, 10)),
+    render: (a, s) => (a._noShape && s.lot == null ? noShapeTd() : markTodayOnAsOfRow(truncatedTd(s.lot, 10), a)),
     csv: { header: 'Lot', extract: (_a, s) => s.lot } },
 
   { key: 'block',        header: 'Block',         mode: 'always', sortable: true,
-    render: (_a, s) => td(s.block),
+    render: (a, s) => markTodayOnAsOfRow(td(s.block), a),
     csv: { header: 'Block', extract: (_a, s) => s.block } },
 
   { key: 'plan',         header: 'Plan',          mode: 'always', sortable: true,
-    render: (_a, s) => td(s.plan),
+    render: (a, s) => markTodayOnAsOfRow(td(s.plan), a),
     csv: { header: 'Plan', extract: (_a, s) => s.plan } },
 
   { key: 'desc',         header: 'Description',   mode: 'always', sortable: true,
-    render: (_a, s) => td(s.description),
+    render: (a, s) => markTodayOnAsOfRow(td(s.description), a),
     csv: { header: 'Description', extract: (_a, s) => s.description } },
 
   { key: 'zoning',       header: 'Zoning',        mode: 'always', sortable: true,

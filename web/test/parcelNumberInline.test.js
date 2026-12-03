@@ -83,7 +83,11 @@ test('the badge and the callout dot sit above the parcel label, inside the parce
 });
 
 test('All Assessment Parcels on/off re-places the badges', () => {
-  assert.match(fnBodyOf('setCitywideParcelsVisible'), /repositionParcelNumbers\(map\)/,
+  // The layer visibility (and with it the badges) is decided in one place,
+  // because an as-of Historical overlay also hides today's parcel labels.
+  assert.match(fnBodyOf('setCitywideParcelsVisible'), /applyCitywideParcelsVisibility\(map\)/,
+    'toggling All Assessment Parcels must go through the shared visibility rule');
+  assert.match(fnBodyOf('applyCitywideParcelsVisibility'), /repositionParcelNumbers\(map\)/,
     'toggling the parcel labels leaves the badges where they were');
 });
 

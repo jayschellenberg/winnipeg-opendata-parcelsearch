@@ -1641,6 +1641,21 @@ export async function purgeHistoricalZoningCache() {
   } catch { /* cache housekeeping only */ }
 }
 
+// One neighbourhood's assessment parcels as they stood on a snapshot date:
+// the record and outline Property Search shows under an as-of date
+// (lib/asOfSearch.js). About 2 MB apiece, so kept in memory for the session
+// rather than in IndexedDB; a failed fetch is retried on the next search.
+const histParcelShards = new Map();
+export function fetchHistoricalParcelShard(snap, slug) {
+  const key = `${snap}/${slug}`;
+  if (!histParcelShards.has(key)) {
+    const p = fetchHistJson(`${snap}/parcels/${slug}.json`);
+    histParcelShards.set(key, p);
+    p.then((fc) => { if (!fc) histParcelShards.delete(key); });
+  }
+  return histParcelShards.get(key);
+}
+
 /** Lineage for one neighbourhood. dir = 'lineage' (assessment, by roll_number) |
  *  'survey-lineage' (survey, by survey_id). Returns { events, by_roll |
  *  by_survey_id, ... }. */

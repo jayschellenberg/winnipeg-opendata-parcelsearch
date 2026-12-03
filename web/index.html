@@ -1558,21 +1558,7 @@
                 <span>As of</span>
                 <select id="historical-date" aria-label="Historical snapshot date"></select>
               </label>
-              <button id="historical-toggle" type="button" data-icon="🕰️" class="secondary" data-layer-set="historical" aria-pressed="false" disabled title="Overlay an earlier snapshot's assessment parcels (dashed amber, tinted by size change vs today's roll), survey lots (dashed violet), and — where captured — the whole-city zoning as of that date, to compare against today (e.g. a lot's size/shape before a subdivision). The whole city loads at once; zoom to 12 or closer to see the parcels. Pick a date and toggle. Click a parcel for its as-of roll / area / value, inferred lineage, and a link to the current assessment page.">Historical</button>
-              <!-- Find a parcel in the chosen snapshot by roll or address
-                   (lib/historicalSearch.js). The tiles cannot be searched, so
-                   this reads the snapshot's lookup file; picking a match turns
-                   the overlay on, flies there and outlines the parcel. -->
-              <div class="historical-search" id="historical-search" data-layer-set="historical">
-                <input id="historical-search-input" class="historical-search-input" type="text"
-                       placeholder="Find as of that date: address or roll #" autocomplete="off"
-                       role="combobox" aria-autocomplete="list" aria-expanded="false"
-                       aria-controls="historical-search-list"
-                       aria-label="Find a parcel in the chosen snapshot by address or roll number"
-                       title="Search the assessment parcels as they stood on the As of date, by roll number (six or more digits) or address. Finds rolls that have since been retired or reconfigured, as long as they existed on that date. Pick a match to turn the overlay on and go to the parcel.">
-                <div id="historical-search-list" class="map-address-list historical-search-list" role="listbox"
-                     aria-label="Matching parcels in the snapshot" hidden></div>
-              </div>
+              <button id="historical-toggle" type="button" data-icon="🕰️" class="secondary" data-layer-set="historical" aria-pressed="false" disabled title="Overlay an earlier snapshot's assessment parcels (dashed amber, tinted by size change vs today's roll), survey lots (dashed violet), and — where captured — the whole-city zoning as of that date, to compare against today (e.g. a lot's size/shape before a subdivision). The whole city loads at once; zoom to 12 or closer to see the parcels. Pick a date and toggle. Hover or click a parcel for its as-of roll / area / value, inferred lineage, and a link to the current assessment page. While it is on, Property Search answers for that date: retired rolls are found, rolls created since are left out, and each row shows the snapshot's record.">Historical</button>
             </div>
           </details>
 

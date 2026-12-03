@@ -195,6 +195,71 @@ export function linkTd(url, label) {
 }
 
 /**
+ * What a roll's link opens under an as-of date, for its hover; '' when the
+ * row is today's. winnipegassessment.com only ever shows today's record, and
+ * has none for a roll that has been retired.
+ */
+export function asOfLinkTitle(props) {
+  if (props?._asOfOnly) return 'The link goes to the City assessment site, which may no longer have this roll: it has been retired.';
+  if (props?._asOfRow) return 'The link opens TODAY’S assessment on winnipegassessment.com, not the as-of record.';
+  return '';
+}
+
+const AS_OF_AMBER = '#b45309';
+const smallTag = (text, title) => {
+  const tag = document.createElement('small');
+  tag.textContent = text;
+  tag.title = title;
+  tag.style.color = AS_OF_AMBER;
+  tag.style.cursor = 'help';
+  return tag;
+};
+
+/**
+ * Tag a Roll Number cell "(as of <date>)" when its row shows a snapshot's
+ * record: a roll taken from the snapshot alone (`_asOfOnly`), or a current
+ * roll shown as the snapshot recorded it (`_asOfRow`). The hover says which
+ * fields are that date's, what today's roll reads instead, and where the
+ * link goes. A row that is today's comes back untouched.
+ */
+export function asOfRollTd(cell, props) {
+  if (!props?._asOfOnly && !props?._asOfRow) return cell;
+  const snap = props._asOfSnapshot || 'the snapshot date';
+  const link = cell.querySelector('a');
+  if (link) link.title = asOfLinkTitle(props);
+  const lines = [];
+  if (props._asOfOnly) {
+    lines.push(`Roll since retired${props._asOfSuccessors
+      ? `; its land is inferred to be roll ${props._asOfSuccessors} now (verify against the registered plan / title)` : ''}.`);
+    lines.push(`Address, zoning, lot size, assessed value, property use and outline are as recorded on ${snap}.`);
+  } else {
+    lines.push(`Address, zoning, lot size, assessed value, property use and outline are as recorded on ${snap}.`
+      + ' Lot / block / plan, dwelling units and the other columns are today’s.');
+    const t = props._today || {};
+    const now = [];
+    if ('full_address' in t) now.push(`address ${t.full_address || 'blank'}`);
+    if ('zoning' in t) now.push(`zoning ${t.zoning || 'blank'}`);
+    if ('assessed_land_area' in t) now.push(`lot size ${t.assessed_land_area ? `${Number(t.assessed_land_area).toLocaleString('en-US')} sf` : 'blank'}`);
+    if ('total_assessed_value' in t) now.push(`assessed ${formatDollars(t.total_assessed_value) || 'blank'}`);
+    if ('property_use_code' in t) now.push(`use ${t.property_use_code || 'blank'}`);
+    lines.push(now.length ? `Today: ${now.join('; ')}.` : 'Today’s roll reads the same.');
+  }
+  if (link) lines.push(asOfLinkTitle(props));
+  cell.appendChild(smallTag(` (as of ${props._asOfSnapshot || 'snapshot'})`, lines.join('\n')));
+  return cell;
+}
+
+/** Mark a cell that stays today's (the survey lot, block, plan and
+ *  description) on a row that is otherwise a snapshot's record. */
+export function markTodayOnAsOfRow(cell, props) {
+  if (!props?._asOfOnly && !props?._asOfRow) return cell;
+  if (!cell.textContent || cell.classList.contains('empty')) return cell;
+  cell.appendChild(smallTag(' (today)',
+    `From today’s survey parcels under the ${props._asOfSnapshot || 'as-of'} outline, not the snapshot’s record.`));
+  return cell;
+}
+
+/**
  * The Assessment column's <td>: a clickable dollar total linking to the
  * parcel's record on winnipegassessment.com. Plain dollars when no link
  * can be built; em-dash when even the dollar amount is missing.
@@ -218,7 +283,9 @@ export function assessmentTd(props) {
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.textContent = formatted;
-  a.title = `Open Roll ${props.roll_number} on winnipegassessment.com`;
+  a.title = (props._asOfRow || props._asOfOnly)
+    ? `Assessed value as of ${props._asOfSnapshot || 'the snapshot'}. ${asOfLinkTitle(props)}`
+    : `Open Roll ${props.roll_number} on winnipegassessment.com`;
   a.addEventListener('click', (e) => e.stopPropagation());
   el.appendChild(a);
   return el;

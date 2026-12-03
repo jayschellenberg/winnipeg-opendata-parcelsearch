@@ -102,6 +102,8 @@ import {
   fetchWinnipegStreets,
   fetchHistoricalIndex,
   fetchHistoricalLineage,
+  fetchHistoricalParcelShard,
+  splitRollTokens,
   purgeHistoricalZoningCache,
   fetchZoningAmendments,
   fetchRezoningNotices,
@@ -113,7 +115,12 @@ import {
 } from './soda.js';
 import { buildDimensionLabels } from './lib/dimensionLabels.js';
 import { historicalTilesUrl, sizeChangeSummaryText } from './lib/historicalTiles.js';
-import { historicalSearchUrl, decodeHistoricalSearch, searchHistoricalIndex } from './lib/historicalSearch.js';
+import { historicalSearchUrl, decodeHistoricalSearch } from './lib/historicalSearch.js';
+import {
+  pointOfRoll, rollsNotInSnapshot, snapshotOnlyHits, indexShardsByRoll, applySnapshotRecord,
+  snapshotOnlyFeature, snapshotOnlyNote, createdSinceNote,
+} from './lib/asOfSearch.js';
+import { historicalSlugify } from './lib/historicalSlug.js';
 import {
   ZONING_CHANGE_MODES, buildAmendmentIndex, amendmentCellText, latestAmendmentYear, dmisRecordUrl,
 } from './lib/zoningAmendments.js';
@@ -134,7 +141,7 @@ import {
   setSubjectData, setSubjectRadiusData, setSalesPointsData, SUBJECT_RED,
   setParcelNumberData, setParcelNumbersVisible, setResultPin, setSubjectPerimeter, setCommunityMask,
   setHistoricalTileSnapshot, setHistoricalVisible, setHistoricalLineageProvider,
-  setHistoricalZoningVisible, focusHistoricalParcel,
+  setHistoricalZoningVisible,
   setZoningAmendments, setZoningChangesVisible,
   setPublicNoticesData, setPublicNoticesVisible,
   setRedevPermitsData, setRedevPermitsVisible, setRedevAreaData, setFlowHistoryProvider,
@@ -1476,7 +1483,6 @@ if ($locationMapBtn) {
 if ($historicalToggle) $historicalToggle.addEventListener('click', () => toggleHistorical());
 if ($historicalDate)   $historicalDate.addEventListener('change', onHistoricalDateChange);
 initHistoricalControls();
-wireHistoricalSearch();
 // Lineage for a clicked historical parcel / lot: the tiles carry only the
 // neighbourhood slug; the archive's per-neighbourhood lineage file answers
 // by roll or survey id (fetched on demand, cached by soda.js).
@@ -2346,6 +2352,9 @@ async function runSearch() {
   setBusy(true);
   setCount('Searching…');
   clearTable();
+  // After clearTable (which drops it): this result set is a Property Search,
+  // so Historical being switched on, off or to another date re-runs it.
+  propertySearchShown = true;
   // Clear both layers + civic-address labels from any previous search;
   // each flow repopulates them as data arrives.
   setParcels(EMPTY_FC, EMPTY_FC);
@@ -4377,7 +4386,10 @@ async function runLegalSearch(inputs, gen) {
   // raw assessFc from fetchAssessmentOverlap is a bbox-padded superset.
   const matchedAssessFc = filterMatchedAssessments(assessFc, surveyFc);
   setParcels(surveyFc, matchedAssessFc);
-  setCount(countMsg);
+  // A legal-description search is answered from today's survey lots, which
+  // no snapshot can stand in for; say so rather than let the banner imply it.
+  setCount(countMsg + (historicalActive
+    ? ` · today's lots and records: a legal-description search is not answered as of ${historicalSnap}.` : ''));
 }
 
 // ---------- Assessment-first flow (Roll # / Address / Zoning) ----------
@@ -4395,18 +4407,31 @@ async function runAssessmentSearch(inputs, gen) {
   }
   if (searchSuperseded(gen)) return;
 
+  // Under an as-of date the search answers for that date (asOfAssessment).
+  const asOf = await asOfAssessment(assessFc, inputs, gen);
+  if (!asOf) return;                       // superseded while the snapshot loaded
+  assessFc = asOf.fc;
+  // Today's civic-address points do not belong on as-of parcels.
+  if (asOf.applied) civicAddresses = EMPTY_FC;
+  const asOfNote = asOf.notes.length ? ` (${asOf.notes.join('; ')})` : '';
+
   const n = assessFc.features.length;
   // For a multi-roll paste, surface a "(X of N requested rolls not
   // found)" hint when fewer parcels came back than rolls input. Without
   // this the missing rolls would silently disappear (e.g. exempt
   // properties, stale clipboard data) and the user wouldn't know.
   const requestedRolls = countRollList(inputs.roll);
-  const missingHint = requestedRolls > 1 && n < requestedRolls
-    ? ` (${requestedRolls - n} of ${requestedRolls} requested roll${requestedRolls === 1 ? '' : 's'} not found)`
+  // Rolls left out as created since the as-of date were found; their own
+  // note reports them, so they are not also counted as "not found".
+  const unfound = requestedRolls - n - asOf.createdSince;
+  const missingHint = requestedRolls > 1 && unfound > 0
+    ? ` (${unfound} of ${requestedRolls} requested roll${requestedRolls === 1 ? '' : 's'} not found)`
     : '';
 
   if (n === 0) {
-    setCount(`No parcels found.${missingHint}`);
+    setCount(asOf.active
+      ? `No parcels found as of ${asOf.snap}.${missingHint}${asOfNote} Turn Historical off to search today’s roll.`
+      : `No parcels found.${missingHint}`);
     setParcels(EMPTY_FC, EMPTY_FC);
     return;
   }
@@ -4416,7 +4441,8 @@ async function runAssessmentSearch(inputs, gen) {
   // Assessment Parcels, so we key on assess.roll_number.
   tagFeatures(assessFc, 'assess');
 
-  const countMsg = parcelCountMsg(n, assessFc) + missingHint;
+  const countMsg = parcelCountMsg(n, assessFc) + missingHint + asOfNote
+    + (asOf.applied ? ` Shown as of ${asOf.snap}: verify against by-law / title.` : '');
   setCount(`${countMsg} · loading legal descriptions…`);
 
   // Show assessment-only rows in the table immediately. Map renders the
@@ -4466,7 +4492,150 @@ async function runAssessmentSearch(inputs, gen) {
   setCount(countMsg);
 }
 
+/**
+ * Property Search under an as-of date: make an assessment result set answer
+ * for the snapshot (lib/asOfSearch.js).
+ *
+ *   1. Rolls created after the date are left out.
+ *   2. For a plain roll / address search, parcels the snapshot matches and
+ *      today's search did not are added: still-current rolls (the address
+ *      read differently then) as ordinary rows, retired rolls as rows of
+ *      their own.
+ *   3. Every row takes the snapshot's record and outline, read from the
+ *      neighbourhood parcel files of that snapshot.
+ *
+ * Returns { fc, notes, active, applied, createdSince, snap }, or null when a
+ * newer search superseded this one. `active` = Historical is on; `applied` =
+ * the rows are the snapshot's. With Historical off the result set comes
+ * straight back. Every failure degrades to today's records with a note
+ * saying so: a search must never fail because the snapshot did not load.
+ */
+async function asOfAssessment(assessFc, inputs, gen) {
+  const snap = historicalSnap;
+  const out = { fc: assessFc, notes: [], active: false, applied: false, createdSince: 0, snap };
+  if (!historicalActive || !snap) return out;
+  out.active = true;
+  if (!historicalIndexCache?.snapshots?.[snap]?.layers?.parcels) {
+    out.notes.push(`today’s records: the ${snap} snapshot has no assessment parcels`);
+    return out;
+  }
+  setCount(`Checking the ${snap} snapshot…`);
+  const index = await loadHistoricalSearchIndex(snap);
+  if (searchSuperseded(gen)) return null;
+  if (!index) {
+    out.notes.push(`today’s records: the ${snap} parcel list did not load`);
+    return out;
+  }
+  const rollOf = (f) => String(f?.properties?.roll_number ?? '');
+  let features = (assessFc.features || []).slice();
+
+  const since = rollsNotInSnapshot(index, features.map(rollOf));
+  if (since.length) {
+    const drop = new Set(since);
+    features = features.filter((f) => !drop.has(rollOf(f)));
+    out.createdSince = since.length;
+    out.notes.push(createdSinceNote(since, snap));
+  }
+
+  // The snapshot can answer a roll or an address; it cannot answer a zoning,
+  // suite, dwelling-unit, water or property-use filter, so those searches
+  // keep to the rolls today's search found.
+  const plain = !(inputs.zoning || inputs.suite || inputs.duMode === 'zero'
+    || (inputs.duMode === 'min' && inputs.duMin > 0) || inputs.waterfront || inputs.nearWater
+    || inputs.pucs?.length);
+  let retired = [];
+  if (plain) {
+    const { hits, total } = snapshotOnlyHits(index, {
+      rolls: splitRollTokens(inputs.roll),
+      addressFrom: inputs.addressFrom, addressTo: inputs.addressTo, addressStreet: inputs.addressStreet,
+    }, features.map(rollOf).concat(since), { limit: AS_OF_EXTRA_ROWS });
+    if (hits.length) {
+      // Which of them are still on today's roll (so their address read
+      // differently then)? Those join as ordinary rows; the rest are retired.
+      let live = EMPTY_FC;
+      try { live = await searchAssessmentParcelsByRolls(hits.map((h) => h.roll)); }
+      catch (err) { console.warn('[historical] live lookup of snapshot matches failed', err); }
+      if (searchSuperseded(gen)) return null;
+      const liveRolls = new Set((live.features || []).map(rollOf));
+      features.push(...(live.features || []));
+      retired = hits.filter((h) => !liveRolls.has(h.roll));
+      if (total > hits.length) {
+        out.notes.push(`${(total - hits.length).toLocaleString('en-US')} more snapshot matches not shown: narrow the search`);
+      }
+    }
+  }
+  out.fc = { type: 'FeatureCollection', features };
+  if (!features.length && !retired.length) return out;
+
+  // Each roll's record is in its neighbourhood's file for that snapshot; the
+  // lookup's point says which neighbourhood.
+  const hoods = await fetchNeighbourhoods().catch(() => null);
+  if (searchSuperseded(gen)) return null;
+  const slugOf = (roll) => {
+    const pt = pointOfRoll(index, roll);
+    if (!pt || !hoods) return null;
+    const hit = (hoods.features || []).find((h) => h?.geometry && booleanPointInPolygon([pt.lon, pt.lat], h));
+    return hit?.properties?.name ? historicalSlugify(hit.properties.name) : null;
+  };
+  const slugByRoll = new Map();
+  for (const roll of [...features.map(rollOf), ...retired.map((h) => h.roll)]) {
+    if (roll && !slugByRoll.has(roll)) slugByRoll.set(roll, slugOf(roll));
+  }
+  const slugs = [...new Set([...slugByRoll.values()].filter(Boolean))];
+  if (slugs.length > AS_OF_MAX_NEIGHBOURHOODS) {
+    out.notes.push(`today’s records: the results span ${slugs.length} neighbourhoods, too many to load as of ${snap}; narrow the search`);
+    return out;
+  }
+  setCount(`Loading the ${snap} record for ${slugByRoll.size.toLocaleString('en-US')} parcel${slugByRoll.size === 1 ? '' : 's'}…`);
+  const shards = await Promise.all(slugs.map((s) => fetchHistoricalParcelShard(snap, s)));
+  if (searchSuperseded(gen)) return null;
+  const byRoll = indexShardsByRoll(shards.filter(Boolean));
+  if (!byRoll.size) {
+    out.notes.push(`today’s records: the ${snap} parcel files did not load`);
+    return out;
+  }
+  const swapped = applySnapshotRecord(out.fc, byRoll, {
+    snapshot: snap,
+    // The live search folds every civic address on the parcel into
+    // full_address; the assessment record's own is the first.
+    todayAddress: (p) => String(p.full_address ?? '').split(',')[0].trim(),
+  });
+  features = swapped.fc.features.slice();
+  if (swapped.missing.length) {
+    out.notes.push(`${swapped.missing.length} shown as today’s record, not found in the ${snap} neighbourhood file`);
+  }
+  if (retired.length) {
+    // The lineage file names the rolls inferred to have taken a retired
+    // roll's land. A bonus: the row stands without it.
+    const lineage = new Map();
+    await Promise.all([...new Set(retired.map((h) => slugByRoll.get(h.roll)).filter(Boolean))].map(async (s) => {
+      const j = await fetchHistoricalLineage('lineage', s).catch(() => null);
+      if (j?.by_roll) lineage.set(s, j.by_roll);
+    }));
+    if (searchSuperseded(gen)) return null;
+    for (const h of retired) {
+      const f = snapshotOnlyFeature(byRoll.get(h.roll), {
+        snapshot: snap, lineage: lineage.get(slugByRoll.get(h.roll))?.[h.roll] || null,
+      });
+      if (f) features.push(f);
+    }
+    const only = snapshotOnlyNote(features, snap);
+    if (only) out.notes.push(only);
+  }
+  out.fc = { type: 'FeatureCollection', features };
+  out.applied = true;
+  return out;
+}
+
 // ---------- Historical (as-of-date) overlay ----------
+
+// Most rows a search may take from the snapshot alone, and most neighbourhood
+// parcel files (about 2 MB each) one search may load for the as-of records.
+const AS_OF_EXTRA_ROWS = 100;
+const AS_OF_MAX_NEIGHBOURHOODS = 12;
+// True while the grid holds a Property Search's results (set by runSearch,
+// dropped by clearTable, so a sales result set never counts).
+let propertySearchShown = false;
 
 let historicalActive = false;
 let historicalIndexCache = null;
@@ -4540,15 +4709,28 @@ async function initHistoricalControls() {
 function onHistoricalDateChange() {
   if (historicalActive && $historicalDate?.value) {
     historicalSnap = $historicalDate.value;
-    loadHistorical(historicalSnap);
+    loadHistorical(historicalSnap).then(rerunSearchForAsOf);
   }
+}
+
+/**
+ * Re-run the Property Search on screen after Historical was switched on,
+ * off or to another date. The rows are that date's record (which rolls
+ * existed, what they read), so a result set left from the other state
+ * would mix two dates in one grid. Only a Property Search: a sales result
+ * set is not a search of the roll.
+ */
+function rerunSearchForAsOf() {
+  if (!propertySearchShown) return;
+  if (document.body.classList.contains('sales-mode')) return;
+  runSearch();
 }
 
 
 async function toggleHistorical() {
   if (!$historicalToggle) return;
   await mapReady;
-  if (historicalActive) { deactivateHistorical(); return; }
+  if (historicalActive) { deactivateHistorical(); rerunSearchForAsOf(); return; }
   const snap = $historicalDate?.value;
   if (!snap) { setCount('Historical: no snapshots available.'); return; }
   // Turn the mode on first so the pan/zoom handler is live even if the user is
@@ -4558,6 +4740,7 @@ async function toggleHistorical() {
   $historicalToggle.classList.add('active');
   $historicalToggle.setAttribute('aria-pressed', 'true');
   await loadHistorical(snap);
+  rerunSearchForAsOf();
 }
 
 function deactivateHistorical() {
@@ -4619,7 +4802,7 @@ async function loadHistorical(snap) {
     if (layers.survey)  bits.push(`${Number(layers.survey).toLocaleString('en-US')} survey lots`);
     const zoomHint = map.getZoom() < HISTORICAL_MIN_ZOOM ? ` Zoom in to ${HISTORICAL_MIN_ZOOM} or closer to see them.` : '';
     const change = sizeChangeSummaryText(entry);
-    setCount(`Historical as of ${snap} — ${bits.join(' + ') || 'tile archive'} citywide, dashed over today's lots.${zoomHint} Click one for its as-of details.${change ? ' ' + change : ''} Verify against by-law / title.`);
+    setCount(`Historical as of ${snap} — ${bits.join(' + ') || 'tile archive'} citywide, dashed in place of today's lots.${zoomHint} Hover or click one for its as-of details; Search answers for this date.${change ? ' ' + change : ''} Verify against by-law / title.`);
   } catch (err) {
     console.warn('historical load failed', err);
     if (myId === historicalLoadId) {
@@ -4651,14 +4834,12 @@ function updateHistoricalBanner(snap) {
   $historicalBanner.hidden = false;
 }
 
-// ---------- Historical: find a parcel in the snapshot ----------
+// ---------- Historical: the snapshot's parcel list ----------
 //
-// The box under the Historical toggle searches the assessment parcels as they
-// stood on the "As of" date, by roll or address (lib/historicalSearch.js).
-// The tiles only hold what is in view, so the search reads the snapshot's
-// lookup file, fetched once per snapshot and kept for the session. Picking a
-// match turns the overlay on if it is off, flies to the parcel, outlines it
-// and opens its as-of popup.
+// The tiles only hold what is in view, so Property Search under an as-of
+// date (asOfAssessment) reads the snapshot's lookup file: every roll, its
+// address and a point inside it (lib/historicalSearch.js). Fetched once per
+// snapshot and kept for the session.
 
 const histSearchIndexes = new Map();     // snap -> Promise<index | null>
 function loadHistoricalSearchIndex(snap) {
@@ -4675,109 +4856,6 @@ function loadHistoricalSearchIndex(snap) {
     p.then((idx) => { if (!idx) histSearchIndexes.delete(snap); });
   }
   return histSearchIndexes.get(snap);
-}
-
-function wireHistoricalSearch() {
-  const $input = document.getElementById('historical-search-input');
-  const $list  = document.getElementById('historical-search-list');
-  if (!$input || !$list) return;
-  let matches = [];
-  let active = -1;
-  let runId = 0;
-  let timer = null;
-
-  const close = () => {
-    $list.hidden = true; $list.innerHTML = ''; matches = []; active = -1;
-    $input.setAttribute('aria-expanded', 'false');
-  };
-  const note = (text) => {
-    $list.innerHTML = '';
-    const d = document.createElement('div');
-    d.className = 'map-address-empty';
-    d.textContent = text;
-    $list.appendChild(d);
-    $list.hidden = false;
-    $input.setAttribute('aria-expanded', 'true');
-  };
-  const setActive = (i) => {
-    active = i;
-    [...$list.querySelectorAll('.map-address-option')].forEach((el, k) => {
-      el.classList.toggle('active', k === i);
-      el.setAttribute('aria-selected', k === i ? 'true' : 'false');
-    });
-  };
-
-  const pick = async (hit) => {
-    const snap = $historicalDate?.value;
-    close();
-    $input.value = hit.address ? properCaseAddress(hit.address) : hit.roll;
-    await mapReady;
-    if (!historicalActive) await toggleHistorical();
-    else if (historicalSnap !== snap) await loadHistorical(snap);
-    if (!historicalActive || historicalSnap !== snap) return;      // the overlay did not load; its own message stands
-    focusHistoricalParcel(map, hit);
-    setCount(`Historical as of ${snap}: roll ${hit.roll}${hit.address ? `, ${properCaseAddress(hit.address)}` : ''}, outlined in teal. Verify against by-law / title.`);
-  };
-
-  const run = async () => {
-    const q = $input.value.trim();
-    const snap = $historicalDate?.value;
-    const myId = ++runId;
-    if (q.length < 3 || !snap) { close(); return null; }
-    if (!histSearchIndexes.has(snap)) note(`Loading the ${snap} parcel list…`);
-    const index = await loadHistoricalSearchIndex(snap);
-    if (myId !== runId) return null;                               // a newer keystroke owns the list
-    if (!index) { note(`No search list is published for ${snap} yet.`); return null; }
-    const res = searchHistoricalIndex(index, q, 8);
-    if (!res.matches.length) {
-      note(`Nothing in the ${snap} snapshot matches. A roll retired before that date is not in it.`);
-      return res;
-    }
-    matches = res.matches;
-    $list.innerHTML = '';
-    matches.forEach((hit, i) => {
-      const el = document.createElement('div');
-      el.className = 'map-address-option';
-      el.setAttribute('role', 'option');
-      el.append(hit.address ? properCaseAddress(hit.address) : '(no address)');
-      const small = document.createElement('small');
-      small.textContent = `  ${hit.roll}`;
-      el.appendChild(small);
-      el.title = `Roll ${hit.roll}${hit.address ? ` · ${properCaseAddress(hit.address)}` : ''}`;
-      // mousedown, not click: the input's blur would close the list first.
-      el.addEventListener('mousedown', (e) => { e.preventDefault(); pick(hit); });
-      el.addEventListener('mouseenter', () => setActive(i));
-      $list.appendChild(el);
-    });
-    if (res.total > matches.length) {
-      const more = document.createElement('div');
-      more.className = 'map-address-empty';
-      more.textContent = `${(res.total - matches.length).toLocaleString('en-US')} more: keep typing to narrow.`;
-      $list.appendChild(more);
-    }
-    $list.hidden = false;
-    $input.setAttribute('aria-expanded', 'true');
-    setActive(0);
-    return res;
-  };
-
-  $input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 160); });
-  $input.addEventListener('focus', () => { if ($input.value.trim().length >= 3 && $list.hidden) run(); });
-  $input.addEventListener('blur', () => setTimeout(close, 120));
-  $input.addEventListener('keydown', async (e) => {
-    if (e.key === 'ArrowDown' && matches.length) { e.preventDefault(); setActive((active + 1) % matches.length); }
-    else if (e.key === 'ArrowUp' && matches.length) { e.preventDefault(); setActive((active - 1 + matches.length) % matches.length); }
-    else if (e.key === 'Escape') { close(); }
-    else if (e.key === 'Enter') {
-      e.preventDefault();
-      clearTimeout(timer);
-      // Enter straight after typing: the debounced search may not have run.
-      if (!matches.length || $list.hidden) await run();
-      if (matches.length) pick(matches[Math.max(active, 0)]);
-    }
-  });
-  // A different snapshot is a different list of parcels.
-  $historicalDate?.addEventListener('change', () => { if ($input.value.trim().length >= 3 && document.activeElement === $input) run(); else close(); });
 }
 
 function historicalIsStale() {
@@ -4963,6 +5041,7 @@ function clearTable() {
   shapeShown = 0;
   shapeTotal = 0;
   setExportEnabled(false);
+  propertySearchShown = false;
   showEmptyState(true);
   if ($parcelSummary) $parcelSummary.hidden = true;
   // Drop the badges with the rows. The checkbox keeps its state — it
