@@ -2811,14 +2811,32 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         const clickedGeom = primaryHits[0]?.geometry ?? contextHits[0]?.geometry;
         wireCoordsCopy(resultClickPopup,
           polygonBboxMidpoint(clickedGeom) ?? [e.lngLat.lng, e.lngLat.lat]);
-        // A popup opened on an earlier click may carry that click's fitted
-        // anchor and height; start from MapLibre's own placement each time.
+        placeResultPopup(e.lngLat);
+      };
+      // Start from MapLibre's own placement, then fit. A popup placed for
+      // an earlier click, or for the map's earlier size, carries that fit's
+      // anchor and height.
+      const placeResultPopup = (lngLat) => {
         const content = resultClickPopup.getElement()?.querySelector('.maplibregl-popup-content');
         if (content) { content.style.maxHeight = ''; content.style.overflowY = ''; }
         resultClickPopup.options.anchor = undefined;
-        resultClickPopup.setLngLat(e.lngLat);
-        fitResultPopup(e.lngLat);
+        resultClickPopup.setLngLat(lngLat);
+        fitResultPopup(lngLat);
       };
+      // The same placement again whenever the map's CSS size changes while
+      // the popup is open: browser zoom, a window resize, the layout going
+      // to the phone sheet. Without it a popup opened at 100% kept that
+      // placement at 250% and ended up under the Find box until it was
+      // closed and reopened (2026-12-03). A frame later, so the Find box
+      // and the map have their new layout when they are measured.
+      let refitFrame = 0;
+      map.on('resize', () => {
+        if (!resultClickPopup.isOpen()) return;
+        cancelAnimationFrame(refitFrame);
+        refitFrame = requestAnimationFrame(() => {
+          if (resultClickPopup.isOpen()) placeResultPopup(resultClickPopup.getLngLat());
+        });
+      });
       // Registered per layer, so a click where both overlap fires twice.
       // Harmless and deliberate: the second pass recomputes the identical
       // HTML at the identical position, and onFeatureClick was already
