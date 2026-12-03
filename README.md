@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: run r\setup_schedule.ps1 from an elevated PowerShell so the snapshot download moves to Jan 1 + Jul 1; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-02
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
