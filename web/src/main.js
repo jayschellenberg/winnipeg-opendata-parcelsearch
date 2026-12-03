@@ -6644,8 +6644,9 @@ async function buildAddendaPack() {
     if (loc) {
       try {
         const clusterFc = await fetchNeighbourhoodClusters();
-        const names = clustersAt(clusterFc, locPoints || [{ lng: loc.lng, lat: loc.lat }]);
-        const base = buildClusterBaseMap(clusterFc, { highlight: names });
+        const subject = locPoints || [{ lng: loc.lng, lat: loc.lat }];
+        const names = clustersAt(clusterFc, subject);
+        const base = buildClusterBaseMap(clusterFc, { highlight: names, subject });
         const canvas = base && await renderLocationMap({
           map: base, lng: loc.lng, lat: loc.lat, points: locPoints,
           label: locationMapState.label, direction: locationMapState.direction, title: true,
