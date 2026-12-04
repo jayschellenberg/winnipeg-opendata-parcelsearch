@@ -169,7 +169,6 @@ import { waitForMapIdle, MapRenderTimeoutError } from './lib/snapshotCapture.js'
 import { BASE_MAPS, locateOnMap, renderLocationMap, clusterOnMap } from './lib/locationMap.js';
 import { buildClusterBaseMap, clustersAt } from './lib/clusterMap.js';
 import { haversineMeters, drawScaleBar, drawNorthArrow, framedBounds, frameWidthM, localDateStamp } from './lib/mapFurniture.js';
-import { wideFrameBounds } from './lib/wideFrame.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
 import { buildStoreZip } from './lib/zipStore.js';
 import { clusterPinPoints } from './lib/pinClusters.js';
@@ -6324,9 +6323,9 @@ function renderObliqueDialog() {
 // Location within Winnipeg" title box. The neighbourhood and zoning maps
 // mark a lone subject with the Locator pin; when the search holds several
 // parcels they keep the shapes and number them instead. The neighbourhood
-// map spans its cluster's width (6.5 x 3.5 in, like the rest; the 6.5 x 5 in
-// frame showed too much round a tall cluster, Jason 2026-12-04), names the
-// City neighbourhood top-left and
+// map shows its whole cluster (6.5 x 3.5 in, like the rest, Jason
+// 2026-12-04), greyed outside it, pins a subject too small to see at that
+// scale, names the City neighbourhood top-left and
 // leaves All Assessment Parcels off. The aerial carries Dimensions.
 
 // How wide each framed view is at least, in metres — city-block scale.
@@ -6371,6 +6370,20 @@ const ADDENDA_CLOSE_PAD = 0.2;
 const ADDENDA_CLOSE_MIN_M = 90;
 const ADDENDA_ZONING_MIN_M = 500;
 const ADDENDA_RESULTS_MIN_M = 400;
+
+// A subject narrower than this many pixels across on a 1950 px map reads
+// as a speck: the neighbourhood map pins it instead.
+const ADDENDA_MIN_SHAPE_PX = 30;
+
+/** Whether the subject (bbox) would be under ADDENDA_MIN_SHAPE_PX across
+ *  on a CAPTURE_W-wide map fitted to `bounds`. */
+function addendaShapesTooSmall(box, bounds) {
+  const midLat = (box[1] + box[3]) / 2;
+  const sizeM = Math.max(
+    haversineMeters([box[0], midLat], [box[2], midLat]),
+    haversineMeters([box[0], box[1]], [box[0], box[3]]));
+  return sizeM / frameWidthM(bounds, CAPTURE_W / CAPTURE_H) * CAPTURE_W < ADDENDA_MIN_SHAPE_PX;
+}
 
 /** Every result parcel with a shape (assessment, else survey). */
 function addendaResultFeatures() {
@@ -6704,31 +6717,39 @@ async function buildAddendaPack() {
       // subject's outliers are off the frame).
       const framedPins = subject.feats.length > 1 ? clusterPinPoints(subject.feats).length : 1;
       const marked = locatorMarks.pin ? (framedPins > 1 ? `, ${framedPins} locator pins` : ', locator pin') : locatorMarks.numbers ? ', parcels numbered' : '';
-      // Neighbourhood — streets, wide enough to show the surroundings, a
-      // taller frame, the neighbourhood named top-left, no parcel wash.
+      // Neighbourhood — streets, the whole parent cluster in the wide frame,
+      // the neighbourhood named top-left, no parcel wash.
       step('neighbourhood');
-      await setAddendaMarks(locatorMarks);
       await setCitywideParcels(false);
       const { name: hoodName, feature: hoodFeature } = await addendaNeighbourhood(subject.feats[0]);
-      // The individual neighbourhood boundaries on, framed across the
-      // parent cluster (Jason, 2026-10-08): its full width in the wide
-      // frame, a tall cluster's ends cropped round the subject's
-      // neighbourhood (2026-12-04).
+      // The individual neighbourhood boundaries on, framed on the whole
+      // parent cluster (Jason, 2026-10-08; the entire cluster in view,
+      // 2026-12-04).
       await setNeighbourhoodsMode('individual');
       const cluster = await addendaCluster(hoodFeature);
-      // Light grey outside the neighbourhood, its limits dashed on top.
-      setCommunityMask(map, hoodFeature);
+      // Light grey outside the cluster, the subject's neighbourhood dashed
+      // on top (2026-12-04; was grey outside the neighbourhood).
+      setCommunityMask(map, hoodFeature, cluster);
       const hoodBounds = cluster
-        ? wideFrameBounds(bbox(cluster), { keep: hoodFeature ? bbox(hoodFeature) : subjectBox, aspect: CAPTURE_W / CAPTURE_H, padFrac: 0.04, minWidthM: ADDENDA_NEIGHBOURHOOD_MIN_M })
+        ? framedBounds(bbox(cluster), { padFrac: 0.04, minWidthM: ADDENDA_NEIGHBOURHOOD_MIN_M })
         : framedBounds(subjectBox, { padFrac: 0.1, minWidthM: ADDENDA_NEIGHBOURHOOD_MIN_M });
+      // At a cluster's scale the subject's shapes can shrink to a speck:
+      // then it gets the Locator pins instead (Jason, 2026-12-04).
+      const hoodMarks = addendaShapesTooSmall(subjectBox, hoodBounds) && pinPoints.length
+        ? { pin: true, numbers: false, dims: false }
+        : locatorMarks;
+      await setAddendaMarks(hoodMarks);
+      const hoodMarked = hoodMarks === locatorMarks ? marked
+        : (pinPoints.length > 1 ? `, ${pinPoints.length} locator pins` : ', locator pin');
       const hood = await captureAddendaView(hoodBounds, 'streets',
         // The neighbourhood label 1.5x the others: 50 px, about 12 pt printed.
         { withLegend, cornerLabel: hoodName, cornerScale: 1.5 });
       add('neighbourhood-map.png', hood.bytes,
         `Streets, ${subject.note}${hoodName ? ` in ${hoodName}` : ''}`
-        + `${cluster ? `, framed on the ${cluster.properties.cluster} cluster` : ''}${marked}, `
+        + `${cluster ? `, framed on the ${cluster.properties.cluster} cluster` : ''}${hoodMarked}, `
         + `${CAPTURE_W} x ${CAPTURE_H} px`,
         hood.stale);
+      await setAddendaMarks(locatorMarks);
       setCommunityMask(map, null);
       await setNeighbourhoodsMode(neighbourhoodsWas);
       await setCitywideParcels(citywideWas);

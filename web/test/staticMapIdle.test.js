@@ -275,9 +275,10 @@ test('the addenda maps carry the Manitoba app\'s marks (Jason, 2026-10-08)', () 
   const hood = body.slice(body.indexOf("step('neighbourhood')"), body.indexOf("'neighbourhood-map.png'"));
   assert.match(hood, /setCitywideParcels\(false\)/, 'the neighbourhood map keeps the citywide parcel wash');
   assert.match(hood, /\{ withLegend, cornerLabel: hoodName, cornerScale: 1\.5 \}/, 'the neighbourhood map is not wide / labelled large');
-  assert.match(hood, /setCommunityMask\(map, hoodFeature\)/, 'the neighbourhood map no longer greys out the area outside the neighbourhood');
+  assert.match(hood, /setCommunityMask\(map, hoodFeature, cluster\)/, 'the neighbourhood map no longer greys out the area outside the cluster');
+  assert.match(hood, /addendaShapesTooSmall\(subjectBox, hoodBounds\)/, 'the neighbourhood map no longer pins a subject too small to see');
   assert.match(hood, /setNeighbourhoodsMode\('individual'\)/, 'the neighbourhood map no longer shows the individual neighbourhoods');
-  assert.match(hood, /wideFrameBounds\(bbox\(cluster\), \{ keep:/, 'the neighbourhood map no longer frames the parent cluster');
+  assert.match(hood, /framedBounds\(bbox\(cluster\)/, 'the neighbourhood map no longer frames the whole parent cluster');
   assert.match(body, /numbers: numberingOn && numberable && allFeats\.length <= ADDENDA_NUMBER_MAX/, 'the locator maps number parcels with Number parcels off, or the 25-parcel cap is gone');
   assert.match(body.slice(body.indexOf('finally')), /setNeighbourhoodsMode\(neighbourhoodsWas\)/, 'the Neighbourhoods layer is not put back in the finally');
   assert.match(fnBodyOf('generateStaticMap'), /frame\.height = height/, 'the capture ignores the requested size');

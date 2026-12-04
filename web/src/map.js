@@ -6116,21 +6116,23 @@ function resultPinImage() {
 const COMMUNITY_MASK_LAYERS = ['community-mask', 'community-limits-halo', 'community-limits-dash'];
 
 /**
- * Grey back everything OUTSIDE `feature` (here the subject's City
- * neighbourhood) and redraw its limits as a thin dashed blue line on top of
- * every other layer, or pass null to take it all away. Used only while the
+ * Grey back everything OUTSIDE `maskFeature` (default `feature`; the
+ * subject's neighbourhood cluster on the neighbourhood map) and redraw
+ * `feature`'s limits (the subject's City neighbourhood) as a thin dashed
+ * blue line on top of every other layer, or pass null to take it all away. Used only while the
  * Addenda Pack captures its neighbourhood map — the Manitoba app's rule
  * (Jason, 2026-10-08), where it keeps municipal limits readable under the
  * highways; here it shows the named neighbourhood. Added on demand, just
  * under the number callouts and the locator pin.
  */
-export function setCommunityMask(map, feature) {
+export function setCommunityMask(map, feature, maskFeature = null) {
   for (const id of COMMUNITY_MASK_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
   for (const id of ['community-mask', 'community-limits']) if (map.getSource(id)) map.removeSource(id);
   const g = feature?.geometry;
   if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) return;
-  // The world with the community's outer rings cut out as holes.
-  const holes = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((poly) => poly[0]);
+  // The world with the mask's outer rings cut out as holes.
+  const mg = (maskFeature?.geometry?.type === 'Polygon' || maskFeature?.geometry?.type === 'MultiPolygon') ? maskFeature.geometry : g;
+  const holes = (mg.type === 'Polygon' ? [mg.coordinates] : mg.coordinates).map((poly) => poly[0]);
   const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
   map.addSource('community-mask', {
     type: 'geojson',
