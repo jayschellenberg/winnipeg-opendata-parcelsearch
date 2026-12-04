@@ -169,6 +169,7 @@ import { waitForMapIdle, MapRenderTimeoutError } from './lib/snapshotCapture.js'
 import { BASE_MAPS, locateOnMap, renderLocationMap, clusterOnMap } from './lib/locationMap.js';
 import { buildClusterBaseMap, clustersAt } from './lib/clusterMap.js';
 import { haversineMeters, drawScaleBar, drawNorthArrow, framedBounds, frameWidthM, localDateStamp } from './lib/mapFurniture.js';
+import { wideFrameBounds } from './lib/wideFrame.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
 import { buildStoreZip } from './lib/zipStore.js';
 import { clusterPinPoints } from './lib/pinClusters.js';
@@ -6323,7 +6324,9 @@ function renderObliqueDialog() {
 // Location within Winnipeg" title box. The neighbourhood and zoning maps
 // mark a lone subject with the Locator pin; when the search holds several
 // parcels they keep the shapes and number them instead. The neighbourhood
-// map is taller (6.5 x 5 in), names the City neighbourhood top-left and
+// map spans its cluster's width (6.5 x 3.5 in, like the rest; the 6.5 x 5 in
+// frame showed too much round a tall cluster, Jason 2026-12-04), names the
+// City neighbourhood top-left and
 // leaves All Assessment Parcels off. The aerial carries Dimensions.
 
 // How wide each framed view is at least, in metres — city-block scale.
@@ -6368,8 +6371,6 @@ const ADDENDA_CLOSE_PAD = 0.2;
 const ADDENDA_CLOSE_MIN_M = 90;
 const ADDENDA_ZONING_MIN_M = 500;
 const ADDENDA_RESULTS_MIN_M = 400;
-// The neighbourhood map is taller than the rest: 6.5 x 5 in at 300 dpi.
-const ADDENDA_NEIGHBOURHOOD_SIZE = { width: 1950, height: 1500 };
 
 /** Every result parcel with a shape (assessment, else survey). */
 function addendaResultFeatures() {
@@ -6709,22 +6710,24 @@ async function buildAddendaPack() {
       await setAddendaMarks(locatorMarks);
       await setCitywideParcels(false);
       const { name: hoodName, feature: hoodFeature } = await addendaNeighbourhood(subject.feats[0]);
-      // The individual neighbourhood boundaries on, framed on the whole
-      // parent cluster (Jason, 2026-10-08).
+      // The individual neighbourhood boundaries on, framed across the
+      // parent cluster (Jason, 2026-10-08): its full width in the wide
+      // frame, a tall cluster's ends cropped round the subject's
+      // neighbourhood (2026-12-04).
       await setNeighbourhoodsMode('individual');
       const cluster = await addendaCluster(hoodFeature);
       // Light grey outside the neighbourhood, its limits dashed on top.
       setCommunityMask(map, hoodFeature);
       const hoodBounds = cluster
-        ? framedBounds(bbox(cluster), { padFrac: 0.04, minWidthM: ADDENDA_NEIGHBOURHOOD_MIN_M })
+        ? wideFrameBounds(bbox(cluster), { keep: hoodFeature ? bbox(hoodFeature) : subjectBox, aspect: CAPTURE_W / CAPTURE_H, padFrac: 0.04, minWidthM: ADDENDA_NEIGHBOURHOOD_MIN_M })
         : framedBounds(subjectBox, { padFrac: 0.1, minWidthM: ADDENDA_NEIGHBOURHOOD_MIN_M });
       const hood = await captureAddendaView(hoodBounds, 'streets',
         // The neighbourhood label 1.5x the others: 50 px, about 12 pt printed.
-        { withLegend, size: ADDENDA_NEIGHBOURHOOD_SIZE, cornerLabel: hoodName, cornerScale: 1.5 });
+        { withLegend, cornerLabel: hoodName, cornerScale: 1.5 });
       add('neighbourhood-map.png', hood.bytes,
         `Streets, ${subject.note}${hoodName ? ` in ${hoodName}` : ''}`
         + `${cluster ? `, framed on the ${cluster.properties.cluster} cluster` : ''}${marked}, `
-        + `${ADDENDA_NEIGHBOURHOOD_SIZE.width} x ${ADDENDA_NEIGHBOURHOOD_SIZE.height} px`,
+        + `${CAPTURE_W} x ${CAPTURE_H} px`,
         hood.stale);
       setCommunityMask(map, null);
       await setNeighbourhoodsMode(neighbourhoodsWas);
@@ -6830,8 +6833,7 @@ async function buildAddendaPack() {
     '',
     ...listing,
     '',
-    `The maps after the location map are ${CAPTURE_W} x ${CAPTURE_H} px (6.5 x 3.5 in at 300 dpi) -- the`,
-    `neighbourhood map ${ADDENDA_NEIGHBOURHOOD_SIZE.width} x ${ADDENDA_NEIGHBOURHOOD_SIZE.height} (6.5 x 5 in) -- with a scale bar`,
+    `The maps after the location map are ${CAPTURE_W} x ${CAPTURE_H} px (6.5 x 3.5 in at 300 dpi), with a scale bar`,
     '(measured at the map centre) and a north arrow.',
     ...notes,
     ...(subject.split

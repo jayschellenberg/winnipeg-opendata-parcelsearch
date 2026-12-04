@@ -3796,12 +3796,14 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       map.addLayer({
         id: 'subject-perimeter-halo', type: 'line', source: 'subject-perimeter',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.95 },
+        paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.95 },
       }, perimeterBefore);
       map.addLayer({
         id: 'subject-perimeter-line', type: 'line', source: 'subject-perimeter',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#d32f2f', 'line-width': 1.5 },
+        // 3 px, from 1.5 (Jason, 2026-12-04): the hairline was lost on the
+        // zoning colours.
+        paint: { 'line-color': '#d32f2f', 'line-width': 3 },
       }, perimeterBefore);
       map.addImage('result-pin', resultPinImage(), { pixelRatio: 2 });
       map.addSource('result-pin', { type: 'geojson', data: emptyFc() });
@@ -6169,6 +6171,12 @@ export function setCommunityMask(map, feature) {
 export function setSubjectPerimeter(map, feats) {
   const src = map.getSource('subject-perimeter');
   if (!src) return;
+  // Re-stack just under the number callouts every time, so the badges and
+  // their leaders always sit on top of the red line (Jason, 2026-12-04).
+  const above = ['parcel-num-leader-casing', 'result-pin'].find((id) => map.getLayer(id));
+  for (const id of ['subject-perimeter-halo', 'subject-perimeter-line']) {
+    if (map.getLayer(id)) map.moveLayer(id, above);
+  }
   const features = (feats || []).filter((f) => f?.geometry)
     .map((f) => ({ type: 'Feature', properties: {}, geometry: f.geometry }));
   src.setData(features.length ? { type: 'FeatureCollection', features } : emptyFc());
