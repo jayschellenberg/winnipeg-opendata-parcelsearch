@@ -287,6 +287,7 @@ test('the addenda maps carry the Manitoba app\'s marks (Jason, 2026-10-08)', () 
 test('the addenda maps carry the Manitoba app\'s labels and mask (Jason, 2026-10-08)', () => {
   const body = fnBodyOf('buildAddendaPack');
   const afterHood = body.slice(body.indexOf("'neighbourhood-map.png'"), body.indexOf("step('aerial')"));
+  assert.match(fs.readFileSync(new URL('../src/map.js', import.meta.url), 'utf8'), /id: 'community-cluster-line'/, 'the neighbourhood map lost its solid cluster outline');
   assert.match(afterHood, /setCommunityMask\(map, null\)/, 'the mask is left on after the neighbourhood map');
   assert.match(body.slice(body.indexOf('finally')), /setCommunityMask\(map, null\)/, 'the mask is not cleared in the finally');
   assert.match(body, /cornerLabel: 'Aerial View \(Subject Highlighted\)'/, 'the aerial has lost its label');

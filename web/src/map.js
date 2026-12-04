@@ -6113,7 +6113,9 @@ function resultPinImage() {
 
 // ---- Community limits for the Addenda Pack neighbourhood map ------------
 
-const COMMUNITY_MASK_LAYERS = ['community-mask', 'community-limits-halo', 'community-limits-dash'];
+// The cluster map's outline maroon (lib/clusterMap.js HIGHLIGHT).
+const CLUSTER_OUTLINE_RED = '#8c1c22';
+const COMMUNITY_MASK_LAYERS = ['community-mask', 'community-cluster-halo', 'community-cluster-line', 'community-limits-halo', 'community-limits-dash'];
 
 /**
  * Grey back everything OUTSIDE `maskFeature` (default `feature`; the
@@ -6127,7 +6129,7 @@ const COMMUNITY_MASK_LAYERS = ['community-mask', 'community-limits-halo', 'commu
  */
 export function setCommunityMask(map, feature, maskFeature = null) {
   for (const id of COMMUNITY_MASK_LAYERS) if (map.getLayer(id)) map.removeLayer(id);
-  for (const id of ['community-mask', 'community-limits']) if (map.getSource(id)) map.removeSource(id);
+  for (const id of ['community-mask', 'community-limits', 'community-cluster']) if (map.getSource(id)) map.removeSource(id);
   const g = feature?.geometry;
   if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) return;
   // The world with the mask's outer rings cut out as holes.
@@ -6157,6 +6159,22 @@ export function setCommunityMask(map, feature, maskFeature = null) {
     id: 'community-limits-dash', type: 'line', source: 'community-limits',
     paint: { 'line-color': '#1d4ed8', 'line-width': 2, 'line-dasharray': [4.5, 2.25] },
   }, before);
+  // A separate mask (the cluster) gets a solid outline, the cluster map's
+  // dark red over a white halo, over the neighbourhood's dashes, so it runs
+  // unbroken where the two share a border (Jason, 2026-12-04).
+  if (mg !== g) {
+    map.addSource('community-cluster', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: mg } });
+    map.addLayer({
+      id: 'community-cluster-halo', type: 'line', source: 'community-cluster',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 5.5, 'line-opacity': 0.85 },
+    }, before);
+    map.addLayer({
+      id: 'community-cluster-line', type: 'line', source: 'community-cluster',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': CLUSTER_OUTLINE_RED, 'line-width': 3 },
+    }, before);
+  }
 }
 
 /**
