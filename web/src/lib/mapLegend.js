@@ -39,7 +39,7 @@ export function readMapLegends(root, computed) {
       // from (it was never drawn into a capture because it has no <li>).
       items: [...el.querySelectorAll('li, .map-legend-row')]
         .map((li) => {
-          const sw = li.querySelector('.swatch, .line-swatch, .map-legend-swatch');
+          const sw = li.querySelector('.swatch, .line-swatch, .map-legend-swatch, .redev-dot');
           return {
             color: sw && computed ? computed(sw).backgroundColor : null,
             label: li.textContent.replace(/\s+/g, ' ').trim(),

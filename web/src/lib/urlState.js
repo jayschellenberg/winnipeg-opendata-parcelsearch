@@ -171,7 +171,9 @@ export const SCHEMA = {
   // applies it to the shared dropdown when a link has no ny=.
   redevToggle:          { param: 'rd', validate: cleanBool, format: formatBool },
   redevYears:           { param: 'ry', validate: oneOf(['3', '10']), format: (v) => v },
-  redevKind:            { param: 'rk', validate: oneOf(['demo', 'new']), format: (v) => v },
+  // rk (demolitions / new construction) retired 2026-12-04; old links ignore it.
+  redevFocus:           { param: 'rf', validate: oneOf(['res', 'multi-nonres', 'nonres']), format: (v) => v },
+  redevArea:            { param: 'ra', validate: oneOf(['1', '2', 'cluster']), format: (v) => v },
   redevHomes:           { param: 'rh', validate: oneOf(['all', 'hide']), format: (v) => v },
 
   // --- Neighbourhoods mode (1) ---

@@ -44,9 +44,31 @@ export const REDEV_YEAR_OPTIONS = ['1', '2', '3', '5', '10', 'all'];
 export const DEFAULT_REDEV_YEARS = '5';
 const FETCH_YEARS = 10;
 
-/** Which permits: all, demolitions (teardowns included), or new construction (teardowns included). */
-export const REDEV_KINDS = ['all', 'demo', 'new'];
-export const DEFAULT_REDEV_KIND = 'all';
+/**
+ * Focus: which buildings, by the permit's type (Housing / Multi-Residential /
+ * everything else). Every feature carries that `group`, demolitions and
+ * teardown rebuilds included, so a commercial job can drop the houses.
+ * Replaced the old demolitions / new construction split (2026-12-04).
+ */
+export const REDEV_FOCUSES = ['all', 'res', 'multi-nonres', 'nonres'];
+export const DEFAULT_REDEV_FOCUS = 'all';
+const FOCUS_GROUPS = {
+  all: new Set(['home', 'multi', 'nonres']),
+  res: new Set(['home', 'multi']),
+  'multi-nonres': new Set(['multi', 'nonres']),
+  nonres: new Set(['nonres']),
+};
+/** Which category colours can appear under each focus (for the legend). */
+const FOCUS_CATEGORIES = {
+  all: ['rebuild', 'demo', 'new-home', 'new-multi', 'new-nonres'],
+  res: ['rebuild', 'demo', 'new-home', 'new-multi'],
+  'multi-nonres': ['rebuild', 'demo', 'new-multi', 'new-nonres'],
+  nonres: ['rebuild', 'demo', 'new-nonres'],
+};
+
+/** Summary area: cluster + ring, a ring alone, or the cluster alone. */
+export const REDEV_AREAS = ['cluster-1', '1', '2', 'cluster'];
+export const DEFAULT_REDEV_AREA = 'cluster-1';
 
 /** New homes in developing neighbourhoods: fade (default), show, hide. */
 export const REDEV_HOME_MODES = ['auto', 'all', 'hide'];
@@ -83,17 +105,39 @@ export function cleanRedevHomes(v) {
   return REDEV_HOME_MODES.includes(s) ? s : DEFAULT_REDEV_HOMES;
 }
 
-export function cleanRedevKind(v) {
+export function cleanRedevFocus(v) {
   const s = String(v ?? '').trim().toLowerCase();
-  return REDEV_KINDS.includes(s) ? s : DEFAULT_REDEV_KIND;
+  return REDEV_FOCUSES.includes(s) ? s : DEFAULT_REDEV_FOCUS;
 }
 
-/** Is a feature of this category in the kind filter? A teardown rebuild is both. */
-export function redevKindMatches(category, kind) {
-  const k = cleanRedevKind(kind);
-  if (k === 'all' || category === 'rebuild') return true;
-  if (k === 'demo') return category === 'demo';
-  return String(category || '').startsWith('new-');
+/** Is a building of this group ('home' / 'multi' / 'nonres') in the focus? */
+export function redevFocusMatches(group, focus) {
+  return FOCUS_GROUPS[cleanRedevFocus(focus)].has(group || 'nonres');
+}
+
+/** The building groups a focus keeps, as a Set. */
+export function redevFocusGroups(focus) {
+  return FOCUS_GROUPS[cleanRedevFocus(focus)];
+}
+
+/** REDEV_CATEGORIES that can appear under a focus, in legend order. */
+export function redevFocusCategories(focus) {
+  const keys = new Set(FOCUS_CATEGORIES[cleanRedevFocus(focus)]);
+  return REDEV_CATEGORIES.filter((c) => keys.has(c.key));
+}
+
+export function cleanRedevArea(v) {
+  const s = String(v ?? '').trim().toLowerCase();
+  return REDEV_AREAS.includes(s) ? s : DEFAULT_REDEV_AREA;
+}
+
+/** {cluster: bool, radiusKm: number|null} for an area choice. */
+export function redevAreaParts(area) {
+  const a = cleanRedevArea(area);
+  return {
+    cluster: a === 'cluster-1' || a === 'cluster',
+    radiusKm: a === 'cluster' ? null : a === '2' ? 2 : REDEV_RADIUS_KM,
+  };
 }
 
 /** 'YYYY-MM-DD' `years` before `today`; 'all' = the start of the fetch. */
@@ -276,12 +320,12 @@ function feature(pt, properties) {
 }
 
 /**
- * Cut to the period, the kind (all / demo / new) and the new-homes mode.
+ * Cut to the period, the focus (building groups) and the new-homes mode.
  * Returns copies with a `faded` flag (1 = draw muted) so the source
  * features stay untouched. A teardown rebuild passes the period when
  * either its demolition or its new permit falls inside it.
  */
-export function filterRedev(features, years, homes, today = new Date(), kind = DEFAULT_REDEV_KIND) {
+export function filterRedev(features, years, homes, today = new Date(), focus = DEFAULT_REDEV_FOCUS) {
   const cut = redevCutoff(years, today);
   const mode = cleanRedevHomes(homes);
   const out = [];
@@ -289,7 +333,7 @@ export function filterRedev(features, years, homes, today = new Date(), kind = D
     const p = f?.properties;
     if (!p?.date) continue;
     if (p.date < cut && !(p.category === 'rebuild' && p.demoDate && p.demoDate >= cut)) continue;
-    if (!redevKindMatches(p.category, kind)) continue;
+    if (!redevFocusMatches(p.group, focus)) continue;
     if (p.developing && mode === 'hide') continue;
     out.push({ ...f, properties: { ...p, faded: p.developing && mode === 'auto' ? 1 : 0 } });
   }
@@ -379,14 +423,14 @@ function bboxOf(geometry) {
  * @param {object} opts
  * @param {[number, number]} [opts.subject]  [lon, lat]; no ring counts without it
  * @param {Array} [opts.clusterPolygons]     the cluster's neighbourhood polygons
- * @param {number} [opts.radiusKm]
+ * @param {number|null} [opts.radiusKm]  null = no ring counts
  */
 export function summariseRedev(features, { subject = null, clusterPolygons = [], radiusKm = REDEV_RADIUS_KM } = {}) {
   const polys = (clusterPolygons || [])
     .map((f) => ({ f, bbox: bboxOf(f?.geometry) }))
     .filter((x) => x.bbox);
   const cluster = polys.length ? emptyCounts() : null;
-  const ring = subject ? emptyCounts() : null;
+  const ring = subject && radiusKm ? emptyCounts() : null;
   for (const f of features || []) {
     const p = f?.properties;
     const pt = f?.geometry?.coordinates;
@@ -430,7 +474,14 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
  * Report-ready paragraph. `clusterName` and the counts come from
  * summariseRedev; `years` is the period dropdown.
  */
-export function redevSummaryText({ cluster, ring }, { clusterName, years, radiusKm = REDEV_RADIUS_KM, today = new Date() } = {}) {
+/** The sentence a focused summary adds, so a reader knows what was left out. */
+const FOCUS_NOTES = {
+  res: 'Commercial and other non-residential permits are excluded.',
+  'multi-nonres': 'Houses, duplexes and row houses are excluded.',
+  nonres: 'Residential permits are excluded.',
+};
+
+export function redevSummaryText({ cluster, ring }, { clusterName, years, radiusKm = REDEV_RADIUS_KM, today = new Date(), focus = DEFAULT_REDEV_FOCUS } = {}) {
   const since = redevCutoff(years, today);
   const when = `Since ${MONTHS[Number(since.slice(5, 7)) - 1]} ${since.slice(0, 4)}`;
   const out = [];
@@ -447,6 +498,8 @@ export function redevSummaryText({ cluster, ring }, { clusterName, years, radius
       ? `Within ${r} of the subject there were ${phrase}.`
       : `Within ${r} of the subject there were no new-construction or demolition permits.`);
   }
+  const note = FOCUS_NOTES[cleanRedevFocus(focus)];
+  if (out.length && note) out.push(note);
   if (out.length) out.push('Source: City of Winnipeg Open Data, Building Permits (accessory structures excluded).');
   return out.join(' ');
 }

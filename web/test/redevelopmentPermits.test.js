@@ -3,7 +3,7 @@
 // Run: cd web && node test/redevelopmentPermits.test.js
 import assert from 'node:assert/strict';
 import {
-  REDEV_CATEGORIES, cleanRedevYears, cleanRedevHomes, cleanRedevKind, redevKindMatches, redevCutoff, redevFetchSince,
+  REDEV_CATEGORIES, cleanRedevYears, cleanRedevHomes, cleanRedevFocus, redevFocusMatches, redevFocusCategories, cleanRedevArea, redevAreaParts, redevCutoff, redevFetchSince,
   permitEvents, developingNeighbourhoods, redevFeatures, filterRedev, summariseRedev,
   redevSummaryText, redevPopupParts, redevColorExpression, distanceKm,
 } from '../src/lib/redevelopmentPermits.js';
@@ -32,8 +32,10 @@ test('dropdown values clean to the defaults', () => {
   assert.equal(cleanRedevYears('7'), '5');
   assert.equal(cleanRedevYears('1'), '1');
   assert.equal(cleanRedevYears('all'), 'all');
-  assert.equal(cleanRedevKind('DEMO'), 'demo');
-  assert.equal(cleanRedevKind('x'), 'all');
+  assert.equal(cleanRedevFocus('NONRES'), 'nonres');
+  assert.equal(cleanRedevFocus('demo'), 'all', 'the retired kind values fall back');
+  assert.equal(cleanRedevArea('2'), '2');
+  assert.equal(cleanRedevArea('5'), 'cluster-1');
   assert.equal(cleanRedevHomes('HIDE'), 'hide');
   assert.equal(cleanRedevHomes(''), 'auto');
 });
@@ -126,16 +128,32 @@ test('filterRedev: period cut, fade and hide only touch developing homes', () =>
   assert.equal(fs.find((f) => f.properties.permitNumber === 'G').properties.faded, undefined, 'source untouched');
 });
 
-test('kind filter: demolitions or new construction, teardown rebuilds in both', () => {
-  assert.ok(redevKindMatches('rebuild', 'demo') && redevKindMatches('rebuild', 'new'));
-  assert.ok(redevKindMatches('demo', 'demo') && !redevKindMatches('demo', 'new'));
-  assert.ok(redevKindMatches('new-multi', 'new') && !redevKindMatches('new-multi', 'demo'));
-  const pt = (n, category, date, demoDate = null) => ({ type: 'Feature', geometry: near(), properties: { permitNumber: n, category, date, demoDate, developing: 0 } });
-  const fs = [pt('R', 'rebuild', '2024-01-01', '2023-01-01'), pt('D', 'demo', '2024-01-01'), pt('H', 'new-home', '2024-01-01')];
-  const ids = (list) => list.map((f) => f.properties.permitNumber).sort();
-  assert.deepEqual(ids(filterRedev(fs, '5', 'all', TODAY, 'demo')), ['D', 'R']);
-  assert.deepEqual(ids(filterRedev(fs, '5', 'all', TODAY, 'new')), ['H', 'R']);
-  assert.deepEqual(ids(filterRedev(fs, '5', 'all', TODAY)), ['D', 'H', 'R']);
+test('focus filter: by building group, demolitions and rebuilds included', () => {
+  assert.ok(redevFocusMatches('home', 'res') && !redevFocusMatches('home', 'multi-nonres'));
+  assert.ok(redevFocusMatches('multi', 'multi-nonres') && !redevFocusMatches('multi', 'nonres'));
+  assert.ok(redevFocusMatches('nonres', 'nonres') && !redevFocusMatches('nonres', 'res'));
+  const pt = (n, category, group) => ({ type: 'Feature', geometry: near(), properties: { permitNumber: n, category, group, date: '2024-01-01', developing: 0 } });
+  const fs = [
+    pt('RH', 'rebuild', 'home'), pt('DH', 'demo', 'home'), pt('H', 'new-home', 'home'),
+    pt('DC', 'demo', 'nonres'), pt('M', 'new-multi', 'multi'), pt('C', 'new-nonres', 'nonres'),
+  ];
+  const ids = (focus) => filterRedev(fs, '5', 'all', TODAY, focus).map((f) => f.properties.permitNumber).sort();
+  assert.deepEqual(ids('all'), ['C', 'DC', 'DH', 'H', 'M', 'RH']);
+  assert.deepEqual(ids('res'), ['DH', 'H', 'M', 'RH']);
+  assert.deepEqual(ids('multi-nonres'), ['C', 'DC', 'M']);
+  assert.deepEqual(ids('nonres'), ['C', 'DC']);
+  assert.deepEqual(redevFocusCategories('nonres').map((c) => c.key), ['rebuild', 'demo', 'new-nonres']);
+});
+
+test('area choice: cluster and/or a ring', () => {
+  assert.deepEqual(redevAreaParts('cluster-1'), { cluster: true, radiusKm: 1 });
+  assert.deepEqual(redevAreaParts('2'), { cluster: false, radiusKm: 2 });
+  assert.deepEqual(redevAreaParts('cluster'), { cluster: true, radiusKm: null });
+  const f = { type: 'Feature', geometry: { type: 'Point', coordinates: [-97.14, 49.9] }, properties: { category: 'demo', group: 'home', date: '2024-06-01' } };
+  assert.equal(summariseRedev([f], { subject: [-97.14, 49.9], radiusKm: null }).ring, null);
+  assert.equal(summariseRedev([f], { subject: [-97.14, 49.9], radiusKm: 2 }).ring.demo, 1);
+  const text = redevSummaryText(summariseRedev([f], { subject: [-97.14, 49.9], radiusKm: 2 }), { years: '5', radiusKm: 2, focus: 'multi-nonres', today: TODAY });
+  assert.ok(text.includes('Within 2 km') && text.includes('Houses, duplexes and row houses are excluded.'), text);
 });
 
 test('summariseRedev counts the ring and the cluster polygons separately', () => {

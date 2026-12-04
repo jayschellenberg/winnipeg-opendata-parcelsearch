@@ -178,8 +178,8 @@ import {
   buildClusterIndex, clusterForFeature, clusterForPoint, nearestCluster, clusterForPointOrNearest,
 } from './lib/clusters.js';
 import {
-  REDEV_CATEGORIES, REDEV_RADIUS_KM, DEFAULT_REDEV_HOMES, DEFAULT_REDEV_KIND, cleanRedevYears, cleanRedevHomes, cleanRedevKind,
-  redevFetchSince, redevKindMatches, permitEvents, developingNeighbourhoods, redevFeatures, filterRedev, summariseRedev,
+  REDEV_CATEGORIES, DEFAULT_REDEV_HOMES, DEFAULT_REDEV_FOCUS, DEFAULT_REDEV_AREA, cleanRedevYears, cleanRedevHomes,
+  cleanRedevFocus, cleanRedevArea, redevAreaParts, redevFocusGroups, redevFocusCategories, redevFetchSince, permitEvents, developingNeighbourhoods, redevFeatures, filterRedev, summariseRedev,
   redevSummaryText, distanceKm as redevDistanceKm,
 } from './lib/redevelopmentPermits.js';
 import { filterCondosByYears, condoSinceYear, NEW_CONDO_SINCE } from './lib/newCondos.js';
@@ -303,7 +303,8 @@ const $mfLegend             = document.getElementById('mf-legend');
 const $contamToggle         = document.getElementById('contam-toggle');
 const $publicNoticesToggle  = document.getElementById('public-notices-toggle');
 const $redevToggle          = document.getElementById('redev-toggle');
-const $redevKind            = document.getElementById('redev-kind');
+const $redevFocus           = document.getElementById('redev-focus');
+const $redevArea            = document.getElementById('redev-area');
 const $redevHomes           = document.getElementById('redev-homes');
 const $publicNoticesYears   = document.getElementById('public-notices-years');
 const $publicNoticesSource  = document.getElementById('public-notices-source');
@@ -1221,7 +1222,7 @@ if ($newCondosToggle) $newCondosToggle.addEventListener('click', toggleNewCondos
 if ($newCondosKind) $newCondosKind.addEventListener('change', () => setNewCondosKind(map, $newCondosKind.value));
 if ($newCondosKind) $newCondosKind.addEventListener('change', queueUrlWrite);
 if ($redevToggle) $redevToggle.addEventListener('click', toggleRedev);
-for (const el of [$redevKind, $redevHomes]) if (el) el.addEventListener('change', () => { queueUrlWrite(); refreshRedev(); });
+for (const el of [$redevFocus, $redevArea, $redevHomes]) if (el) el.addEventListener('change', () => { queueUrlWrite(); refreshRedev(); });
 for (const el of [$newPlansLotsMin, $newPlansLotsMax]) if (el) el.addEventListener('change', onNewPlansLotsChange);
 // The New development Within dropdown drives all three layers.
 if ($newPlansYears) $newPlansYears.addEventListener('change', () => { onNewPlansLotsChange(); applyNewCondosYears(); refreshRedev(); });
@@ -1971,8 +1972,10 @@ function captureUrlState() {
   if (pnSource !== DEFAULT_NOTICE_SOURCE) s.publicNoticesSource = pnSource;
   const tSource = cleanTrafficSource($trafficSource?.value);
   if (tSource !== DEFAULT_TRAFFIC_SOURCE) s.trafficSource = tSource;
-  const rdKind = cleanRedevKind($redevKind?.value);
-  if (rdKind !== DEFAULT_REDEV_KIND) s.redevKind = rdKind;
+  const rdFocus = cleanRedevFocus($redevFocus?.value);
+  if (rdFocus !== DEFAULT_REDEV_FOCUS) s.redevFocus = rdFocus;
+  const rdArea = cleanRedevArea($redevArea?.value);
+  if (rdArea !== DEFAULT_REDEV_AREA) s.redevArea = rdArea;
   const ncKind = String($newCondosKind?.value || 'all');
   if (ncKind !== 'all') s.newCondosKind = ncKind;
   const rdHomes = cleanRedevHomes($redevHomes?.value);
@@ -2103,7 +2106,8 @@ function applyUrlState(state) {
   // Links from before the shared Within dropdown carried the permits'
   // own period (ry=); it applies when the link has no New development one.
   if ('redevYears' in state && !('newPlansYears' in state) && $newPlansYears) $newPlansYears.value = cleanRedevYears(state.redevYears);
-  if ('redevKind' in state && $redevKind) $redevKind.value = cleanRedevKind(state.redevKind);
+  if ('redevFocus' in state && $redevFocus) $redevFocus.value = cleanRedevFocus(state.redevFocus);
+  if ('redevArea' in state && $redevArea) $redevArea.value = cleanRedevArea(state.redevArea);
   if ('newCondosKind' in state && $newCondosKind) $newCondosKind.value = state.newCondosKind;
   if ('redevHomes' in state && $redevHomes) $redevHomes.value = cleanRedevHomes(state.redevHomes);
   if ('publicNoticesSource' in state && $publicNoticesSource) {
@@ -2969,7 +2973,7 @@ function redevSubject() {
 
 let redevSummaryTextCache = '';
 
-function renderRedevCard(shown, years, subject, clusterName, summary) {
+function renderRedevCard(shown, years, subject, clusterName, summary, radiusKm = null) {
   const $legend = document.getElementById('redev-legend');
   const $rows = document.getElementById('redev-legend-rows');
   const $title = document.getElementById('redev-legend-title');
@@ -2979,10 +2983,16 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
   $legend.hidden = !redevEnabled;
   if (!redevEnabled) return;
   const homes = cleanRedevHomes($redevHomes?.value);
-  const kind = cleanRedevKind($redevKind?.value);
-  const kindLabel = kind === 'demo' ? 'Demolitions' : kind === 'new' ? 'New construction' : 'Redevelopment permits';
-  if ($title) $title.textContent = `${kindLabel} — ${years === 'all' ? `since ${redevFetchSince().slice(0, 4)}` : `last ${years} year${years === '1' ? '' : 's'}`}`;
-  $rows.replaceChildren(...REDEV_CATEGORIES.filter((c) => redevKindMatches(c.key, kind)).map((c) => {
+  const focus = cleanRedevFocus($redevFocus?.value);
+  const groups = redevFocusGroups(focus);
+  // New homes is only a choice when houses are in the focus.
+  if ($redevHomes) $redevHomes.disabled = !groups.has('home');
+  const focusLabel = {
+    all: 'Redevelopment permits', res: 'Residential permits',
+    'multi-nonres': 'Commercial + multi-family permits', nonres: 'Commercial / other permits',
+  }[focus];
+  if ($title) $title.textContent = `${focusLabel} — ${years === 'all' ? `since ${redevFetchSince().slice(0, 4)}` : `last ${years} year${years === '1' ? '' : 's'}`}`;
+  $rows.replaceChildren(...redevFocusCategories(focus).map((c) => {
     const li = document.createElement('li');
     const dot = document.createElement('span');
     dot.className = 'redev-dot';
@@ -2990,7 +3000,13 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
     li.append(dot, c.label);
     return li;
   }));
-  if (homes === 'auto' && kind !== 'demo') {
+  // New-subdivision rows only matter where there are some: a mature area
+  // (none in the cluster or the ring) drops them from legend and table.
+  const subdivisionCount = summary
+    ? (summary.cluster?.newHomeDeveloping || 0) + (summary.ring?.newHomeDeveloping || 0)
+    : null;
+  const showSubdivision = homes === 'auto' && subdivisionCount !== 0 && groups.has('home');
+  if (showSubdivision) {
     const li = document.createElement('li');
     const dot = document.createElement('span');
     dot.className = 'redev-dot faded';
@@ -3013,7 +3029,7 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
       p.className = 'redev-subject';
       p.textContent = `Around ${subject.label}${clusterName ? ` · ${clusterName} cluster` : ''}`;
       $summary.append(p);
-      const cols = [cluster ? 'Cluster' : null, `${REDEV_RADIUS_KM} km`].filter(Boolean);
+      const cols = [cluster ? 'Cluster' : null, ring ? `${radiusKm} km` : null].filter(Boolean);
       const sets = [cluster, ring].filter(Boolean);
       const table = document.createElement('table');
       const head = document.createElement('thead');
@@ -3022,15 +3038,16 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
       table.append(head);
       const body = document.createElement('tbody');
       const fmt = (n) => Number(n || 0).toLocaleString('en-CA');
+      const homesIn = groups.has('home');
+      const multiIn = groups.has('multi');
       const rowsDef = [
         ['Teardown rebuilds', (c) => c.rebuild],
         ['Demolitions, not rebuilt', (c) => c.demo],
-        ['New homes', (c) => c.newHome],
-        ...(homes === 'auto' ? [['in new subdivisions', (c) => c.newHomeDeveloping, 'redev-sub']] : []),
-        ['Multi-family projects', (c) => c.newMulti],
-        ['units', (c) => c.multiUnits, 'redev-sub'],
-        ['Commercial / other', (c) => c.newNonres],
-        ['Net dwelling units', (c) => (c.net > 0 ? `+${fmt(c.net)}` : fmt(c.net)), null, 'redev-net'],
+        ...(homesIn ? [['New homes', (c) => c.newHome]] : []),
+        ...(showSubdivision ? [['in new subdivisions', (c) => c.newHomeDeveloping, 'redev-sub']] : []),
+        ...(multiIn ? [['Multi-family projects', (c) => c.newMulti], ['units', (c) => c.multiUnits, 'redev-sub']] : []),
+        ...(groups.has('nonres') ? [['Commercial / other', (c) => c.newNonres]] : []),
+        ...(homesIn || multiIn ? [['Net dwelling units', (c) => (c.net > 0 ? `+${fmt(c.net)}` : fmt(c.net)), null, 'redev-net']] : []),
       ];
       for (const [label, get, cls, rowCls] of rowsDef) {
         const tr = document.createElement('tr');
@@ -3056,11 +3073,11 @@ function renderRedevCard(shown, years, subject, clusterName, summary) {
       if (ys.length) {
         const line = document.createElement('p');
         line.className = 'redev-years-line';
-        line.textContent = `Demolitions by year (${cluster ? 'cluster' : `${REDEV_RADIUS_KM} km`}): `
+        line.textContent = `Demolitions by year (${cluster ? 'cluster' : `${radiusKm} km`}): `
           + ys.map((y) => `${y} ${yearsOf[y].demo + yearsOf[y].rebuild}`).join(' · ');
         $summary.append(line);
       }
-      redevSummaryTextCache = redevSummaryText(summary, { clusterName, years });
+      redevSummaryTextCache = redevSummaryText(summary, { clusterName, years, radiusKm, focus });
       const actions = document.createElement('div');
       actions.className = 'redev-actions';
       const btn = document.createElement('button');
@@ -3096,12 +3113,13 @@ async function applyRedev() {
   if (!redevAll || !redevEnabled) return;
   const years = cleanRedevYears(newPlansYearsValue());
   const homes = cleanRedevHomes($redevHomes?.value);
-  const shown = filterRedev(redevAll.features, years, homes, new Date(), $redevKind?.value);
+  const shown = filterRedev(redevAll.features, years, homes, new Date(), $redevFocus?.value);
+  const { cluster: wantCluster, radiusKm } = redevAreaParts($redevArea?.value);
   setRedevPermitsData(map, shown);
   const subject = redevSubject();
   let clusterName = null;
   let clusterPolygons = [];
-  if (subject.pt) {
+  if (subject.pt && wantCluster) {
     try {
       const index = await clusterIndex();
       clusterName = clusterForPointOrNearest(index, subject.pt[0], subject.pt[1], 1) || null;
@@ -3112,14 +3130,14 @@ async function applyRedev() {
   }
   if (!redevEnabled) return;   // switched off while the clusters loaded
   const summary = subject.pt
-    ? summariseRedev(shown, { subject: subject.pt, clusterPolygons, radiusKm: REDEV_RADIUS_KM })
+    ? summariseRedev(shown, { subject: subject.pt, clusterPolygons, radiusKm })
     : null;
   const area = [];
   for (const f of clusterPolygons) area.push({ type: 'Feature', geometry: f.geometry, properties: { kind: 'cluster' } });
-  const ring = subject.pt ? radiusCircleFc(subject.pt, REDEV_RADIUS_KM) : null;
+  const ring = subject.pt && radiusKm ? radiusCircleFc(subject.pt, radiusKm) : null;
   for (const f of ring?.features || []) area.push({ ...f, properties: { ...f.properties, kind: 'ring' } });
   setRedevAreaData(map, area);
-  renderRedevCard(shown, years, subject, clusterName, summary);
+  renderRedevCard(shown, years, subject, clusterName, summary, radiusKm);
 }
 
 // Called whenever the subject can have changed (results, parcel card) or

@@ -1477,14 +1477,15 @@
           <!-- Redevelopment permits (lib/redevelopmentPermits.js): Construct New
                and Demolish building permits (City Open Data it4w-cpf4) as
                points, with a summary card for the subject's neighbourhood
-               cluster and a 1 km ring. Period = the section's Within. -->
-          <button id="redev-toggle" type="button" data-icon="🏗️" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="Redevelopment Permits — new-construction and demolition building permits from City of Winnipeg Open Data (sheds and garages excluded), issued within the New development period above. Purple = teardown rebuild (a demolition and a new building at the same address), red = demolition not yet rebuilt, green = new house / duplex / row, blue = multi-family (bigger = more units), orange = commercial and other. The summary card counts them for the selected parcel's (or the results') neighbourhood cluster and within 1 km. Click a point for the permit.">Redevelopment Permits</button>
+               cluster and/or a 1 or 2 km ring (Area), narrowed by Focus. Period = the section's Within. -->
+          <button id="redev-toggle" type="button" data-icon="🏗️" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="Redevelopment Permits — new-construction and demolition building permits from City of Winnipeg Open Data (sheds and garages excluded), issued within the New development period above. Purple = teardown rebuild (a demolition and a new building at the same address), red = demolition not yet rebuilt, green = new house / duplex / row, blue = multi-family (bigger = more units), orange = commercial and other. The summary card counts them for the selected parcel's (or the results') neighbourhood cluster and/or a 1 or 2 km ring (Area); Focus narrows them to residential or commercial buildings. Click a point for the permit.">Redevelopment Permits</button>
           <label class="overlay-select-field" data-layer-set="planning">
-            <span title="All permits; Demolitions = demolitions and teardown rebuilds; New construction = new buildings and teardown rebuilds. A teardown rebuild is both, so it shows under either.">Show</span>
-            <select id="redev-kind" aria-label="Redevelopment permits: which permits">
-              <option value="all" selected>Demolitions and new</option>
-              <option value="demo">Demolitions only</option>
-              <option value="new">New construction only</option>
+            <span title="Which buildings, by the permit's type. Residential = houses, duplexes, row houses and multi-family. Commercial + multi = drops single-family houses and their teardowns, for commercial and industrial work. Commercial only = non-residential buildings alone. Demolitions and teardown rebuilds follow the type of building.">Focus</span>
+            <select id="redev-focus" aria-label="Redevelopment permits: which buildings">
+              <option value="all" selected>All development</option>
+              <option value="res">Residential</option>
+              <option value="multi-nonres">Commercial + multi-family</option>
+              <option value="nonres">Commercial / other only</option>
             </select>
           </label>
           <label class="overlay-select-field" data-layer-set="planning">
@@ -1493,6 +1494,15 @@
               <option value="auto" selected>Fade new areas</option>
               <option value="all">Show all</option>
               <option value="hide">Hide new areas</option>
+            </select>
+          </label>
+          <label class="overlay-select-field" data-layer-set="planning">
+            <span title="What the summary card counts: the subject's neighbourhood cluster (the dashed outline) and a ring around the subject, a ring alone, or the cluster alone.">Area</span>
+            <select id="redev-area" aria-label="Redevelopment permits: summary area">
+              <option value="cluster-1" selected>Cluster + 1 km</option>
+              <option value="1">1 km</option>
+              <option value="2">2 km</option>
+              <option value="cluster">Cluster</option>
             </select>
           </label>
             </div>
