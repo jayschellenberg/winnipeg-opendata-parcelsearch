@@ -20,14 +20,27 @@
  * Checked 2026-12-07: no CentrePort dataset on Winnipeg Open Data, the
  * Manitoba geoportal or ArcGIS Online.
  *
+ * BOTH HALVES IN BOTH APPS (Jason, 2026-12-07). Each app draws the other
+ * app's half too. This script also
+ *   - copies the Rosser half, the Manitoba app's
+ *     web/public/special-planning-areas.geojson (Inland Port SPA, built by
+ *     its r/build_special_planning_areas.R), here as
+ *     centreport-rosser-spa.geojson, and
+ *   - writes the Winnipeg outline into the Manitoba app's web/public too.
+ * The Manitoba repo is found as a sibling under the ClaudeCode tree
+ * (MBOpenData/mb-parcelsearch), relative to this script, so no drive letter
+ * is hard-coded. If it is not there, both steps are skipped with a note.
+ * Commit both repos after a run that changed anything.
+ *
  * REFRESH. Not scheduled: the outline changes only if CentrePort redraws
- * it. Writes go through stableWrite, so an unchanged outline leaves the
+ * it, and the Rosser half only if the province re-cuts the SPA. Writes go through stableWrite, so an unchanged outline leaves the
  * file and git untouched. A region that is missing, or lands outside
  * Winnipeg, throws and writes nothing.
  *
  *   Manually:  cd web && npm run refresh:centreport
  * --------------------------------------------------------------- */
 
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeStable } from './stableWrite.mjs';
@@ -38,6 +51,10 @@ const OUT_FILE = 'centreport-winnipeg.geojson';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(SCRIPT_DIR, '..', 'public');
+// ParcelSearch/web/scripts -> ClaudeCode/MBOpenData/mb-parcelsearch/web/public
+const MB_PUBLIC_DIR = path.join(SCRIPT_DIR, '..', '..', '..', '..', 'MBOpenData', 'mb-parcelsearch', 'web', 'public');
+const ROSSER_IN = 'special-planning-areas.geojson';
+const ROSSER_OUT = 'centreport-rosser-spa.geojson';
 
 // Every vertex must land in greater Winnipeg's northwest quadrant or the
 // page has changed shape under us.
@@ -107,6 +124,17 @@ async function main() {
   const out = path.join(PUBLIC_DIR, OUT_FILE);
   const { reason } = await writeStable(out, fc);
   console.log(`${OUT_FILE}: ${flat.length} vertices (${reason})`);
+
+  if (!existsSync(MB_PUBLIC_DIR)) {
+    console.log(`Manitoba app not found at ${MB_PUBLIC_DIR}; skipped the Rosser copy and the Manitoba copy of ${OUT_FILE}`);
+    return;
+  }
+  const mb = await writeStable(path.join(MB_PUBLIC_DIR, OUT_FILE), fc);
+  console.log(`Manitoba app ${OUT_FILE}: ${mb.reason}`);
+  const rosser = JSON.parse(readFileSync(path.join(MB_PUBLIC_DIR, ROSSER_IN), 'utf8'));
+  if (!rosser?.features?.length) throw new Error(`${ROSSER_IN} in the Manitoba app has no features`);
+  const r = await writeStable(path.join(PUBLIC_DIR, ROSSER_OUT), rosser);
+  console.log(`${ROSSER_OUT}: ${rosser.features.length} feature(s) from the Manitoba app (${r.reason})`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

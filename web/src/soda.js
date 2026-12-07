@@ -2418,6 +2418,9 @@ const DISTRICT_PLANNERS_URL = '/district-planners.geojson';
 // interactive map (web/scripts/build-centreport-geojson.mjs,
 // `npm run refresh:centreport`, by hand when CentrePort redraws it).
 const CENTREPORT_URL = '/centreport-winnipeg.geojson';
+// CentrePort's Rosser half: the Inland Port Special Planning Area
+// (M.R. 48/2016), copied from the Manitoba app by the same script.
+const CENTREPORT_ROSSER_URL = '/centreport-rosser-spa.geojson';
 // Infill Guideline Area 1 / 2 (+ Airport PDO / Secondary Plan variants),
 // traced from the legacy map's WMS raster by
 // web/scripts/build-infill-areas.py (OSGeo4W python, quarterly).
@@ -2463,8 +2466,21 @@ export async function fetchNeighbourhoodClusters() {
  * 59/2025's as-of-right infill rules allow a 4-storey, 39 ft 4-unit
  * dwelling in R1 / R2 / RMF-S).
  */
+/**
+ * Both halves of CentrePort as one FeatureCollection, each feature tagged
+ * `part`: 'winnipeg' (CentrePort's own outline) or 'rosser' (the Inland
+ * Port SPA). The Rosser half is optional: if it fails, Winnipeg still draws.
+ */
 export async function fetchCentrePort() {
-  return fetchStaticGeoJson('centrePort', CENTREPORT_URL);
+  const [wpg, rosser] = await Promise.all([
+    fetchStaticGeoJson('centrePort', CENTREPORT_URL),
+    fetchStaticGeoJson('centrePortRosser', CENTREPORT_ROSSER_URL).catch((err) => {
+      console.warn('CentrePort Rosser SPA outline unavailable', err);
+      return null;
+    }),
+  ]);
+  const tag = (fc, part) => (fc?.features || []).map((f) => ({ ...f, properties: { ...f.properties, part } }));
+  return { type: 'FeatureCollection', features: [...tag(wpg, 'winnipeg'), ...tag(rosser, 'rosser')] };
 }
 
 export async function fetchFrequentTransitWalkshed() {

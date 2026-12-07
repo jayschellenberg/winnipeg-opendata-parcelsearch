@@ -1199,6 +1199,14 @@ body {
   flex: none;
 }
 
+/* Matches the Rosser half of centreport-fill / -line: the Manitoba app's
+   violet for the Inland Port SPA. */
+.centreport-rosser-swatch {
+  background: rgba(109, 40, 217, 0.10);
+  border: 2px dashed #6d28d9;
+  flex: none;
+}
+
 .infill-legend,
 .airport-legend,
 .centreport-legend,
