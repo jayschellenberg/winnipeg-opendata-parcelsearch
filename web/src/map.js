@@ -931,6 +931,23 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         paint: { 'line-color': '#8a5a12', 'line-width': 4, 'line-dasharray': [6, 2] },
       });
 
+      // CentrePort Canada, City of Winnipeg part (Jason, 2026-12-07). One
+      // polygon from CentrePort's own interactive map
+      // (web/scripts/build-centreport-geojson.mjs); the Rosser part is the
+      // Manitoba app's CentrePort SPA overlay. It overlaps the Airport
+      // Area, so teal with a long dash keeps the two apart when stacked.
+      map.addSource('centreport', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'centreport-fill', type: 'fill', source: 'centreport',
+        layout: { visibility: 'none' },
+        paint: { 'fill-color': '#0d9488', 'fill-opacity': 0.10 },
+      });
+      map.addLayer({
+        id: 'centreport-line', type: 'line', source: 'centreport',
+        layout: { visibility: 'none' },
+        paint: { 'line-color': '#0f766e', 'line-width': 4, 'line-dasharray': [4, 2] },
+      });
+
       // Malls and Corridors PDO (combined: Regional Mixed Use Centre +
       // Urban Mixed Use Corridor + Regional Mixed Use Corridor). Each
       // sub-kind gets its own colour via a `pdo_kind` match expression.
@@ -3181,6 +3198,21 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           if a contact has changed.</small>
         </div>`;
       }));
+      onLayerClick(map, 'centreport-fill', policyClick(() => `
+        <div style="line-height:1.4;max-width:300px">
+          <strong>CentrePort Canada</strong><br>
+          <em>City of Winnipeg part</em>
+          <hr style="margin:6px 0;border:none;border-top:1px solid #ddd">
+          <small>Canada's inland port and foreign trade zone. Inside
+          Winnipeg the land is zoned under the Winnipeg Zoning By-law as
+          usual. The Rosser part is the Inland Port Special Planning Area,
+          zoned by Manitoba Regulation 48/2016 (see the Manitoba app).
+          <br><br>
+          <span style="color:#b45309">Outline from CentrePort Canada's
+          interactive map, drawn by hand: approximate, not a legal
+          boundary.</span>
+          <a href="https://centreportcanada.ca/interactive-map/" target="_blank" rel="noreferrer">CentrePort map</a></small>
+        </div>`));
       // Same situation as the infill boundary: 3nva-2f66 publishes an
       // `id` and nothing else, so the popup carries the City's own
       // description of what the policy area is for.
@@ -3409,6 +3441,28 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         map.getCanvas().style.cursor = 'help';
       });
       map.on('mouseleave', 'district-planners-fill', () => {
+        map.getCanvas().style.cursor = '';
+        hoodHoverPopup.remove();
+      });
+
+      // CentrePort hover — one unlabelled polygon, same as airport.
+      map.on('mousemove', 'centreport-fill', (e) => {
+        if (hoverStoodDown()) { hoodHoverPopup.remove(); return; }
+        if (parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
+        if (map.getLayoutProperty('centreport-fill', 'visibility') !== 'visible') {
+          hoodHoverPopup.remove();
+          return;
+        }
+        hoodHoverPopup
+          .setLngLat(e.lngLat)
+          .setHTML('<span class="hood-hover-label">CentrePort Canada — City of Winnipeg part</span>')
+          .addTo(map);
+      });
+      map.on('mouseenter', 'centreport-fill', () => {
+        if (map.getLayoutProperty('centreport-fill', 'visibility') !== 'visible') return;
+        map.getCanvas().style.cursor = 'help';
+      });
+      map.on('mouseleave', 'centreport-fill', () => {
         map.getCanvas().style.cursor = '';
         hoodHoverPopup.remove();
       });

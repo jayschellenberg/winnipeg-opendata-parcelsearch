@@ -1369,6 +1369,12 @@
           <button id="infill-toggle" type="button" data-icon="🧱" class="secondary" data-layer-set="planning" aria-pressed="false" title="Where the City's Residential Infill Guidelines apply, split the way the City's Property Map splits it: Infill Guideline Area 1 (predominantly R1) and Area 2 (predominantly R2), each with Airport PDO and Secondary Plan variants, inside the OurWinnipeg Mature Community boundary. The split is traced from the City map at about 1 m; verify at the lot line.">Infill Area</button>
           <button id="malls-corridors-toggle" type="button" data-icon="🛍️" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Malls and Corridors PDO — Regional Mixed Use Centres + Urban + Regional Corridors">Malls/Corridors</button>
           <button id="airport-toggle" type="button" data-icon="✈️" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Airport Area — the Complete Communities policy area around Richardson International. Not the Airport PDO (zoning) and not the provincial Airport Vicinity Protection Area.">Airport Area</button>
+          <!-- CentrePort: the City of Winnipeg part of CentrePort Canada.
+               No City or provincial layer carries it; outline taken from
+               CentrePort Canada's interactive map by
+               web/scripts/build-centreport-geojson.mjs. The Rosser part
+               (Inland Port SPA, M.R. 48/2016) is in the Manitoba app. -->
+          <button id="centreport-toggle" type="button" data-icon="🚚" class="secondary" data-layer-set="planning" aria-pressed="false" title="CentrePort Canada — the part inside the City of Winnipeg (airport lands and the northwest industrial area). Zoned under the Winnipeg Zoning By-law as usual; the Rosser part, the Inland Port Special Planning Area (M.R. 48/2016), is in the Manitoba app. Outline from CentrePort Canada's own interactive map, drawn by hand: approximate, not a legal boundary.">CentrePort</button>
           <!-- Schedule AC Map 2 of the Zoning By-law: the 800 m
                frequent-transit walkshed. Not on Open Data; a static
                GeoJSON built from the City map API behind the legacy
@@ -1743,6 +1749,18 @@
                 (By-law 59/2025).<br>
                 <span class="legend-caveat">Lots only partly inside are
                 excluded.</span></p>
+            </div>
+            <!-- CentrePort (City of Winnipeg part). One unlabelled polygon. -->
+            <div id="centreport-legend" class="map-legend centreport-legend" hidden>
+              <strong>CentrePort</strong>
+              <ul>
+                <li><span class="swatch centreport-swatch"></span>CentrePort Canada, City of Winnipeg part</li>
+              </ul>
+              <p class="legend-note">Zoned under the Winnipeg Zoning By-law.
+                The Rosser part (Inland Port SPA, M.R. 48/2016) is in the
+                Manitoba app.<br>
+                <span class="legend-caveat">Outline from CentrePort Canada's
+                map: approximate, not a legal boundary.</span></p>
             </div>
             <!-- Infill Area. The six City classes are unlabelled fills in
                  the City's own colours, inside the dashed Mature Community

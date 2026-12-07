@@ -2414,6 +2414,10 @@ const FREQUENT_TRANSIT_WALKSHED_URL = '/frequent-transit-walkshed.geojson';
 // District Planners (six planning districts + planner contact), same
 // builder and cadence as the walkshed.
 const DISTRICT_PLANNERS_URL = '/district-planners.geojson';
+// CentrePort Canada, City of Winnipeg part: outline from CentrePort's own
+// interactive map (web/scripts/build-centreport-geojson.mjs,
+// `npm run refresh:centreport`, by hand when CentrePort redraws it).
+const CENTREPORT_URL = '/centreport-winnipeg.geojson';
 // Infill Guideline Area 1 / 2 (+ Airport PDO / Secondary Plan variants),
 // traced from the legacy map's WMS raster by
 // web/scripts/build-infill-areas.py (OSGeo4W python, quarterly).
@@ -2459,6 +2463,10 @@ export async function fetchNeighbourhoodClusters() {
  * 59/2025's as-of-right infill rules allow a 4-storey, 39 ft 4-unit
  * dwelling in R1 / R2 / RMF-S).
  */
+export async function fetchCentrePort() {
+  return fetchStaticGeoJson('centrePort', CENTREPORT_URL);
+}
+
 export async function fetchFrequentTransitWalkshed() {
   return fetchStaticGeoJson('frequentTransitWalkshed', FREQUENT_TRANSIT_WALKSHED_URL);
 }

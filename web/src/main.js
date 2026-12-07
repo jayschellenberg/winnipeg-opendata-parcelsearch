@@ -91,6 +91,7 @@ import {
   fetchInfillGuidelineArea,
   fetchAirportArea,
   fetchFrequentTransitWalkshed,
+  fetchCentrePort,
   fetchDistrictPlanners,
   fetchMallsAndCorridors,
   fetchTrafficVolumes,
@@ -291,6 +292,7 @@ const $secondaryPlansToggle = document.getElementById('secondary-plans-toggle');
 const $infillToggle         = document.getElementById('infill-toggle');
 const $airportToggle        = document.getElementById('airport-toggle');
 const $transitWalkshedToggle = document.getElementById('transit-walkshed-toggle');
+const $centrePortToggle     = document.getElementById('centreport-toggle');
 const $districtPlannersToggle = document.getElementById('district-planners-toggle');
 const $mallsCorridorsToggle = document.getElementById('malls-corridors-toggle');
 const $dimensionsToggle     = document.getElementById('dimensions-toggle');
@@ -387,6 +389,7 @@ const $zoningLegend = document.getElementById('zoning-legend');
 const $infillLegend = document.getElementById('infill-legend');
 const $airportLegend = document.getElementById('airport-legend');
 const $transitWalkshedLegend = document.getElementById('transit-walkshed-legend');
+const $centrePortLegend = document.getElementById('centreport-legend');
 const $trafficLegend = document.getElementById('traffic-legend');
 const $trafficSource = document.getElementById('traffic-source');
 const $historicalToggle = document.getElementById('historical-toggle');
@@ -917,6 +920,7 @@ const policyOverlayState = {
   infill:         { enabled: false, loaded: false },
   airport:        { enabled: false, loaded: false },
   transitWalkshed: { enabled: false, loaded: false },
+  centrePort:     { enabled: false, loaded: false },
   districtPlanners: { enabled: false, loaded: false },
   mallsCorridors: { enabled: false, loaded: false },
 };
@@ -975,6 +979,16 @@ const POLICY_OVERLAY_CONFIG = {
     // infill and airport it needs the legend to say what it is and
     // what being inside it buys.
     legend: () => $transitWalkshedLegend,
+  },
+  // CentrePort Canada, City of Winnipeg part: one unlabelled polygon from
+  // CentrePort's own map, so the legend names it and carries the caveat.
+  centrePort: {
+    btn:    () => $centrePortToggle,
+    src:    'centreport',
+    fetch:  fetchCentrePort,
+    onLabel:  '',
+    offLabel: 'CentrePort',
+    legend: () => $centrePortLegend,
   },
   // Reference, not Planning, but the same shape of overlay: one static
   // GeoJSON, fetched once, toggled by source. Named on the map by its
@@ -1204,6 +1218,7 @@ $secondaryPlansToggle.addEventListener('click', () => togglePolicyOverlay('secon
 $infillToggle.addEventListener('click',         () => togglePolicyOverlay('infill'));
 $airportToggle.addEventListener('click',        () => togglePolicyOverlay('airport'));
 $transitWalkshedToggle.addEventListener('click', () => togglePolicyOverlay('transitWalkshed'));
+$centrePortToggle.addEventListener('click', () => togglePolicyOverlay('centrePort'));
 $districtPlannersToggle.addEventListener('click', () => togglePolicyOverlay('districtPlanners'));
 $mallsCorridorsToggle.addEventListener('click', () => togglePolicyOverlay('mallsCorridors'));
 $dimensionsToggle.addEventListener('click', toggleDimensions);
@@ -1996,7 +2011,7 @@ function captureUrlState() {
     surveyToggle: false, assessToggle: true, allParcelsToggle: false, allSurveyToggle: false, dwellingUnitsToggle: false, mfToggle: false,
     zoningToggle: false, trafficToggle: false,
     secondaryPlansToggle: false, infillToggle: false, mallsCorridorsToggle: false,
-    airportToggle: false, transitWalkshedToggle: false, districtPlannersToggle: false,
+    airportToggle: false, transitWalkshedToggle: false, centrePortToggle: false, districtPlannersToggle: false,
     transitToggle: false, contamToggle: false, mlsToggle: false, dimensionsToggle: false,
     floodDfaToggle: false, floodSmaToggle: false, floodF200Toggle: false, floodHistToggle: false, floodCorridorToggle: false, unitLabelsToggle: false,
     streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, newCondosToggle: false, redevToggle: false,
@@ -2007,7 +2022,7 @@ function captureUrlState() {
     trafficToggle: $trafficToggle,
     secondaryPlansToggle: $secondaryPlansToggle,
     infillToggle: $infillToggle, mallsCorridorsToggle: $mallsCorridorsToggle,
-    airportToggle: $airportToggle, transitWalkshedToggle: $transitWalkshedToggle,
+    airportToggle: $airportToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
@@ -2124,7 +2139,7 @@ function applyUrlState(state) {
     trafficToggle: $trafficToggle,
     secondaryPlansToggle: $secondaryPlansToggle,
     infillToggle: $infillToggle, mallsCorridorsToggle: $mallsCorridorsToggle,
-    airportToggle: $airportToggle, transitWalkshedToggle: $transitWalkshedToggle,
+    airportToggle: $airportToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
@@ -2236,7 +2251,7 @@ for (const btn of [
   $surveyToggle, $assessToggle, $allParcelsToggle, $allSurveyToggle, $dwellingUnitsToggle, $mfToggle,
   $zoningToggle, $trafficToggle,
   $secondaryPlansToggle, $infillToggle, $mallsCorridorsToggle, $airportToggle,
-  $transitWalkshedToggle, $districtPlannersToggle,
+  $transitWalkshedToggle, $centrePortToggle, $districtPlannersToggle,
   $transitToggle,
   $neighbourhoodsToggle,
   $streetsToggle,

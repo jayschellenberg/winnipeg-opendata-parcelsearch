@@ -130,6 +130,7 @@ export const SCHEMA = {
   // never carried it. Added 2026-10-09 with the walkshed.
   airportToggle:        { param: 'aa', validate: cleanBool, format: formatBool },
   transitWalkshedToggle: { param: 'ws', validate: cleanBool, format: formatBool },
+  centrePortToggle:     { param: 'cpw', validate: cleanBool, format: formatBool },
   districtPlannersToggle: { param: 'dp', validate: cleanBool, format: formatBool },
   transitToggle:        { param: 'bt', validate: cleanBool, format: formatBool },
   contamToggle:         { param: 'cn', validate: cleanBool, format: formatBool },

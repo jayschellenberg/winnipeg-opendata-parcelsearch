@@ -13,6 +13,7 @@
     "refresh:transit": "node scripts/build-transit-geojson.mjs",
     "refresh:neighbourhoods": "node scripts/build-neighbourhoods-geojson.mjs",
     "refresh:legacy-map": "node scripts/build-legacy-map-geojson.mjs",
+    "refresh:centreport": "node scripts/build-centreport-geojson.mjs",
     "refresh:new-plans": "node scripts/build-new-plans.mjs",
     "refresh:new-condos": "node scripts/build-new-condos.mjs",
     "check:sample": "node scripts/check-sample-list.mjs"
