@@ -172,6 +172,7 @@ import { buildClusterBaseMap, clustersAt } from './lib/clusterMap.js';
 import { haversineMeters, drawScaleBar, drawNorthArrow, framedBounds, frameWidthM, localDateStamp } from './lib/mapFurniture.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
 import { buildStoreZip } from './lib/zipStore.js';
+import { packFilesAs, pngBytesToJpeg, jpgName } from './lib/packImageFormat.js';
 import { clusterPinPoints } from './lib/pinClusters.js';
 import { assessmentPerDu } from './lib/assessmentRates.js';
 import { initParcelListImport } from './lib/parcelListImport.js';
@@ -7339,7 +7340,10 @@ async function runParcelPack(sets, { aerialOnly = false } = {}) {
 
 function openPackReview({ title, files, zipName, stale = [] }) {
   const modal = document.getElementById('pack-review-modal');
-  if (!modal) { downloadLocationBlob(buildStoreZip(files), zipName); return; }
+  if (!modal) {
+    packFilesAs(files, packFormat()).then((out) => downloadLocationBlob(buildStoreZip(out), zipName));
+    return;
+  }
   const grid = document.getElementById('pack-review-grid');
   const sum = document.getElementById('pack-review-summary');
   const zoom = document.getElementById('pack-review-zoom');
@@ -7388,15 +7392,23 @@ function openPackReview({ title, files, zipName, stale = [] }) {
     dl.type = 'button';
     dl.className = 'sales-modal-btn pack-review-dl';
     dl.textContent = 'Download';
-    dl.addEventListener('click', () => downloadLocationBlob(new Blob([f.data], { type: 'image/png' }), f.name));
+    dl.addEventListener('click', () => packBusy(dl, async () => {
+      if (packFormat() === 'jpg') {
+        downloadLocationBlob(new Blob([await pngBytesToJpeg(f.data)], { type: 'image/jpeg' }), jpgName(f.name));
+      } else {
+        downloadLocationBlob(new Blob([f.data], { type: 'image/png' }), f.name);
+      }
+    }));
     cap.appendChild(dl);
     card.append(thumb, cap);
     grid.appendChild(card);
   }
   const mb = files.reduce((n, f) => n + (f.data?.length || 0), 0) / 1048576;
-  sum.textContent = `${images.length} map${images.length === 1 ? '' : 's'}, ${mb.toFixed(1)} MB`
+  sum.textContent = `${images.length} map${images.length === 1 ? '' : 's'}, ${mb.toFixed(1)} MB as PNG`
     + (stale.length ? ` · ${stale.length} may be incomplete` : '');
-  allBtn.onclick = () => downloadLocationBlob(buildStoreZip(files), zipName);
+  allBtn.onclick = () => packBusy(allBtn, async () => {
+    downloadLocationBlob(buildStoreZip(await packFilesAs(files, packFormat())), zipName);
+  });
   zoom.hidden = true;
   zoom.onclick = () => { zoom.hidden = true; };
   const release = () => {
@@ -7410,9 +7422,41 @@ function openPackReview({ title, files, zipName, stale = [] }) {
   allBtn.focus();
 }
 
+// JPG (each map under 1 MB) or PNG for the pack downloads; remembered.
+const PACK_FORMAT_KEY = 'wpg.packImageFormat';
+function packFormat() {
+  const sel = document.getElementById('pack-review-format');
+  return sel?.value === 'png' ? 'png' : 'jpg';
+}
+
+/** Run a download that may take a few seconds (JPEG encoding), the button
+ *  disabled and saying so meanwhile. */
+async function packBusy(btn, fn) {
+  if (btn.disabled) return;
+  const text = btn.textContent;
+  btn.disabled = true;
+  if (packFormat() === 'jpg') btn.textContent = 'Converting…';
+  try {
+    await fn();
+  } catch (err) {
+    console.error('pack download failed', err);
+    alert(`Could not save: ${err?.message || err}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = text;
+  }
+}
+
 function wirePackReview() {
   const modal = document.getElementById('pack-review-modal');
   if (!modal) return;
+  const fmt = document.getElementById('pack-review-format');
+  if (fmt) {
+    try { if (localStorage.getItem(PACK_FORMAT_KEY) === 'png') fmt.value = 'png'; } catch { /* private mode */ }
+    fmt.addEventListener('change', () => {
+      try { localStorage.setItem(PACK_FORMAT_KEY, fmt.value); } catch { /* private mode */ }
+    });
+  }
   for (const el of modal.querySelectorAll('[data-close]')) el.addEventListener('click', () => modal.close());
   // Escape closes the full-size view first, then the window.
   modal.addEventListener('cancel', (e) => {

@@ -6552,6 +6552,8 @@ body:not(.phone) .sidebar .action-row > #clear {
 .pack-review-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: #1e293b; }
 .pack-review-warn { color: #b45309; font-weight: 600; }
 .pack-review-dl { padding: 3px 9px; font-size: 12px; }
+.pack-review-format { font-size: 12px; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
+.pack-review-format select { font-size: 12px; padding: 2px 4px; }
 .pack-review-zipname { font-size: 12px; color: #475569; overflow-wrap: anywhere; }
 .pack-review-zoom {
   position: absolute;
