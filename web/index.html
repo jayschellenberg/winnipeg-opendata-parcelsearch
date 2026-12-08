@@ -488,6 +488,7 @@
 
         <div class="action-row">
           <button id="search" type="button" data-icon="🔍">Search</button>
+          <button id="roll-keep-btn" type="button" disabled data-icon="📌" title="Add this search's ticked parcels to Kept parcels (below), so the next search can be mapped together with them">Keep</button>
           <button id="clear"  type="button" class="danger" data-icon="🗑️">Clear</button>
         </div>
         <!-- Kept parcels: a cart built up one search at a time (Keep in the
@@ -1890,7 +1891,6 @@
             <div class="roll-summary" id="roll-summary" hidden>
               <span class="roll-summary-text" id="roll-summary-text"></span>
               <button type="button" id="roll-copy-btn" class="secondary roll-copy-btn" title="Copy every roll number in the ticked rows, separated by |">Copy rolls</button>
-              <button type="button" id="roll-keep-btn" class="secondary roll-copy-btn" title="Add the ticked rows to Kept parcels (sidebar), so a later search can be mapped together with them">Keep</button>
             </div>
             <div class="results-toolbar-spacer"></div>
             <div class="columns-popover-wrap">

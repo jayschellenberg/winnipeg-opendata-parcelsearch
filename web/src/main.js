@@ -5037,6 +5037,7 @@ function updateRollSummary() {
   const text = document.getElementById('roll-summary-text');
   if (!box || !text) return;
   const rolls = rollSummaryRows();
+  keepBtnPainter?.();
   if (rolls.size === 0) {
     box.hidden = true;
     return;
@@ -5068,7 +5069,6 @@ function updateRollSummary() {
     : `Total assessed land area of the ${n} distinct rolls in the ticked rows.`;
   text.title += ' Dwelling units and assessed value are the totals of the same rolls.';
   box.hidden = false;
-  keepBtnPainter?.();
 }
 
 // ---------- Kept parcels ----------
@@ -5077,6 +5077,24 @@ function updateRollSummary() {
 // in a map popup adds a roll alone and the outline is fetched here. The
 // tray lists them; Show all runs them as one Roll # search, the same path
 // Import list takes. This visit only, so a reload asks first.
+
+/**
+ * Draw the kept outlines, minus any kept parcel that is in the current
+ * results: there it already has the results' own shading, and the
+ * magenta on top read as a second, different style (Jason, 2026-12-08).
+ * So magenta marks only kept parcels OUTSIDE this search, and after
+ * Show all, when every kept parcel is a result, there is none.
+ */
+function refreshKeptLayer() {
+  const shown = new Set();
+  for (const r of fullRows) {
+    const roll = normalizeRoll(r.assess?.properties?.roll_number);
+    if (roll) shown.add(roll);
+  }
+  const fc = keptParcels.toFeatureCollection();
+  fc.features = fc.features.filter((f) => !shown.has(f.properties.roll_number));
+  mapReady.then(() => setKeptData(map, fc));
+}
 
 function wireKeptParcels() {
   const $tray = document.getElementById('kept-tray');
@@ -5088,8 +5106,11 @@ function wireKeptParcels() {
     if (!$keep) return;
     const rolls = [...rollSummaryRows().keys()];
     const fresh = rolls.filter((r) => !keptParcels.has(r)).length;
-    $keep.disabled = rolls.length > 0 && fresh === 0;
-    $keep.textContent = rolls.length && !fresh ? 'Kept ✓' : `Keep${fresh > 1 ? ` ${fresh}` : ''}`;
+    // Nothing to keep until a Property Search has results; and a set
+    // already kept says so rather than offering to keep it again.
+    const sales = document.body.classList.contains('sales-mode');
+    $keep.disabled = sales || fresh === 0;
+    $keep.textContent = rolls.length && !fresh && !sales ? 'Kept ✓' : `Keep${fresh > 1 ? ` ${fresh}` : ''}`;
   };
   // updateRollSummary calls this so the button follows the ticked rows.
   keepBtnPainter = paintKeepBtn;
@@ -5119,7 +5140,7 @@ function wireKeptParcels() {
         $list.appendChild(li);
       }
     }
-    mapReady.then(() => setKeptData(map, keptParcels.toFeatureCollection()));
+    refreshKeptLayer();
     paintKeepBtn();
   };
 
@@ -5471,6 +5492,7 @@ function renderTable(rows) {
   $tbody.innerHTML = '';
   currentRows = shown;
   if (isNewResultSet) stampSabreLivingArea(rows);
+  if (isNewResultSet) refreshKeptLayer();
   updateRollSummary();
   refreshRedev();
   rowFeatureMap.clear();

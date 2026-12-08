@@ -6471,6 +6471,7 @@ body.phone .topbar-title .app-build { display: none; }
    body:not(.phone): the #ids would otherwise outrank the 40px phone tap
    targets (body.phone .sidebar button). */
 body:not(.phone) .sidebar .action-row > #search,
+body:not(.phone) .sidebar .action-row > #roll-keep-btn,
 body:not(.phone) .sidebar .action-row > #clear {
   min-height: 32px;
   padding: 6px 8px;
@@ -7057,6 +7058,16 @@ body:not(.phone) .controls .field .info-icon {
 .sidebar .kept-tray .kept-tray-remove:hover { color: #b91c1c; background: none; }
 .kept-tray-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .kept-tray-actions button { flex: 1 1 auto; font-size: 12px; padding: 4px 8px; }
-/* Keep in the results bar is a Property Search action. */
-body.sales-mode #roll-keep-btn { display: none; }
+/* Keep, beside Search: outlined in the kept magenta, so it reads as
+   belonging to the Kept parcels tray rather than as a second Search. */
+.controls button#roll-keep-btn:not(:disabled) {
+  background: #fff;
+  color: #86198f;
+  border-color: #e9a8f0;
+  box-shadow: none;
+}
+.controls button#roll-keep-btn:hover:not(:disabled) {
+  background: #fdf4ff;
+  border-color: #c026d3;
+}
 .parcel-keep-done { color: #86198f; }
