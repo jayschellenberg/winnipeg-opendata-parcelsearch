@@ -127,6 +127,7 @@ test('a set that lost PUCS after add:pucs ran gets it back once (readd:pucs)', (
   initColumns();
   setMode('property');
   assert.equal(isColumnVisible('pucs'), true, 'PUCS is restored by readd:pucs');
+  assert.equal(isColumnVisible('dwellingUnits'), true, 'DU is restored by readd:dwellingUnits');
   assert.equal(isColumnVisible('livingArea'), true, 'Living Area arrives by add:livingArea');
   assert.equal(isColumnVisible('zoning'), true, "the user's own Zoning tick is kept");
   setColumnVisible('pucs', false);

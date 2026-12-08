@@ -93,6 +93,8 @@ const PROPERTY_ONCE = [
   // already ran, so a set that lost PUCS since needs a NEW tag to get it
   // back ('readd' adds, exactly like 'add').
   ['readd', 'pucs'],
+  // 2026-12-08 (Jason): DU likewise.
+  ['readd', 'dwellingUnits'],
 ];
 
 /*
