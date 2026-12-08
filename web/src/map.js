@@ -215,9 +215,12 @@ import { fetchPermitsAtAddress } from './soda.js';
 import { permitCounts, countLabel } from './lib/permitCounts.js';
 import { reachHold } from './lib/hoverReach.js';
 import { openSalesHistory, salesHistoryAvailable } from './salesHistoryDialog.js';
+import { keptParcels } from './lib/keptParcels.js';
 
 /** The subject parcel's colour: outline, marker, radius ring, legend. */
 export const SUBJECT_RED = '#d32f2f';
+// Kept parcels (sidebar cart) outline; matches .kept-tray in style.css.
+export const KEPT_MAGENTA = '#c026d3';
 import {
   INLINE_SLOT, badgeRadius, calloutOffset, inlineBadgeFits, solveCalloutSlots,
 } from './lib/calloutPlacement.js';
@@ -1571,6 +1574,26 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // reliably picked up after the source re-renders, so promoteId is
       // the canonical path. Roll is unique per drawn feature because
       // setParcels dedupes the map FC by geometry first.
+      // Kept parcels (the sidebar cart): magenta outlines that stay on
+      // the map while later searches run, so the set can be seen growing.
+      // Added BEFORE every search-result layer so the current results
+      // draw on top; magenta because no result, subject, category or
+      // overlay colour uses it. Fed by setKeptData (main.js).
+      map.addSource('kept', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'kept-fill',
+        type: 'fill',
+        source: 'kept',
+        paint: { 'fill-color': KEPT_MAGENTA, 'fill-opacity': 0.12 },
+      });
+      map.addLayer({
+        id: 'kept-line',
+        type: 'line',
+        source: 'kept',
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': KEPT_MAGENTA, 'line-width': 2.5, 'line-dasharray': [2, 1] },
+      });
+
       map.addSource('assess-context', {
         type: 'geojson',
         promoteId: 'roll_number',
@@ -3975,6 +3998,11 @@ function clearAssessGroupState(map) {
  * yellow assess-context layer so the blue subject stays visible
  * even when the subject roll is itself one of the loaded sales.
  */
+/** Kept parcels' outlines (lib/keptParcels.js toFeatureCollection). */
+export function setKeptData(map, fc) {
+  map.getSource('kept')?.setData(fc || { type: 'FeatureCollection', features: [] });
+}
+
 export function setSubjectData(map, fc) {
   const empty = { type: 'FeatureCollection', features: [] };
   const src = map.getSource('subject');
@@ -5154,10 +5182,45 @@ function wirePermitLinks(popup) {
 function wireRollCopy(popup) {
   for (const anchor of popup?.getElement?.()?.querySelectorAll('.parcel-roll-copy') || []) {
     wireCopyAnchor(anchor, anchor.dataset.roll || '');
+    addKeepLink(popup, anchor);
   }
   // Rides along here because every popup that wires Copy Roll draws the
   // Sales history link beside it.
   wireSalesHistory(popup);
+}
+
+/**
+ * A "Keep" link beside each Copy Roll in a sticky popup: adds the parcel
+ * to Kept parcels (the sidebar cart), so a neighbour can join the set
+ * without a search of its own. Roll + address only; main.js fetches the
+ * outline for the map. Every sticky popup with Copy Roll gets one.
+ */
+function addKeepLink(popup, copyAnchor) {
+  const roll = copyAnchor.dataset.roll || '';
+  if (!roll) return;
+  const el = popup.getElement();
+  const hist = [...el.querySelectorAll('.parcel-sales-history')].find((a) => a.dataset.roll === roll);
+  const address = hist?.dataset.address || '';
+  const keep = document.createElement('a');
+  keep.href = '#';
+  keep.className = 'parcel-keep';
+  keep.setAttribute('role', 'button');
+  const paint = () => {
+    const kept = keptParcels.has(roll);
+    keep.textContent = kept ? 'Kept ✓' : 'Keep';
+    keep.classList.toggle('parcel-keep-done', kept);
+    keep.title = kept
+      ? `Roll ${roll} is in Kept parcels (sidebar). Click to take it out.`
+      : `Add roll ${roll} to Kept parcels (sidebar), to map it together with other searches`;
+  };
+  paint();
+  keep.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (keptParcels.has(roll)) keptParcels.remove(roll);
+    else keptParcels.add([{ roll, address }]);
+    paint();
+  });
+  copyAnchor.after(document.createTextNode('  ·  '), keep);
 }
 
 /** Show and wire the popup's Sales history link where there are sales. */

@@ -7005,3 +7005,58 @@ body:not(.phone) .controls .field .info-icon {
   min-height: 0;
   align-self: center;
 }
+
+/* Kept parcels tray (sidebar, under Search / Clear). Magenta ties it to
+   the kept outlines on the map (map.js KEPT_MAGENTA). */
+.kept-tray {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e9a8f0;
+  border-left: 4px solid #c026d3;
+  border-radius: 6px;
+  background: #fdf4ff;
+  font-size: 12px;
+}
+.kept-tray[hidden] { display: none; }
+.kept-tray-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.kept-tray-head strong { color: #86198f; }
+.kept-tray-hint { color: #8b8b95; font-size: 11px; }
+.kept-tray-list {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.kept-tray-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px solid #f3d6f7;
+}
+.kept-tray-list li:last-child { border-bottom: none; }
+.kept-tray-addr { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kept-tray-roll { color: #6b6b75; font-variant-numeric: tabular-nums; }
+/* .sidebar prefix: the sidebar's own button rule is otherwise more
+   specific and paints this as a full dark button. */
+.sidebar .kept-tray .kept-tray-remove {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  box-shadow: none;
+  border: none;
+  background: none;
+  color: #a1a1aa;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.sidebar .kept-tray .kept-tray-remove:hover { color: #b91c1c; background: none; }
+.kept-tray-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.kept-tray-actions button { flex: 1 1 auto; font-size: 12px; padding: 4px 8px; }
+/* Keep in the results bar is a Property Search action. */
+body.sales-mode #roll-keep-btn { display: none; }
+.parcel-keep-done { color: #86198f; }

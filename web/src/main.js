@@ -65,6 +65,7 @@ import { judgedVerdict, judgedAssembly, saleJudgement } from './lib/saleJudgemen
 import { loadRiseLookup, stampRise } from './lib/riseLookup.js';
 import { initDataStatusDialog, initStalenessBanner } from './dataStatusDialog.js';
 import { initSalesDbPanel } from './salesDbPanel.js';
+import { keptParcels } from './lib/keptParcels.js';
 import { initSalesHistory, openSalesHistory, salesHistoryAvailable, sabreLivingAreaByRoll } from './salesHistoryDialog.js';
 import bbox from '@turf/bbox';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
@@ -139,7 +140,7 @@ import {
   setDimensions, setDimensionsVisible, setTrafficData, setTrafficVisible,
   setCitywideParcelsVisible, setCitywideSurveyVisible, CITYWIDE_SURVEY_MIN_ZOOM, surveyTilesUrl, setDwellingUnitsVisible, probeCitywideParcels, parcelTilesUrl,
   setContamData, setContamVisible, setWaterInfluenceVisible,
-  setSubjectData, setSubjectRadiusData, setSalesPointsData, SUBJECT_RED,
+  setSubjectData, setSubjectRadiusData, setSalesPointsData, SUBJECT_RED, setKeptData,
   setParcelNumberData, setParcelNumbersVisible, setResultPin, setSubjectPerimeter, setCommunityMask,
   setHistoricalTileSnapshot, setHistoricalVisible, setHistoricalLineageProvider,
   setHistoricalZoningVisible,
@@ -1165,6 +1166,11 @@ const { map, ready: mapReady } = initMap($mapEl, {
   onBasemapChange,
   onLocate: handleLocate,
 });
+
+// Kept parcels: sidebar tray, results-bar Keep, map outlines. After
+// initMap, because the tray paints the kept outlines through mapReady.
+let keepBtnPainter = null;
+wireKeptParcels();
 
 // "Use my location" (lib/locateControl.js) hands the GPS fix here once per
 // press, after the map has settled on it. The phone use case is finding
@@ -2456,7 +2462,7 @@ function autoEnableCitywideParcels() {
  * addresses on the map with nothing saying why. Clearing is the only
  * behaviour that makes the result mean what the list says.
  */
-function applyImportedRollList(rolls, stats = null) {
+function applyImportedRollList(rolls, stats = null, noun = 'imported') {
   if (!rolls?.length) return;
   for (const el of [$lot, $block, $plan, $desc, $condoUnit, $condoPlan, $suite, $addressFrom, $addressTo, $addressStreet, $zoning]) {
     if (el) el.value = '';
@@ -2477,7 +2483,7 @@ function applyImportedRollList(rolls, stats = null) {
   const dropped = stats && stats.rows > stats.selected
     ? ` (${stats.rows - stats.selected} of ${stats.rows} rows not included)`
     : '';
-  setCount(`Searching ${rolls.length} imported parcel${rolls.length === 1 ? '' : 's'}${dropped}…`);
+  setCount(`Searching ${rolls.length} ${noun} parcel${rolls.length === 1 ? '' : 's'}${dropped}…`);
   return runSearch();
 }
 
@@ -5062,6 +5068,130 @@ function updateRollSummary() {
     : `Total assessed land area of the ${n} distinct rolls in the ticked rows.`;
   text.title += ' Dwelling units and assessed value are the totals of the same rolls.';
   box.hidden = false;
+  keepBtnPainter?.();
+}
+
+// ---------- Kept parcels ----------
+// A cart built up one search at a time (lib/keptParcels.js has the why).
+// Keep in the results bar adds the ticked rows, with their outlines; Keep
+// in a map popup adds a roll alone and the outline is fetched here. The
+// tray lists them; Show all runs them as one Roll # search, the same path
+// Import list takes. This visit only, so a reload asks first.
+
+function wireKeptParcels() {
+  const $tray = document.getElementById('kept-tray');
+  const $title = document.getElementById('kept-tray-title');
+  const $list = document.getElementById('kept-tray-list');
+  const $keep = document.getElementById('roll-keep-btn');
+
+  const paintKeepBtn = () => {
+    if (!$keep) return;
+    const rolls = [...rollSummaryRows().keys()];
+    const fresh = rolls.filter((r) => !keptParcels.has(r)).length;
+    $keep.disabled = rolls.length > 0 && fresh === 0;
+    $keep.textContent = rolls.length && !fresh ? 'Kept ✓' : `Keep${fresh > 1 ? ` ${fresh}` : ''}`;
+  };
+  // updateRollSummary calls this so the button follows the ticked rows.
+  keepBtnPainter = paintKeepBtn;
+
+  const paintTray = () => {
+    const items = keptParcels.list();
+    if ($tray) $tray.hidden = items.length === 0;
+    if ($title) $title.textContent = `Kept parcels (${items.length})`;
+    if ($list) {
+      $list.textContent = '';
+      for (const p of items) {
+        const li = document.createElement('li');
+        const addr = document.createElement('span');
+        addr.className = 'kept-tray-addr';
+        addr.textContent = properCaseAddress(p.address) || p.address || '(address pending)';
+        addr.title = addr.textContent;
+        const roll = document.createElement('span');
+        roll.className = 'kept-tray-roll';
+        roll.textContent = p.roll;
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'kept-tray-remove';
+        x.textContent = '×';
+        x.title = `Remove ${addr.textContent} from Kept parcels`;
+        x.addEventListener('click', () => keptParcels.remove(p.roll));
+        li.append(addr, roll, x);
+        $list.appendChild(li);
+      }
+    }
+    mapReady.then(() => setKeptData(map, keptParcels.toFeatureCollection()));
+    paintKeepBtn();
+  };
+
+  // Outlines (and addresses) for popup Keeps, which arrive as a roll alone.
+  let fetching = false;
+  const fillMissing = async () => {
+    if (fetching) return;
+    const need = keptParcels.missingGeometry();
+    if (!need.length) return;
+    fetching = true;
+    try {
+      const fc = await searchAssessmentParcelsByRolls(need);
+      keptParcels.add((fc?.features || []).map((f) => ({
+        roll: f.properties?.roll_number,
+        address: f.properties?.full_address,
+        geometry: f.geometry,
+      })));
+    } catch (err) {
+      console.warn('Kept parcels: outline lookup failed', err);
+    } finally {
+      fetching = false;
+    }
+    // Anything kept while that was in flight.
+    const still = keptParcels.missingGeometry().filter((r) => !need.includes(r));
+    if (still.length) fillMissing();
+  };
+
+  keptParcels.onChange(() => { paintTray(); fillMissing(); });
+
+  $keep?.addEventListener('click', () => {
+    const add = [];
+    const seen = new Set();
+    for (const r of currentRows) {
+      if (!rowIsSelected(r)) continue;
+      const a = r.assess?.properties;
+      const roll = a?.roll_number != null ? String(a.roll_number).trim() : '';
+      if (!roll || seen.has(roll)) continue;
+      seen.add(roll);
+      add.push({ roll, address: a.full_address, geometry: r.assess?.geometry || null });
+    }
+    keptParcels.add(add);
+  });
+
+  document.getElementById('kept-show-all')?.addEventListener('click', () => {
+    const rolls = keptParcels.rolls();
+    if (rolls.length) applyImportedRollList(rolls, null, 'kept');
+  });
+  document.getElementById('kept-clear')?.addEventListener('click', () => {
+    if (keptParcels.size > 1 && !confirm(`Clear all ${keptParcels.size} kept parcels?`)) return;
+    keptParcels.clear();
+  });
+  const $copy = document.getElementById('kept-copy');
+  $copy?.addEventListener('click', async () => {
+    const text = keptParcels.rolls().join('|');
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      $copy.textContent = 'Copied ✓';
+    } catch {
+      $copy.textContent = 'Copy failed';
+    }
+    setTimeout(() => { $copy.textContent = 'Copy rolls'; }, 1400);
+  });
+
+  // This visit only: a reload or tab close would silently lose the list.
+  window.addEventListener('beforeunload', (e) => {
+    if (keptParcels.size === 0) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  paintTray();
 }
 
 function wireRollSummary() {

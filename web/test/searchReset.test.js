@@ -118,6 +118,7 @@ const PERSISTENT = {
   exclReasons: 'exclusion reasons by instrument, in localStorage like compTags; they describe sales, not one result set',
   tagMenu: 'the open Land Set menu, if any: a transient popover closed by its own handlers',
   reasonPrompt: 'the open exclusion-reason popover, if any: transient, closed by its own handlers',
+  keepBtnPainter: 'the results-bar Keep button repainter, set once by wireKeptParcels; the kept list itself lives in lib/keptParcels.js and deliberately survives a search',
   sabreAreaRun: 'a run counter for the SABRE Living Area fill: only ever increases, so a stale lookup can tell it lost; nothing to reset',
   numberingOn: 'a display preference that should carry across searches',
   numberingEntryOrder: 'travels with numberingOn',
