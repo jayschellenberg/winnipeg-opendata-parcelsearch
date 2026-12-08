@@ -89,6 +89,10 @@ const PROPERTY_ONCE = [
   // 2026-12-08 (Jason): building area beside lot size, with the SABRE
   // fallback for rolls the assessment gives no floor area.
   ['add', 'livingArea'],
+  // 2026-12-08 (Jason): PUCS belongs in every property search. 'add:pucs'
+  // already ran, so a set that lost PUCS since needs a NEW tag to get it
+  // back ('readd' adds, exactly like 'add').
+  ['readd', 'pucs'],
 ];
 
 /*
@@ -459,7 +463,7 @@ export function initColumns() {
       done.add(tag);
       const v = visibleByMode.property;
       if (v != null) {
-        if (op === 'add') v.add(key);
+        if (op === 'add' || op === 'readd') v.add(key);
         else v.delete(key);
       }
       changed = true;

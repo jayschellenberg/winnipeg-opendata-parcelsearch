@@ -118,3 +118,18 @@ test('Asmt $/DU: a gear-only column on both tabs, assessment ÷ dwelling units',
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
+
+test('a set that lost PUCS after add:pucs ran gets it back once (readd:pucs)', () => {
+  stored.clear();
+  stored.set('wps_table_columns_v1', JSON.stringify(['roll', 'address', 'area', 'zoning', 'water', 'value']));
+  stored.set('wps_table_columns_property_once_v1', JSON.stringify(
+    ['add:pucs', 'add:dwellingUnits', 'add:value', 'drop:lot', 'drop:block', 'drop:plan', 'add:area']));
+  initColumns();
+  setMode('property');
+  assert.equal(isColumnVisible('pucs'), true, 'PUCS is restored by readd:pucs');
+  assert.equal(isColumnVisible('livingArea'), true, 'Living Area arrives by add:livingArea');
+  assert.equal(isColumnVisible('zoning'), true, "the user's own Zoning tick is kept");
+  setColumnVisible('pucs', false);
+  initColumns();
+  assert.equal(isColumnVisible('pucs'), false, 'an untick after that sticks');
+});
