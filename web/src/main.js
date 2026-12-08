@@ -5111,6 +5111,9 @@ function wireKeptParcels() {
     const sales = document.body.classList.contains('sales-mode');
     $keep.disabled = sales || fresh === 0;
     $keep.textContent = rolls.length && !fresh && !sales ? 'Kept ✓' : `Keep${fresh > 1 ? ` ${fresh}` : ''}`;
+    $keep.title = sales
+      ? "Keep adds Property Search results. In Sales Analysis, use Keep in a sale's map popup."
+      : "Add this search's ticked parcels to Kept parcels, so the next search can be mapped together with them";
   };
   // updateRollSummary calls this so the button follows the ticked rows.
   keepBtnPainter = paintKeepBtn;
@@ -5186,7 +5189,11 @@ function wireKeptParcels() {
 
   document.getElementById('kept-show-all')?.addEventListener('click', () => {
     const rolls = keptParcels.rolls();
-    if (rolls.length) applyImportedRollList(rolls, null, 'kept');
+    if (!rolls.length) return;
+    // The tray sits outside the tabs, so Show all can come from Sales
+    // Analysis (a sale-popup Keep); the set is a Property Search.
+    if (getActiveTab() !== 'property') setActiveTab('property', { skipFocus: true });
+    applyImportedRollList(rolls, null, 'kept');
   });
   document.getElementById('kept-clear')?.addEventListener('click', () => {
     if (keptParcels.size > 1 && !confirm(`Clear all ${keptParcels.size} kept parcels?`)) return;

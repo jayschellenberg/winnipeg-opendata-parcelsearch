@@ -7007,8 +7007,9 @@ body:not(.phone) .controls .field .info-icon {
   align-self: center;
 }
 
-/* Kept parcels tray (sidebar, under Search / Clear). Magenta ties it to
-   the kept outlines on the map (map.js KEPT_MAGENTA). */
+/* Kept parcels tray (sidebar, after both tab panels and above Map
+   Layers). Magenta ties it to the kept outlines on the map (map.js
+   KEPT_MAGENTA). */
 .kept-tray {
   margin-top: 8px;
   padding: 8px 10px;

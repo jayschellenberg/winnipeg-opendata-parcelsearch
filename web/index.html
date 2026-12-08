@@ -491,22 +491,6 @@
           <button id="roll-keep-btn" type="button" disabled data-icon="📌" title="Add this search's ticked parcels to Kept parcels (below), so the next search can be mapped together with them">Keep</button>
           <button id="clear"  type="button" class="danger" data-icon="🗑️">Clear</button>
         </div>
-        <!-- Kept parcels: a cart built up one search at a time (Keep in the
-             results bar or a map popup), drawn on the map in magenta while
-             later searches run, and mapped together by Show all. This visit
-             only. main.js (wireKeptParcels) owns it; hidden while empty. -->
-        <section class="kept-tray" id="kept-tray" hidden aria-label="Kept parcels">
-          <div class="kept-tray-head">
-            <strong id="kept-tray-title">Kept parcels</strong>
-            <span class="kept-tray-hint">this visit only</span>
-          </div>
-          <ul class="kept-tray-list" id="kept-tray-list"></ul>
-          <div class="kept-tray-actions">
-            <button type="button" id="kept-show-all" title="Search every kept parcel together: one grid, one map, totals, export and Addenda Pack for the set">Show all</button>
-            <button type="button" id="kept-copy" class="secondary" title="Copy the kept roll numbers, separated by |">Copy rolls</button>
-            <button type="button" id="kept-clear" class="secondary" title="Empty the kept list">Clear</button>
-          </div>
-        </section>
         <!-- Numbering / Locator pills sit on their own line under Search /
              Clear (the Manitoba layout). #numbering-row is MOVED here by
              main.js (placeNumberingRow) rather than duplicated per tab, and
@@ -1353,6 +1337,26 @@
             </div>
           </details>
         </section><!-- /tab-panel-sales -->
+
+        <!-- Kept parcels: a cart built up one search at a time (Keep beside
+             Search, or Keep in a result, citywide parcel or sale popup),
+             drawn on the map in magenta while later searches run, and mapped
+             together by Show all. Outside the two tab panels (2026-12-08),
+             so a Keep from a Sales Analysis sale popup shows here too. This
+             visit only. main.js (wireKeptParcels) owns it; hidden while
+             empty. -->
+        <section class="kept-tray" id="kept-tray" hidden aria-label="Kept parcels">
+          <div class="kept-tray-head">
+            <strong id="kept-tray-title">Kept parcels</strong>
+            <span class="kept-tray-hint">this visit only</span>
+          </div>
+          <ul class="kept-tray-list" id="kept-tray-list"></ul>
+          <div class="kept-tray-actions">
+            <button type="button" id="kept-show-all" title="Search every kept parcel together in Property Search: one grid, one map, totals, export and Addenda Pack for the set">Show all</button>
+            <button type="button" id="kept-copy" class="secondary" title="Copy the kept roll numbers, separated by |">Copy rolls</button>
+            <button type="button" id="kept-clear" class="secondary" title="Empty the kept list">Clear</button>
+          </div>
+        </section>
 
         <!-- Phone only: lib/phoneMode.js moves #results-wrap (the
              results toolbar, table and parcel summary) in here so a search
