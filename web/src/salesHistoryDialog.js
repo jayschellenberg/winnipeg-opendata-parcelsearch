@@ -235,6 +235,35 @@ export function initSalesHistory(h = {}) {
 }
 
 /**
+ * Building area by roll from the SABRE sales the user holds locally —
+ * the Property Search fallback for rolls whose assessment record has no
+ * floor area (commercial and industrial rolls carry none). Per roll, the
+ * most recent sale with a Living Area > 0; SABRE's per-roll figure, so a
+ * multi-parcel deal does not hand every parcel the deal's total.
+ * Read-only and local: nothing leaves the browser. Resolves to an empty
+ * Map when there is no archive and no loaded sales.
+ *
+ * @param {string[]} rolls
+ * @returns {Promise<Map<string, {area: number, saleDate: string|null}>>}
+ *   keyed by the 11-digit normalized roll
+ */
+export async function sabreLivingAreaByRoll(rolls) {
+  const out = new Map();
+  const want = new Set((rolls || []).map((r) => normalizeRoll(r)).filter(Boolean));
+  if (!want.size) return out;
+  const src = await loadSource().catch(() => null);
+  for (const s of src?.data?.sales || []) {
+    if (!want.has(s.roll) || !(Number(s.livingArea) > 0)) continue;
+    const prev = out.get(s.roll);
+    const date = s.saleDate || null;
+    if (!prev || (date && (!prev.saleDate || date > prev.saleDate))) {
+      out.set(s.roll, { area: Number(s.livingArea), saleDate: date });
+    }
+  }
+  return out;
+}
+
+/**
  * Open the dialog. Pass `rolls` (from the parcel card) to run at once,
  * or `query` (typed text) to resolve it first. Neither = empty form.
  */

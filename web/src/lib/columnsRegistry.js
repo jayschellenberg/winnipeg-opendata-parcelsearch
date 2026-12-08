@@ -146,12 +146,31 @@ function waterTd(a) {
   return cell;
 }
 
-/** Floor area: the sales CSV's value when present, else the live record. */
+/**
+ * Floor area: the sales CSV's value when present, else the live record,
+ * else the latest SABRE sale for the roll from the local archive
+ * (`_sabreLivingArea`, stamped by Property Search only — the assessment
+ * roll carries no floor area on commercial and industrial rolls).
+ */
 function livingAreaOf(a) {
   const sale = Number(a?._saleLivingArea);
   if (Number.isFinite(sale) && sale > 0) return sale;
   const live = Number(a?.total_living_area);
-  return Number.isFinite(live) && live > 0 ? live : null;
+  if (Number.isFinite(live) && live > 0) return live;
+  const sabre = Number(a?._sabreLivingArea);
+  return Number.isFinite(sabre) && sabre > 0 ? sabre : null;
+}
+
+/** Living Area cell; says so (dagger + tooltip) when the figure is SABRE's. */
+function livingAreaTd(a) {
+  const area = livingAreaOf(a);
+  const fromArchive = area != null
+    && !(Number(a?._saleLivingArea) > 0) && !(Number(a?.total_living_area) > 0);
+  if (!fromArchive) return td(formatSqFt(area), 'num');
+  const cell = td(`${formatSqFt(area)} †`, 'num');
+  cell.title = `No floor area on the assessment record — from the SABRE sale`
+    + `${a._sabreLivingAreaDate ? ` of ${a._sabreLivingAreaDate}` : ''} in your local sales archive`;
+  return cell;
 }
 
 /** Year built: same dual source. */
@@ -456,8 +475,10 @@ export const COLUMNS = [
   // usable in a plain property search (where no CSV exists) without a
   // second near-identical pair of columns.
   { key: 'livingArea',   header: 'Living Area',   mode: 'always', sortable: true,
-    theadTitle: 'Building floor area in square feet — from the sales CSV when loaded, otherwise the assessment record',
-    render: (a) => td(formatSqFt(livingAreaOf(a)), 'num'),
+    theadTitle: 'Building floor area in square feet — from the sales CSV when loaded, otherwise the assessment record. '
+      + 'In Property Search, a roll the assessment gives no area (commercial, industrial) falls back to its latest SABRE sale '
+      + 'from your local sales archive, marked †.',
+    render: (a) => livingAreaTd(a),
     csv: { header: 'Living Area', extract: (a) => livingAreaOf(a) } },
 
   { key: 'yearBuilt',    header: 'Year Built',    mode: 'always', sortable: true,

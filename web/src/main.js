@@ -65,7 +65,7 @@ import { judgedVerdict, judgedAssembly, saleJudgement } from './lib/saleJudgemen
 import { loadRiseLookup, stampRise } from './lib/riseLookup.js';
 import { initDataStatusDialog, initStalenessBanner } from './dataStatusDialog.js';
 import { initSalesDbPanel } from './salesDbPanel.js';
-import { initSalesHistory, openSalesHistory, salesHistoryAvailable } from './salesHistoryDialog.js';
+import { initSalesHistory, openSalesHistory, salesHistoryAvailable, sabreLivingAreaByRoll } from './salesHistoryDialog.js';
 import bbox from '@turf/bbox';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import {
@@ -1051,8 +1051,11 @@ const SORT_KEYS = {
   saleToAsmt:   (r) => finiteOrNeg(r.assess?.properties?._saleToAsmt),
   dist:         (r) => finiteOrNeg(r.assess?.properties?._dist),
   useCode:      (r) => strKey(shownSaleUseCode(r.assess?.properties).code),
-  livingArea:   (r) => finiteOrNeg(r.assess?.properties?._saleLivingArea
-                                   ?? r.assess?.properties?.total_living_area),
+  livingArea:   (r) => {
+    const p = r.assess?.properties;
+    const pos = (v) => (Number(v) > 0 ? Number(v) : null);
+    return finiteOrNeg(pos(p?._saleLivingArea) ?? pos(p?.total_living_area) ?? pos(p?._sabreLivingArea));
+  },
   // Sort on the NUMERIC year, never the display string: a multi-section
   // sale shows "1911, 1913, 1954", and sorting that as text puts 1911
   // beside 1913 but "900" after "1911".
@@ -5282,6 +5285,41 @@ const TABLE_DRAW_CAP = 2000;
 /** Rows the last render left undrawn, for the count line to own up to. */
 let drawCapped = 0;
 
+/**
+ * Property Search: give rolls whose assessment record has no floor area
+ * (commercial, industrial) the Living Area of their latest SABRE sale,
+ * from the user's local sales archive. Async: the grid draws at once and
+ * redraws once if anything was filled. Sales mode is left alone — its
+ * rows already carry the sale's own area. Capped so a city-wide result
+ * does not hold up on an archive merge for nothing.
+ */
+let sabreAreaRun = 0;
+async function stampSabreLivingArea(rows) {
+  const run = ++sabreAreaRun;
+  if (document.body.classList.contains('sales-mode')) return;
+  if (!rows.length || rows.length > 5000) return;
+  const need = rows.filter((r) => {
+    const p = r.assess?.properties;
+    return p && !(Number(p.total_living_area) > 0) && p._sabreLivingArea === undefined;
+  });
+  if (!need.length) return;
+  let byRoll;
+  try {
+    if (!(await salesHistoryAvailable())) return;
+    byRoll = await sabreLivingAreaByRoll(need.map((r) => r.assess.properties.roll_number));
+  } catch { return; }
+  if (run !== sabreAreaRun || fullRows !== rows) return;
+  let filled = 0;
+  for (const r of need) {
+    const p = r.assess.properties;
+    const hit = byRoll.get(normalizeRoll(p.roll_number));
+    p._sabreLivingArea = hit ? hit.area : null;
+    p._sabreLivingAreaDate = hit ? hit.saleDate : null;
+    if (hit) filled++;
+  }
+  if (filled) renderTable(fullRows);
+}
+
 function renderTable(rows) {
   // A new result set on a phone: the sheet may be peeked down to show the
   // map, and results that land under a 64px strip look like no results at
@@ -5302,6 +5340,7 @@ function renderTable(rows) {
   shapeTotal = rows.length;
   $tbody.innerHTML = '';
   currentRows = shown;
+  if (isNewResultSet) stampSabreLivingArea(rows);
   updateRollSummary();
   refreshRedev();
   rowFeatureMap.clear();

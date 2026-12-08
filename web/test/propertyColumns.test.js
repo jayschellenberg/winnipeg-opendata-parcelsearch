@@ -33,9 +33,9 @@ function test(name, fn) {
 
 console.log('Property Search column defaults');
 
-test('the default is roll, address, PUCS, DU, lot size, water, assessment', () => {
+test('the default is roll, address, PUCS, living area, DU, lot size, water, assessment', () => {
   assert.deepEqual([...DEFAULT_VISIBLE].sort(),
-    ['address', 'area', 'dwellingUnits', 'pucs', 'roll', 'value', 'water']);
+    ['address', 'area', 'dwellingUnits', 'livingArea', 'pucs', 'roll', 'value', 'water']);
   assert.deepEqual([...PRESETS['Quick lookup']].sort(), [...DEFAULT_VISIBLE].sort());
   for (const k of ['lot', 'block', 'plan']) assert.ok(!DEFAULT_VISIBLE.has(k), `${k} is gear-only`);
 });

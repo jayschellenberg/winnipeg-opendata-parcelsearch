@@ -86,6 +86,9 @@ const PROPERTY_ONCE = [
   ['add', 'pucs'], ['add', 'dwellingUnits'], ['add', 'value'],
   ['drop', 'lot'], ['drop', 'block'], ['drop', 'plan'],
   ['add', 'area'],
+  // 2026-12-08 (Jason): building area beside lot size, with the SABRE
+  // fallback for rolls the assessment gives no floor area.
+  ['add', 'livingArea'],
 ];
 
 /*
@@ -109,7 +112,7 @@ const UNGOVERNED = new Set(['seq', 'select', 'comp']);
 // beside its identity and water influence. The legal lot/block/plan
 // columns left the default (they are a lookup detail, one gear click away
 // and still in Zoning detail). See PROPERTY_ONCE for stored sets.
-const QUICK_LOOKUP = ['roll', 'address', 'pucs', 'dwellingUnits', 'area', 'water', 'value'];
+const QUICK_LOOKUP = ['roll', 'address', 'pucs', 'livingArea', 'dwellingUnits', 'area', 'water', 'value'];
 // Residential property search: what actually matters on a house — the
 // dwelling itself (type, age, floor area, rooms, units), the lot, its
 // zoning and water influence, and the assessment. Deliberately omits
