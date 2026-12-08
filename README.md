@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: try Kept parcels on a real job (Keep in the results bar or a map popup, magenta outlines while you search on, Show all maps the set; this visit only, 2026-12-08); search a sold commercial roll in Property Search and check Living Area fills from the SABRE archive (marked †, tooltip gives the sale date; 2026-12-08); build an Addenda Pack and check the new Save as JPG (under 1 MB, default) / PNG choice in the review window (2026-12-07); try Planning > CentrePort (Winnipeg part in teal plus the Rosser Inland Port SPA in violet, 2026-12-07) on a real job; glance at the reordered Tools menu (Housing/Data Portal, Winnipeg Permits, Postal Code Lookup, Route Optimizer, 2026-12-04); check the Addenda Pack neighbourhood map (whole cluster in the wide frame, greyed outside it, pins when the subject is too small to see) and the thicker red zoning perimeter on a real job; try the street-type typeahead (Victoria Avenue vs Crescent: one row per type, typed "Ave" narrows the search), the compact 30px search boxes and the one-line Hover / Number / Pins row (Hover off by default) and the New development section (one Within dropdown for New Plans, New Condos and Redevelopment Permits) and the permits' new Focus (all / residential / commercial + multi / commercial only) and Area (cluster + 1 km / 1 km / 2 km / cluster) dropdowns on a commercial and a mature-area job on a real job; check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom, the new Tools and Data top-bar menus) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-08
+Status: Active | Next: try Kept parcels on a real job (📌 Keep beside Search or in a map popup, magenta only on kept parcels outside the current search, Show all maps the set in the regular shading; this visit only, 2026-12-08); search a sold commercial roll in Property Search and check Living Area fills from the SABRE archive (marked †, tooltip gives the sale date; 2026-12-08); build an Addenda Pack and check the new Save as JPG (under 1 MB, default) / PNG choice in the review window (2026-12-07); try Planning > CentrePort (Winnipeg part in teal plus the Rosser Inland Port SPA in violet, 2026-12-07) on a real job; glance at the reordered Tools menu (Housing/Data Portal, Winnipeg Permits, Postal Code Lookup, Route Optimizer, 2026-12-04); check the Addenda Pack neighbourhood map (whole cluster in the wide frame, greyed outside it, pins when the subject is too small to see) and the thicker red zoning perimeter on a real job; try the street-type typeahead (Victoria Avenue vs Crescent: one row per type, typed "Ave" narrows the search), the compact 30px search boxes and the one-line Hover / Number / Pins row (Hover off by default) and the New development section (one Within dropdown for New Plans, New Condos and Redevelopment Permits) and the permits' new Focus (all / residential / commercial + multi / commercial only) and Area (cluster + 1 km / 1 km / 2 km / cluster) dropdowns on a commercial and a mature-area job on a real job; check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom, the new Tools and Data top-bar menus) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-08
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -23,7 +23,8 @@ parcels** with inferred lineage and size-change highlighting, where Property
 Search answers for the as-of date (rolls since retired are found, rolls created
 since are left out, rows show the snapshot's record); analyse
 comparable sales from SABRE exports (drop a file, paste a block, or connect a
-folder as a local sales database); export results to CSV.
+folder as a local sales database); build a parcel set one address search at
+a time with **Kept parcels** and map it together; export results to CSV.
 
 There is no server, database, or login. The browser queries the
 [City of Winnipeg Open Data](https://data.winnipeg.ca) Socrata API live on
@@ -521,6 +522,86 @@ and resolution in [`lib/parcelListResolve.js`](web/src/lib/parcelListResolve.js)
 Both are pure — the resolver takes its fetchers by injection — so the whole
 decision tree is unit tested with no network.
 
+## Kept parcels
+
+Import list wants the whole list up front. **Kept parcels** (2026-12-08) is
+for building the same set one search at a time, when each parcel is easiest
+found by its own civic address (216 Logan Ave, then 618 Main Street):
+
+1. Search an address, then click **📌 Keep**, between Search and Clear. It
+   adds the search's ticked rows (all of them unless some were unticked).
+   It is greyed out until a Property Search has results, reads **Kept ✓**
+   once they are all kept, and is off in Sales Analysis.
+2. Search the next address and Keep it too. To add a neighbour without a
+   search of its own, click it on the map: the click popup has a **Keep**
+   link beside Copy Roll (on a result and on a citywide parcel). It reads
+   **Kept ✓** for a parcel already kept, and clicking it again takes the
+   parcel out.
+3. The **Kept parcels** box under Search / Clear lists them (address and
+   roll, × to remove one), with **Show all**, **Copy rolls** (joined by
+   `|`) and **Clear**.
+4. **Show all** loads the kept rolls into the Roll # field and runs one
+   search through the same path Import list uses
+   (`applyImportedRollList`), so the grid, totals, Entry-order numbering,
+   CSV export and Addenda Pack see an ordinary multi-roll result.
+
+On the map, a kept parcel **outside** the current results is drawn with a
+magenta dashed outline and a light magenta wash, under the results, so the
+set can be seen growing while later searches run. A kept parcel that **is**
+in the current results keeps the regular results shading, which means that
+after Show all, when every kept parcel is a result, there is no magenta at
+all (Jason, 2026-12-08: the magenta over yellow read as a second style).
+
+**This visit only.** The cart is held in memory, never in `localStorage` or
+a job file; a reload empties it, so the browser asks before a reload or a
+tab close while it is not empty. A new search does not touch it; only Clear
+or removing every parcel does.
+
+A popup Keep arrives as a roll alone (the popup has no outline worth
+trusting: vector-tile geometry is clipped at tile edges). The tray shows it
+as "(address pending)" until `searchAssessmentParcelsByRolls` returns its
+address and outline, normally within a second.
+
+The cart lives in [`lib/keptParcels.js`](web/src/lib/keptParcels.js): pure,
+with no duplicate rolls whatever spelling they arrive in (Excel's dropped
+leading zero included), kept order preserved, and a later Keep filling in a
+missing outline rather than adding a second entry
+(`test/keptParcels.test.js`). One shared instance is imported by `main.js`
+(tray, Keep button, layer, outline fetch) and `map.js` (the popup link).
+
+## Property Search columns
+
+**Default set.** Quick lookup is roll, address, PUCS, **Living Area**, DU,
+lot size, water and assessment. A browser's own column choices are saved
+and win over the default, so a change to the default reaches existing users
+only through the one-time `PROPERTY_ONCE` tags in
+[`lib/columns.js`](web/src/lib/columns.js): each tag runs once per browser,
+after which the user's own ticks stick. A tag that has shipped is never
+edited or removed. When a column has to be put back for sets that dropped
+it after its `add:` tag already ran, a new `readd:` tag does it (the same
+add, under a tag the browser has not seen): 2026-12-08 added `add:livingArea`,
+`readd:pucs` and `readd:dwellingUnits`.
+
+**Living Area** is the building's floor area in square feet, from the first
+of these that has one:
+
+1. the sales CSV's own figure, on a sales row (Sales Analysis);
+2. the assessment record's `total_living_area`;
+3. in Property Search only, the most recent SABRE sale of that roll with a
+   Living Area, from the local sales archive (or the sales loaded on the
+   Sales tab). Marked **†**, with the sale date in the tooltip.
+
+About 22,000 of the roll's ~245,000 rolls carry no floor area, mostly
+commercial and industrial ones, which is what the SABRE step is for. It never overrides an assessment figure. It is SABRE's per-roll
+figure, so a parcel in a multi-parcel deal does not get the whole deal's
+area. The lookup (`sabreLivingAreaByRoll` in
+[`salesHistoryDialog.js`](web/src/salesHistoryDialog.js), on the Sales
+history dialog's cached archive) is local: nothing leaves the browser. The
+grid draws at once and redraws when it returns; a result over 5,000 rows
+skips it. Sorting follows the same three-step order. The Sales tab's
+building-size filter does not use step 3, which is never stamped on a
+sales row.
+
 ## Sales Analysis
 
 Winnipeg publishes no sales dataset, so sales always arrive from the user: a
@@ -936,6 +1017,9 @@ loaded sale, its **Sale Date**, **Sale Price** and the rate that suits it --
 corrected Category is Land. Hover and click share one builder
 (`combinedPopupHtml`), so the two can never drift apart.
 
+**Keep** sits beside Copy Roll in every click popup that has one: see
+[Kept parcels](#kept-parcels).
+
 **Copy Roll / GPS Coordinates.** The CLICK popup ends in two copy links, on
 both tabs and on a citywide parcel outside the search: **Copy Roll** puts the
 roll number on the clipboard (for SABRE, N1, or the City's own search) and
@@ -1169,6 +1253,9 @@ start the dev server on `localhost`.
 
 ## Documentation
 
+- This README — feature-by-feature notes, newest additions included
+  ([Kept parcels](#kept-parcels), [Property Search
+  columns](#property-search-columns)).
 - **[SESSION-HANDOFF-2026-11-04.md](SESSION-HANDOFF-2026-11-04.md)** — the
   current resume point: the Public Notices & Rezonings and New Plans layers,
   their filters, the sidebar icon / layout changes, and what is still open.
