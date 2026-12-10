@@ -235,6 +235,7 @@ import {
   SCALAR_FIELDS, LIST_FIELDS, FLAG_FIELDS,
 } from './lib/searchCriteria.js';
 import { buildJob, parseJob, jobFileName, salesFingerprint, salesMatch } from './lib/jobFile.js';
+import { packFileStem } from './lib/packFileName.js';
 import {
   addRecentJob, listRecentJobs, getRecentJob, clearRecentJobs, recentJobsAvailable,
 } from './lib/recentJobs.js';
@@ -7123,17 +7124,6 @@ function subjectZoneCodes(feats) {
   return out;
 }
 
-/** "wpg-<rolls>-" for a pack's ZIP name, like the Manitoba app's
- *  <muni>-<rolls>-; just "wpg-" with no subject. Three rolls at most, then
- *  "+N", so the name stays short. */
-function packFileStem(feats) {
-  const rolls = [...new Set((feats || [])
-    .map((f) => String(f?.properties?.roll_number ?? '').trim()).filter(Boolean))].sort();
-  if (!rolls.length) return 'wpg-';
-  const head = rolls.slice(0, 3).join('_');
-  return `wpg-${head}${rolls.length > 3 ? `+${rolls.length - 3}` : ''}-`;
-}
-
 // ---------- Parcel Pack ----------
 //
 // Ported from the Manitoba app (2026-11-25). Three close-up maps of EACH
@@ -7800,7 +7790,12 @@ function showCaptureError(err) {
 
 /** "wpg-map-YYYY-MM-DD" for the download, in local time. */
 function captureFilename(ext) {
-  return `wpg-map-${localDateStamp()}.${ext}`;
+  // Named like the Addenda Pack: the subject's rolls when there is one
+  // (a picked row, or a small set of results), else just "wpg-map-<date>".
+  let subject = null;
+  try { subject = addendaSubjectFeatures(); } catch { /* no results yet */ }
+  const stem = packFileStem(subject?.specific ? (subject.all || subject.feats) : []);
+  return `${stem}map-${localDateStamp()}.${ext}`;
 }
 
 /** Brief label swap on a button to confirm an action. */
