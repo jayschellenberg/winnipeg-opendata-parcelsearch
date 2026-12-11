@@ -6731,6 +6731,9 @@ body:not(.phone) .sidebar .overlay-grid .range-field input[type="number"]::-webk
 .sales-history-table td:nth-child(3) { white-space: normal; min-width: 180px; }
 #sales-history-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin: 4px 0; }
 #sales-history-choices[hidden] { display: none; }
+/* N1 ID links to the Report Writer record: show them as links. */
+.sales-history-table td a { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
+.sales-history-table td a:hover { color: #1e3a8a; }
 
 /* Vacant Land Only moves Sale Price into 7th place (lib/columns.js
    LAND_FRONT), where the positional left-align rule above would catch it.

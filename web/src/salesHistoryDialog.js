@@ -29,6 +29,7 @@ import { parseSalesText } from './lib/salesImport.js';
 import { dedupAndGroupSales, normalizeRoll } from './lib/sales.js';
 import { salesDbAvailable, describeImport, buildMergedCsv } from './lib/salesStore.js';
 import { properCaseAddress } from './lib/addressFormat.js';
+import { appendN1Links } from './lib/n1Link.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -144,6 +145,10 @@ function renderRows(entries) {
       td.textContent = c;
       tr.appendChild(td);
     }
+    // N1 ID: each id links to its Report Writer record (new tab).
+    const n1Td = document.createElement('td');
+    appendN1Links(document, n1Td, e.n1Id);
+    tr.appendChild(n1Td);
     if (e.dealParcels > 1) {
       tr.title = `One transaction covering rolls ${e.dealRolls.join(', ')} — the price is for all of them.`;
     }
