@@ -15,7 +15,7 @@
 
 /** Where the archives live unless VITE_HISTORICAL_TILES_BASE overrides it. */
 export const DEFAULT_HISTORICAL_TILES_BASE =
-  'https://wpg.jksmaps.com';
+  'https://wpgmaps.jksmaps.com';
 
 /** The archive file name for a snapshot: `wpg-hist-2026-07-01.pmtiles`. */
 export function historicalTileFile(snap) {

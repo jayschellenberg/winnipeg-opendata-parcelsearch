@@ -1258,7 +1258,8 @@ start the dev server on `localhost`.
 **Public address (since 2026-12-12):** the site reads everything in `wpg-ortho`
 (aerial years, `basemap-manitoba.pmtiles`, `wpg-assessment-parcels.pmtiles`,
 `wpg-survey-parcels.pmtiles`, `wpg-hist-<date>.pmtiles`) from the bucket's
-custom domain `https://wpg.jksmaps.com`, not the old
+custom domain `https://wpgmaps.jksmaps.com` (named `wpg.jksmaps.com` on
+the morning of 2026-12-12; that name moved to this site itself), not the old
 `https://pub-f351b204f73e4b2287acad946d79681c.r2.dev` development URL, which
 Cloudflare rate-limits and says is not for production. The `r2.dev` URL stays
 switched on, because already-rendered appraisal reports link to it. Uploads

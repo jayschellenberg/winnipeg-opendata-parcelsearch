@@ -20,11 +20,11 @@ test('the archive file is named by snapshot date, and only by a real date', () =
   assert.equal(historicalTileFile(undefined), null);
 });
 
-test('the URL joins base and file, tolerating a trailing slash and defaulting to wpg.jksmaps.com', () => {
+test('the URL joins base and file, tolerating a trailing slash and defaulting to wpgmaps.jksmaps.com', () => {
   assert.equal(historicalTilesUrl('https://x.example/', '2025-02-26'), 'https://x.example/wpg-hist-2025-02-26.pmtiles');
   assert.equal(historicalTilesUrl('', '2025-02-26'), `${DEFAULT_HISTORICAL_TILES_BASE}/wpg-hist-2025-02-26.pmtiles`);
   assert.equal(historicalTilesUrl('https://x.example', 'nope'), null);
-  assert.match(DEFAULT_HISTORICAL_TILES_BASE, /^https:\/\/wpg\.jksmaps\.com$/);
+  assert.match(DEFAULT_HISTORICAL_TILES_BASE, /^https:\/\/wpgmaps\.jksmaps\.com$/);
 });
 
 test('the size-change summary names the bands that are present, with the roll date', () => {

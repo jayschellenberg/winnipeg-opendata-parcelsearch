@@ -23,7 +23,7 @@ maplibregl.addProtocol('pmtiles', new Protocol().tile);
 
 const BASEMAP_PMTILES_URL =
   (() => { try { return import.meta.env.VITE_BASEMAP_PMTILES_URL; } catch { return undefined; } })()
-  || 'https://wpg.jksmaps.com/basemap-manitoba.pmtiles';
+  || 'https://wpgmaps.jksmaps.com/basemap-manitoba.pmtiles';
 
 // As src/map.js: ids prefixed, and "Noto Sans Medium" mapped to the one
 // stack the glyph server has, or every label using it silently vanishes.
