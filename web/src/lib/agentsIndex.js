@@ -9,7 +9,7 @@
 // test/agentsIndex.test.js. Nothing here publishes new data: every URL is one
 // the app already fetches.
 
-export const SITE = 'https://winnipeg-opendata-parcelsearch.vercel.app';
+export const SITE = 'https://wpg.jksmaps.com';
 export const SODA = 'https://data.winnipeg.ca/resource';
 export const R2_BASE = 'https://wpgmaps.jksmaps.com';
 
@@ -39,7 +39,7 @@ export function buildAgentsIndex({ history }, builtAt = new Date().toISOString()
     built_at: builtAt,
     openapi: `${SITE}/openapi.json`,
     human_page: `${SITE}/agents.html`,
-    coverage: 'City of Winnipeg (about 245,000 assessment parcels). Rest of Manitoba: see https://manitoba-opendata-parcelsearch.vercel.app/agents.json',
+    coverage: 'City of Winnipeg (about 245,000 assessment parcels). Rest of Manitoba: see https://mb.jksmaps.com/agents.json',
     usage: [
       'Screening and research only. Not an appraisal, survey, legal or planning opinion; confirm zoning with the City and assessment with the Assessment and Taxation Department before relying on either.',
       'Most data is the City of Winnipeg Open Data portal (Socrata). Query it directly with SoQL; send an X-App-Token header if you have one, otherwise expect rate limits. Page with $limit and $offset (5,000 a page).',
