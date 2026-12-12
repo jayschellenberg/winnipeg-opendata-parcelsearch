@@ -91,7 +91,7 @@ Check 'an inert (empty) config is healthy' ($c.Healthy)
 
 Write-Output ''
 Write-Output '=== live probe of the R2 bucket ==='
-$base = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev'
+$base = 'https://wpg.jksmaps.com'
 
 $newest = @($realYears)[0]
 $hit = Get-OrthoArchiveInfo $base $newest

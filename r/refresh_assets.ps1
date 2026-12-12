@@ -281,7 +281,7 @@ try {
 # so the whole check moves a couple of KB. Non-fatal to the asset refresh.
 try {
   . (Join-Path $PSScriptRoot 'lib_ortho.ps1')
-  $orthoBase = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev'
+  $orthoBase = 'https://wpg.jksmaps.com'
   $mapJs     = Join-Path $repo 'web\src\map.js'
   $parsed    = Get-OrthoYearsFromSource $mapJs
 

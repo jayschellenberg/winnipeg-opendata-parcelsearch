@@ -11,7 +11,7 @@
 
 export const SITE = 'https://winnipeg-opendata-parcelsearch.vercel.app';
 export const SODA = 'https://data.winnipeg.ca/resource';
-export const R2_BASE = 'https://pub-f351b204f73e4b2287acad946d79681c.r2.dev';
+export const R2_BASE = 'https://wpg.jksmaps.com';
 
 export function readPins(sodaSource) {
   const history = /wpg-parcel-history@([0-9a-f]{40})/.exec(sodaSource)?.[1] ?? null;
