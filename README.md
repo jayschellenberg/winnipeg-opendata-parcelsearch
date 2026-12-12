@@ -1266,6 +1266,16 @@ are unchanged (S3 API / wrangler against the bucket name). On the free plan
 Cloudflare does not CDN-cache these files (over its 512 MB per-file limit for
 some), so expect the same latency as before, without the rate limit.
 
+**Streets basemap stays the Manitoba cut (decided 2026-12-12).** The Manitoba
+app switched to `basemap-north-america.pmtiles` (Canada + US, on `mb-ortho` /
+`maps.jksmaps.com`) so US streets draw. This app did not: everything here is
+inside the city, the Manitoba cut already reaches ~55 km past every provincial
+border, the North America file's bigger index costs an extra request or two on
+first view of an area, and using it would add a second host to `connect-src`.
+Revisit only if the app grows features outside Manitoba; the switch is the
+default URL in `web/src/map.js` and `web/src/charts/chartMap.js` plus
+`https://maps.jksmaps.com` in `connect-src` ([vercel.json](vercel.json)).
+
 ## Documentation
 
 - This README — feature-by-feature notes, newest additions included
