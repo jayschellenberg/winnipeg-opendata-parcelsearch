@@ -70,5 +70,5 @@ export function floodToolUrl(props) {
   }
   if (address) params.set('label', address);
   if (![...params.keys()].length) return null;
-  return `https://mb-flood-mapping.vercel.app/?${params.toString()}`;
+  return `https://flood.jksmaps.com/?${params.toString()}`;
 }
