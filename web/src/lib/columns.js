@@ -111,7 +111,9 @@ const PROPERTY_ONCE = [
  * for exactly the people who have used the app before — which is
  * everyone. The exemption is read at query time and has no such gap.
  */
-const UNGOVERNED = new Set(['seq', 'select', 'comp']);
+// `keptDist` (distance from the Kept parcels subject) is the same case:
+// body.kept-subject alone decides whether it shows.
+const UNGOVERNED = new Set(['seq', 'select', 'comp', 'keptDist']);
 
 // The Property Search default (Jason, 2026-10-07): what the parcel IS and
 // is worth — current PUCS, dwelling units, assessed value, lot size —

@@ -377,6 +377,19 @@ export const COLUMNS = [
       { header: 'Sale Date Flag', extract: (a) => (a._saleDateFlag ? a._saleDateTitle : '') },
     ] },
 
+  // Distance from the Kept parcels subject (Jason, 2026-12-14): Property
+  // Search's answer to the sales-mode Dist column further down. Shown only
+  // while a kept parcel is tagged the subject (`kept-subj-col`, a
+  // display:none rule keyed off body.kept-subject), so like `seq` it is
+  // outside the column picker (lib/columns.js UNGOVERNED). main.js stamps
+  // _keptDist (stampKeptDistances). No CSV column, by choice. It sits
+  // AFTER the first seven cells because style.css aligns those by position.
+  { key: 'keptDist',     header: 'Dist (km)',     mode: 'property', sortable: true,
+    theadClass: 'kept-subj-col',
+    theadTitle: 'Straight-line distance from the subject property tagged in Kept parcels, centre to centre (km). The subject itself reads 0.00.',
+    render: (a) => td(formatDist(a._keptDist), 'num'),
+    csv: [] },
+
   // PUCS. The code is what SABRE gives us and what fits a badge, but
   // "RESMC" reads as nothing on its own, so the plain name rides on the
   // tooltip and goes out in its own CSV column. Names come from the

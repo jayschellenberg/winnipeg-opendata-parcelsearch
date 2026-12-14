@@ -65,7 +65,8 @@ import { judgedVerdict, judgedAssembly, saleJudgement } from './lib/saleJudgemen
 import { loadRiseLookup, stampRise } from './lib/riseLookup.js';
 import { initDataStatusDialog, initStalenessBanner } from './dataStatusDialog.js';
 import { initSalesDbPanel } from './salesDbPanel.js';
-import { keptParcels } from './lib/keptParcels.js';
+import { keptParcels, keptBboxMid, keptDistKm } from './lib/keptParcels.js';
+import { askClearChoice, stashKept, restoreKept } from './lib/clearChoice.js';
 import { initSalesHistory, openSalesHistory, salesHistoryAvailable, sabreLivingAreaByRoll } from './salesHistoryDialog.js';
 import bbox from '@turf/bbox';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
@@ -1052,6 +1053,7 @@ const SORT_KEYS = {
   pricePerSf:   (r) => finiteOrNeg(r.assess?.properties?._pricePerSf),
   saleToAsmt:   (r) => finiteOrNeg(r.assess?.properties?._saleToAsmt),
   dist:         (r) => finiteOrNeg(r.assess?.properties?._dist),
+  keptDist:     (r) => finiteOrNeg(r.assess?.properties?._keptDist),
   useCode:      (r) => strKey(shownSaleUseCode(r.assess?.properties).code),
   livingArea:   (r) => {
     const p = r.assess?.properties;
@@ -1171,6 +1173,15 @@ const { map, ready: mapReady } = initMap($mapEl, {
 // Kept parcels: sidebar tray, results-bar Keep, map outlines. After
 // initMap, because the tray paints the kept outlines through mapReady.
 let keepBtnPainter = null;
+/** The subject and position the grid's Dist (km) column was last drawn
+ *  for, so syncKeptDistColumn redraws only when it moved. */
+let keptDistSig = '';
+/** Whether refreshKeptLayer last put the kept subject on the map's subject
+ *  layer, so it clears only what it drew. */
+let keptSubjectDrawn = false;
+/** Set by clearAll once the user has chosen what Clear does with the kept
+ *  list, so the reload it then makes is not met by "Leave site?". */
+let keptUnloadOk = false;
 wireKeptParcels();
 
 // "Use my location" (lib/locateControl.js) hands the GPS fix here once per
@@ -1194,8 +1205,9 @@ $clear.addEventListener('click', clearAll);
 // in clearAll comes back on Property Search even from the Sales tab.
 const $topbarHome = document.getElementById('topbar-home');
 function goHome() {
-  setActiveTab('property', { skipFocus: true });
-  clearAll();
+  // The tab switch waits for clearAll's kept-parcels question, so Cancel
+  // there leaves the page exactly as it was.
+  clearAll(() => setActiveTab('property', { skipFocus: true }));
 }
 $topbarHome?.addEventListener('click', goHome);
 $topbarHome?.addEventListener('keydown', (e) => {
@@ -5092,9 +5104,79 @@ function refreshKeptLayer() {
     const roll = normalizeRoll(r.assess?.properties?.roll_number);
     if (roll) shown.add(roll);
   }
+  const subj = keptParcels.subject();
   const fc = keptParcels.toFeatureCollection();
-  fc.features = fc.features.filter((f) => !shown.has(f.properties.roll_number));
-  mapReady.then(() => setKeptData(map, fc));
+  fc.features = fc.features.filter((f) => !shown.has(f.properties.roll_number)
+    && f.properties.roll_number !== subj?.roll);
+  // The kept subject wears the subject red (Jason, 2026-12-14), in the
+  // results or not. In Sales Analysis the analysis draws the subject
+  // itself, from the same roll, so this leaves that layer alone there.
+  const sales = document.body.classList.contains('sales-mode');
+  const subjFc = subj?.geometry
+    ? { type: 'FeatureCollection', features: [{
+      type: 'Feature',
+      properties: { roll_number: subj.roll, full_address: subj.address },
+      geometry: subj.geometry,
+    }] }
+    : null;
+  mapReady.then(() => {
+    setKeptData(map, fc);
+    if (!sales && (subjFc || keptSubjectDrawn)) setSubjectData(map, subjFc);
+    if (!sales) keptSubjectDrawn = !!subjFc;
+  });
+}
+
+/**
+ * Stamp each row's distance from the Kept parcels subject (the grid's
+ * Dist (km) column in Property Search), or clear it when no subject is
+ * tagged. Same two points the tray measures between, so the grid and the
+ * tray agree to the digit.
+ */
+function stampKeptDistances(rows) {
+  const from = keptParcels.subjectPoint();
+  for (const r of rows || []) {
+    const a = r.assess?.properties;
+    if (!a) continue;
+    if (!from) { delete a._keptDist; continue; }
+    const to = keptCentroid(a) || keptBboxMid(r.assess.geometry);
+    const km = keptDistKm(from, to);
+    if (km == null) delete a._keptDist; else a._keptDist = km;
+  }
+}
+
+/**
+ * Show or hide the grid's Dist (km) column with the kept subject, and
+ * redraw a Property Search grid when the subject (or its position)
+ * changed. A sales grid is left alone: the column is property-only.
+ */
+function syncKeptDistColumn() {
+  const from = keptParcels.subjectPoint();
+  const sig = from ? `${keptParcels.subject().roll}@${from[0]},${from[1]}` : '';
+  document.body.classList.toggle('kept-subject', !!from);
+  if (sig === keptDistSig) return;
+  keptDistSig = sig;
+  if (fullRows.length > 0 && !document.body.classList.contains('sales-mode')) renderTable(fullRows);
+}
+
+/** [lon, lat] from an assessment record's own centroid fields, or null. */
+function keptCentroid(props) {
+  const lat = Number(props?.centroid_lat);
+  const lon = Number(props?.centroid_lon);
+  return Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon) ? [lon, lat] : null;
+}
+
+/** Put a roll (or '') in the Sales Analysis subject box, as if typed. */
+function setSalesSubjectRoll(roll) {
+  const el = document.getElementById('subject-roll');
+  if (!el || normalizeRoll(el.value) === (roll || '')) return;
+  el.value = roll || '';
+  el.dispatchEvent(new Event('chip-input:reseed'));
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** Kilometres for the tray: metres-precise when close, coarser far away. */
+function formatKeptKm(km) {
+  return km < 10 ? km.toFixed(2) : km < 100 ? km.toFixed(1) : String(Math.round(km));
 }
 
 function wireKeptParcels() {
@@ -5119,18 +5201,52 @@ function wireKeptParcels() {
   // updateRollSummary calls this so the button follows the ticked rows.
   keepBtnPainter = paintKeepBtn;
 
+  const $subjHint = document.getElementById('kept-tray-subject-hint');
   const paintTray = () => {
-    const items = keptParcels.list();
+    const items = keptParcels.ordered();
+    const hasSubject = !!keptParcels.subject();
     if ($tray) $tray.hidden = items.length === 0;
     if ($title) $title.textContent = `Kept parcels (${items.length})`;
+    if ($subjHint) {
+      $subjHint.hidden = items.length < 2;
+      $subjHint.textContent = hasSubject
+        ? 'Distances are straight-line from the subject, centre to centre.'
+        : 'Click ◎ on a parcel to make it the subject and see how far the others are from it.';
+    }
     if ($list) {
       $list.textContent = '';
-      for (const p of items) {
+      for (const { item: p, isSubject, distKm } of items) {
         const li = document.createElement('li');
+        if (isSubject) li.className = 'kept-tray-is-subject';
         const addr = document.createElement('span');
         addr.className = 'kept-tray-addr';
         addr.textContent = properCaseAddress(p.address) || p.address || '(address pending)';
         addr.title = addr.textContent;
+        const tag = document.createElement('button');
+        tag.type = 'button';
+        tag.className = 'kept-tray-subject-btn';
+        tag.textContent = '◎';
+        tag.setAttribute('aria-pressed', String(isSubject));
+        tag.setAttribute('aria-label', isSubject
+          ? `${addr.textContent} is the subject property. Click to remove the tag.`
+          : `Make ${addr.textContent} the subject property`);
+        tag.title = isSubject
+          ? 'This is the subject property. Click to remove the tag.'
+          : 'Make this the subject property: the other kept parcels show their distance from it, and it becomes the Sales Analysis subject roll';
+        tag.addEventListener('click', () => {
+          keptParcels.setSubject(isSubject ? '' : p.roll);
+          setSalesSubjectRoll(isSubject ? '' : p.roll);
+        });
+        const dist = document.createElement('span');
+        dist.className = 'kept-tray-dist';
+        if (isSubject) {
+          dist.textContent = 'Subject';
+        } else if (hasSubject) {
+          dist.textContent = distKm == null ? '…' : `${formatKeptKm(distKm)} km`;
+          dist.title = distKm == null
+            ? 'Waiting for this parcel\'s position'
+            : 'Straight-line distance from the subject property, centre to centre';
+        }
         const roll = document.createElement('span');
         roll.className = 'kept-tray-roll';
         roll.textContent = p.roll;
@@ -5140,12 +5256,13 @@ function wireKeptParcels() {
         x.textContent = '×';
         x.title = `Remove ${addr.textContent} from Kept parcels`;
         x.addEventListener('click', () => keptParcels.remove(p.roll));
-        li.append(addr, roll, x);
+        li.append(tag, addr, dist, roll, x);
         $list.appendChild(li);
       }
     }
     refreshKeptLayer();
     paintKeepBtn();
+    syncKeptDistColumn();
   };
 
   // Outlines (and addresses) for popup Keeps, which arrive as a roll alone.
@@ -5161,6 +5278,7 @@ function wireKeptParcels() {
         roll: f.properties?.roll_number,
         address: f.properties?.full_address,
         geometry: f.geometry,
+        centroid: keptCentroid(f.properties),
       })));
     } catch (err) {
       console.warn('Kept parcels: outline lookup failed', err);
@@ -5174,6 +5292,17 @@ function wireKeptParcels() {
 
   keptParcels.onChange(() => { paintTray(); fillMissing(); });
 
+  // One subject for the visit: a Sales Analysis subject roll that is a kept
+  // parcel is the kept subject too, whichever side it was set on. The box
+  // being emptied, or pointed at a roll that is not kept, drops the tag.
+  const followSalesSubject = () => {
+    const roll = normalizeRoll((document.getElementById('subject-roll')?.value || '').trim());
+    keptParcels.setSubject(roll && keptParcels.has(roll) ? roll : '');
+  };
+  document.getElementById('subject-roll')?.addEventListener('input', followSalesSubject);
+  // A parcel kept AFTER it was entered as the subject roll picks the tag up.
+  keptParcels.onChange(() => { if (!keptParcels.subject()) followSalesSubject(); });
+
   $keep?.addEventListener('click', () => {
     const add = [];
     const seen = new Set();
@@ -5183,7 +5312,7 @@ function wireKeptParcels() {
       const roll = a?.roll_number != null ? String(a.roll_number).trim() : '';
       if (!roll || seen.has(roll)) continue;
       seen.add(roll);
-      add.push({ roll, address: a.full_address, geometry: r.assess?.geometry || null });
+      add.push({ roll, address: a.full_address, geometry: r.assess?.geometry || null, centroid: keptCentroid(a) });
     }
     keptParcels.add(add);
   });
@@ -5214,13 +5343,16 @@ function wireKeptParcels() {
   });
 
   // This visit only: a reload or tab close would silently lose the list.
+  // Not for Clear's own reload: clearAll has already asked (keptUnloadOk).
   window.addEventListener('beforeunload', (e) => {
-    if (keptParcels.size === 0) return;
+    if (keptUnloadOk || keptParcels.size === 0) return;
     e.preventDefault();
     e.returnValue = '';
   });
 
-  paintTray();
+  // A list carried across a "Clear search only" reload (lib/clearChoice.js).
+  // The add fires onChange, which paints the tray and fetches the outlines.
+  if (!restoreKept(sessionStorage, keptParcels)) paintTray();
 }
 
 function wireRollSummary() {
@@ -5284,6 +5416,21 @@ function setBusy(busy) {
   $search.textContent = busy ? 'Searching…' : 'Search';
 }
 
+/**
+ * Clear with parcels in the Kept list asks first: the search alone, or the
+ * kept list too (Jason, 2026-12-14). "Search only" stashes the list for
+ * the reload to pick up again (lib/clearChoice.js). False = cancelled.
+ * With nothing kept there is nothing to ask.
+ */
+async function confirmClearWithKept() {
+  if (keptParcels.size === 0) return true;
+  const choice = await askClearChoice(keptParcels.size);
+  if (!choice) return false;
+  if (choice === 'search') stashKept(sessionStorage, keptParcels);
+  keptUnloadOk = true;
+  return true;
+}
+
 /** Wipe every search input, the count, the table, and the map overlay,
  *  returning the page to its initial state so the user can start a new
  *  search without manually emptying seven fields. */
@@ -5292,7 +5439,9 @@ function setBusy(busy) {
  *  pending in-flight requests — goes back to first-load. Soft resets had
  *  drift bugs where stale state could leak through; a reload sidesteps
  *  the whole class of issue. */
-function clearAll() {
+async function clearAll(beforeReload) {
+  if (!(await confirmClearWithKept())) return;
+  if (typeof beforeReload === 'function') beforeReload();
   // Navigate to the bare URL (no query string) and reload so URL-
   // state-driven values (roll #, sort, toggles, subject roll, etc.)
   // don't re-populate. Without the pathname rewrite, applyUrlState
@@ -5494,6 +5643,7 @@ function renderTable(rows) {
   // Zoning Changes: stamp the Rezoned cell on every row (blank when the
   // index is not loaded), then in Filter mode keep only the rows with one.
   stampZoningChanges(rows);
+  stampKeptDistances(rows);
   const shown = zoningChangesMode === 'filter' ? shownByShape.filter(rowHasZoningChange) : shownByShape;
   shapeShown = shown.length;
   shapeTotal = rows.length;

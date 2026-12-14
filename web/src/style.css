@@ -2554,6 +2554,11 @@ body.sales-mode .property-only {
 body:not(.subject-set) .subj-col {
   display: none !important;
 }
+/* Property Search's distance column: only while a kept parcel is tagged
+   the subject (main.js syncKeptDistColumn). */
+body:not(.kept-subject) .kept-subj-col {
+  display: none !important;
+}
 /* The map-badge "#" column. Same pattern, third instance: the class is
    applied to BOTH the <th> and the <td> by columnCellClasses(), which is
    what keeps every later column lined up under its own heading. Applying
@@ -7060,6 +7065,35 @@ body:not(.phone) .controls .field .info-icon {
   padding: 0 2px;
 }
 .sidebar .kept-tray .kept-tray-remove:hover { color: #b91c1c; background: none; }
+/* Subject tag and distances (lib/keptParcels.js ordered()). */
+.kept-tray-subject-hint { margin: 0 0 4px; color: #6b6b75; font-size: 11px; line-height: 1.3; }
+.kept-tray-subject-hint[hidden] { display: none; }
+.sidebar .kept-tray .kept-tray-subject-btn {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  box-shadow: none;
+  border: none;
+  background: none;
+  color: #a1a1aa;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.sidebar .kept-tray .kept-tray-subject-btn:hover,
+.sidebar .kept-tray .kept-tray-subject-btn[aria-pressed="true"] { color: #d32f2f; background: none; }
+.kept-tray-dist { flex: 0 0 auto; color: #3f3f46; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kept-tray-dist:empty { display: none; }
+.kept-tray-is-subject .kept-tray-addr { font-weight: 600; }
+.kept-tray-is-subject .kept-tray-dist {
+  color: #d32f2f;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .kept-tray-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .kept-tray-actions button { flex: 1 1 auto; font-size: 12px; padding: 4px 8px; }
 /* Keep, beside Search: outlined in the kept magenta, so it reads as
@@ -7075,3 +7109,45 @@ body:not(.phone) .controls .field .info-icon {
   border-color: #c026d3;
 }
 .parcel-keep-done { color: #86198f; }
+
+/* Clear, with parcels kept: search only, or the kept list too
+   (lib/clearChoice.js builds the dialog). */
+.clear-choice-modal {
+  width: min(440px, calc(100vw - 32px));
+  margin: auto;
+  padding: 18px 20px 16px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  background: #fff;
+  color: #1e293b;
+  font-family: inherit;
+}
+.clear-choice-modal::backdrop { background: rgba(15, 23, 42, 0.45); }
+.clear-choice-title { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.clear-choice-text { margin: 0 0 14px; font-size: 13px; }
+.clear-choice-actions { display: flex; flex-direction: column; gap: 8px; }
+.clear-choice-modal .clear-choice-actions button {
+  width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #b8c3ba;
+  border-radius: 6px;
+  background: #fff;
+  color: #151916;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.clear-choice-modal .clear-choice-actions button[data-choice="search"] {
+  background: #121613;
+  border-color: #121613;
+  color: #fff;
+}
+.clear-choice-modal .clear-choice-actions button[data-choice="all"] {
+  border-color: rgba(143, 53, 48, 0.42);
+  color: #8f3530;
+}
+.clear-choice-modal .clear-choice-actions button:hover { filter: brightness(0.94); }
+.clear-choice-modal .clear-choice-actions button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
