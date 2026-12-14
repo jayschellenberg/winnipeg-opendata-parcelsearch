@@ -339,7 +339,7 @@ function scatterCard({ title, rows, xOf, yOf, xFormat, yFormat, xLabel, yLabel, 
   }
   for (const p of points) {
     p.label = `${p.tag ? `${tagDescriptions(tags, p.rec.tagKey).join(' · ')}\n` : ''}`
-      + `${properCaseAddress(p.rec.address) || p.rec.roll}\n${fmtMoney(p.rec.price)}`
+      + `${whoLines(p.rec)}\n${fmtMoney(p.rec.price)}`
       + `${p.rec.lots > 1 ? ` · ${p.rec.lots} parcels` : ''}${p.hollow ? '\nTrimmed' : ''}`;
   }
   const fitPts = points.filter((p) => !p.hollow);
@@ -666,7 +666,7 @@ function waterCharts(rows) {
     if (pts.length < 2) {
       cards.push(emptyCard(title, 'Fewer than two sales carry the water field, a size and a rate.'));
     } else {
-      for (const p of pts) p.label = `${saleWater(p.rec).group}\n${properCaseAddress(p.rec.address) || p.rec.roll}\n${fmtMoney(p.rec.price)}`;
+      for (const p of pts) p.label = `${whoLines(p.rec)}\n${saleWater(p.rec).group}\n${fmtMoney(p.rec.price)}`;
       const lines = [];
       const bits = [];
       for (const g of WATER_GROUPS) {
@@ -764,7 +764,13 @@ function mapFor(key) {
 }
 const located = (r) => Number.isFinite(r.lat) && Number.isFinite(r.lng);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const tipOf = (r) => `${tagOf(r) ? `${tagDescriptions(tags, r.tagKey).join(' · ')} · ` : ''}${properCaseAddress(r.address) || r.roll} · ${fmtMoney(r.price)}${Number.isFinite(r.date) ? ` · ${fmtAxisDate(r.date)}` : ''}`;
+/**
+ * Which parcel a dot is, for its hover text: the roll number first, then the
+ * address under it (Jason, 2026-12-14, matching the Manitoba charts). The
+ * roll used to show only when a sale had no address.
+ */
+const whoLines = (r) => [r.roll ? `Roll ${r.roll}` : '', properCaseAddress(r.address)].filter(Boolean).join('\n');
+const tipOf = (r) => `${tagOf(r) ? `${tagDescriptions(tags, r.tagKey).join(' · ')} · ` : ''}${whoLines(r).replace('\n', ' · ')} · ${fmtMoney(r.price)}${Number.isFinite(r.date) ? ` · ${fmtAxisDate(r.date)}` : ''}`;
 
 const QUINTILE = ['#fef0d9', '#fdcc8a', '#fc8d59', '#e34a33', '#b30000'];
 const YEAR_RAMP = ['#deebf7', '#9ecae1', '#6baed6', '#3182bd', '#08519c', '#08306b'];
