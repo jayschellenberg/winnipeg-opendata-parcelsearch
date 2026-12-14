@@ -178,6 +178,30 @@ function toggleSaleTag(rec, list) {
   }));
 }
 
+/**
+ * Shift-click on a chart dot: make that sale the next comparable, or take it
+ * off the list (Jason, 2026-12-14, as on the Manitoba charts). The same tag
+ * the grid's star sets, so the star, the comp number on every chart and the
+ * Comparables panel all follow. A plain click does nothing.
+ *
+ * The redraw empties and refills the chart grid, and the Comparables panel
+ * above it gains or loses a row, so the grid is held where it was in the
+ * window: the dot stays under the pointer.
+ */
+function onDotClick(p, e) {
+  if (!e?.shiftKey || !p?.rec?.tagKey) return;
+  const top = $grid.getBoundingClientRect().top;
+  $grid.style.minHeight = `${$grid.offsetHeight}px`;
+  toggleSaleTag(p.rec, 'comps');
+  $grid.style.minHeight = '';
+  const drift = $grid.getBoundingClientRect().top - top;
+  if (Math.abs(drift) > 1) window.scrollBy(0, drift);
+}
+/** The last line of a dot's hover text: what a shift-click would do. */
+const dotHint = (rec) => (rec?.tagKey
+  ? `\nShift-click to ${tagNumber(tags, 'comps', rec.tagKey) ? 'untag the comp' : 'tag as a comp'}`
+  : '');
+
 // --- options persistence ----------------------------------------------------
 // The three filters are ways of working and persist. `freeze` deliberately
 // does NOT: a page that silently reopens frozen would look broken, and
@@ -340,7 +364,7 @@ function scatterCard({ title, rows, xOf, yOf, xFormat, yFormat, xLabel, yLabel, 
   for (const p of points) {
     p.label = `${p.tag ? `${tagDescriptions(tags, p.rec.tagKey).join(' · ')}\n` : ''}`
       + `${whoLines(p.rec)}\n${fmtMoney(p.rec.price)}`
-      + `${p.rec.lots > 1 ? ` · ${p.rec.lots} parcels` : ''}${p.hollow ? '\nTrimmed' : ''}`;
+      + `${p.rec.lots > 1 ? ` · ${p.rec.lots} parcels` : ''}${p.hollow ? '\nTrimmed' : ''}${dotHint(p.rec)}`;
   }
   const fitPts = points.filter((p) => !p.hollow);
 
@@ -365,6 +389,7 @@ function scatterCard({ title, rows, xOf, yOf, xFormat, yFormat, xLabel, yLabel, 
     points, xScale, yScale, xFormat, yFormat, fit,
     xLabel, yLabel: adj ? `${yLabel} (adjusted)` : yLabel, radius: dotRadius(points.length),
     refX: sx != null ? [{ x: sx, label: subjectLabel }] : [],
+    onPointClick: onDotClick,
   }));
 
   const med = median(fitPts.map((p) => p.y));
@@ -666,7 +691,7 @@ function waterCharts(rows) {
     if (pts.length < 2) {
       cards.push(emptyCard(title, 'Fewer than two sales carry the water field, a size and a rate.'));
     } else {
-      for (const p of pts) p.label = `${whoLines(p.rec)}\n${saleWater(p.rec).group}\n${fmtMoney(p.rec.price)}`;
+      for (const p of pts) p.label = `${whoLines(p.rec)}\n${saleWater(p.rec).group}\n${fmtMoney(p.rec.price)}${dotHint(p.rec)}`;
       const lines = [];
       const bits = [];
       for (const g of WATER_GROUPS) {
@@ -683,6 +708,7 @@ function waterCharts(rows) {
         points: pts, xScale: niceScale(Math.min(...xs), Math.max(...xs), 6), yScale: niceScale(Math.min(0, ...ys), Math.max(...ys), 5),
         xFormat: n0, yFormat: fmtAxisMoney, fit: null, lines,
         xLabel: r0.sizeLabel, yLabel: yWord, radius: dotRadius(pts.length),
+        onPointClick: onDotClick,
       }));
       wrap.appendChild(noteEl(`Dark blue Waterfront, light blue Near water, grey No water. ${bits.join(' · ')}. The gap between the lines at a given size is the water effect; a line needs 3 sales.`));
       cards.push(wrap);
@@ -1437,7 +1463,7 @@ function renderCompsPanel() {
     ? `Comparables — ${plural(tags.comps.length, 'comp')}${tags.set1.length ? `, Land Set 1: ${tags.set1.length}` : ''}${tags.set2.length ? `, Land Set 2: ${tags.set2.length}` : ''}`
     : 'Comparables — none tagged');
   body.textContent = '';
-  body.appendChild(noteEl('Star a sale in the grid to make it the next comp; right-click a star (or use the Tag column in Table view) for the Land Sets. The numbers show on every chart, map and PNG and in the work file.'));
+  body.appendChild(noteEl('Star a sale in the grid, or shift-click its dot on a chart, to make it the next comp; right-click a star (or use the Tag column in Table view) for the Land Sets. The numbers show on every chart, map and PNG and in the work file.'));
   const byKey = new Map(records.map((r) => [r.tagKey, r]));
   for (const list of TAG_LISTS) {
     if (!tags[list].length) continue;

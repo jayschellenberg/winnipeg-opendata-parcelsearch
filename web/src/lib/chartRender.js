@@ -87,6 +87,10 @@ export function drawChart({
   // A vertical dashed line per entry, e.g. the subject's lot size
   // (2026-11-01): [{x, label}]. One outside the axis is not drawn.
   refX = [],
+  // Click on a dot: called with (point, event). Omitted = dots are not
+  // clickable. The charts page uses it for shift-click to tag a comp, as the
+  // Manitoba charts do (2026-12-14).
+  onPointClick = null,
 }) {
   const m = { top: 14, right: 16, bottom: 42, left: 68 };
   const plotW = width - m.left - m.right;
@@ -251,6 +255,39 @@ export function drawChart({
         stroke: INK.trend, 'stroke-width': 2, 'stroke-opacity': 0.85,
       }));
     }
+  }
+
+  // Click targets, last so they sit over the trendlines: one invisible disc
+  // per dot, a few pixels wider than the dot so a small one can still be hit.
+  // Each repeats the dot's hover text, since it now covers the dot.
+  if (typeof onPointClick === 'function') {
+    svg.classList.add('is-clickable');
+    const hits = el('g');
+    points.forEach((p, i) => {
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+      const hit = el('circle', {
+        cx: sx(p.x), cy: sy(p.y), r: radius + 4, fill: 'transparent', 'data-point': i,
+      });
+      if (p.label) {
+        const title = el('title');
+        title.textContent = p.label;
+        hit.appendChild(title);
+      }
+      hits.appendChild(hit);
+    });
+    svg.appendChild(hits);
+    const pointAt = (e) => {
+      const i = e.target?.closest?.('circle[data-point]')?.getAttribute('data-point');
+      return i == null ? null : points[Number(i)];
+    };
+    // Shift-click is the browser's "extend the text selection to here",
+    // which would highlight the page down to the chart. Cancelling the
+    // mousedown stops that; the click still fires.
+    svg.addEventListener('mousedown', (e) => { if (e.shiftKey && pointAt(e)) e.preventDefault(); });
+    svg.addEventListener('click', (e) => {
+      const p = pointAt(e);
+      if (p) onPointClick(p, e);
+    });
   }
 
   return svg;

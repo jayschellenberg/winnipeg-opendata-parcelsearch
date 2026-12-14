@@ -283,3 +283,7 @@ body {
 .workfile-tab { margin: 6px 0 0; font-weight: 600; font-size: 12px; color: var(--ui-ink-soft); }
 .workfile-item { font-size: 13px; }
 .workfile-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* Chart dots that take a click (shift-click tags a comp): the invisible
+   click disc over each dot shows the hand. */
+svg.is-clickable circle[data-point] { cursor: pointer; }
