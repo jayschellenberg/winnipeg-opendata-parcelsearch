@@ -43,8 +43,14 @@ test('every element the page looks up by id is in charts.html (or built at run t
   }
 });
 
-test('render() resets the per-measure analysis, counts its own filters and draws the panels', () => {
+test('render() holds the chart grid in place around the redraw', () => {
   const body = fnBody('render');
+  assert.ok(body.includes('drawAll()'), 'render is the wrapper round the redraw');
+  assert.ok(body.includes('window.scrollBy(0, drift)'), 'the grid stays where it was in the window');
+});
+
+test('the redraw resets the per-measure analysis, counts its own filters and draws the panels', () => {
+  const body = fnBody('drawAll');
   assert.ok(body.includes('analysisCache = new Map()'), 'a stale trim or trend never outlives a render');
   assert.ok(body.includes('pageCounts = {'), 'counts for the waterfall');
   assert.ok(body.includes('renderPanels()'));
@@ -109,6 +115,18 @@ test('the main window sends the water field with each chart row', () => {
   const body = main.slice(at, at + 6000);
   assert.ok(body.includes('property_influences: p.property_influences'));
   assert.ok(body.includes('_waterLoaded: p._waterLoaded'));
+});
+
+test('a dot click excludes the sale through the grid; shift-click tags it', () => {
+  const body = fnBody('onDotClick');
+  assert.ok(body.includes("toggleSaleTag(rec, 'comps')"), 'shift-click is the comp tag');
+  assert.ok(body.includes('setSalesExcluded([rec], rec.selected)'), 'a plain click toggles the tick');
+  const send = fnBody('setSalesExcluded');
+  assert.ok(send.includes('if ($freeze.checked) return;'), 'off while frozen');
+  assert.ok(send.includes("type: 'set-excluded'"), 'the grid owns the selection');
+  const mainJs = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(mainJs.includes("e.data?.type === 'set-excluded'"), 'the main window listens');
+  assert.ok(mainJs.includes('_selKey: rowSelKey(r),'), 'each chart row carries its grid key');
 });
 
 test('rates are $/Lot SF and $/Bldg SF, not $/Acre', () => {

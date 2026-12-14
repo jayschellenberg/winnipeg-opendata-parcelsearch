@@ -179,28 +179,38 @@ function toggleSaleTag(rec, list) {
 }
 
 /**
- * Shift-click on a chart dot: make that sale the next comparable, or take it
- * off the list (Jason, 2026-12-14, as on the Manitoba charts). The same tag
- * the grid's star sets, so the star, the comp number on every chart and the
- * Comparables panel all follow. A plain click does nothing.
+ * A click on a chart dot (Jason, 2026-12-14, as on the Manitoba charts).
  *
- * The redraw empties and refills the chart grid, and the Comparables panel
- * above it gains or loses a row, so the grid is held where it was in the
- * window: the dot stays under the pointer.
+ * Shift-click makes the sale the next comparable, or takes it off the list:
+ * the same tag the grid's star sets, so the star, the comp number on every
+ * chart and the Comparables panel all follow.
+ *
+ * A plain click unticks the sale in the grid (or ticks it again, where an
+ * unticked sale is still drawn: the ADF Overview page). The grid is the one
+ * place the selection lives: the main window applies it and re-publishes,
+ * and this tab redraws from that, so the charts, the map and the CSV export
+ * cannot disagree about which sales are in. Off while frozen, since a frozen
+ * tab ignores the republish and the click would seem to do nothing.
  */
 function onDotClick(p, e) {
-  if (!e?.shiftKey || !p?.rec?.tagKey) return;
-  const top = $grid.getBoundingClientRect().top;
-  $grid.style.minHeight = `${$grid.offsetHeight}px`;
-  toggleSaleTag(p.rec, 'comps');
-  $grid.style.minHeight = '';
-  const drift = $grid.getBoundingClientRect().top - top;
-  if (Math.abs(drift) > 1) window.scrollBy(0, drift);
+  const rec = p?.rec;
+  if (!rec) return;
+  if (e?.shiftKey) { toggleSaleTag(rec, 'comps'); return; }
+  setSalesExcluded([rec], rec.selected);
 }
-/** The last line of a dot's hover text: what a shift-click would do. */
-const dotHint = (rec) => (rec?.tagKey
-  ? `\nShift-click to ${tagNumber(tags, 'comps', rec.tagKey) ? 'untag the comp' : 'tag as a comp'}`
-  : '');
+/** Untick (excluded = true) or re-tick these sales in the grid. */
+function setSalesExcluded(recs, excluded) {
+  if ($freeze.checked) return;
+  const keys = (recs || []).flatMap((r) => r.selKeys || []);
+  if (keys.length) channel.postMessage({ type: 'set-excluded', keys, excluded: !!excluded });
+}
+/** The last line of a dot's hover text: what a click and a shift-click would do. */
+function dotHint(rec) {
+  const bits = [];
+  if (rec?.selKeys?.length && !$freeze.checked) bits.push(rec.selected ? 'Click to exclude' : 'Click to include again');
+  if (rec?.tagKey) bits.push(`${bits.length ? 'shift-click' : 'Shift-click'} to ${tagNumber(tags, 'comps', rec.tagKey) ? 'untag the comp' : 'tag as a comp'}`);
+  return bits.length ? `\n${bits.join(' · ')}` : '';
+}
 
 // --- options persistence ----------------------------------------------------
 // The three filters are ways of working and persist. `freeze` deliberately
@@ -1105,7 +1115,27 @@ function syncMode() {
   }
 }
 
+/**
+ * Redraw, holding the chart grid where it is in the window. The redraw
+ * empties and refills the grid and the panels above it gain or lose rows (a
+ * comp tagged, a sale excluded), which would otherwise move the chart out
+ * from under the pointer.
+ */
 function render() {
+  const hold = window.scrollY > 0 && $grid.offsetHeight > 0;
+  const top = hold ? $grid.getBoundingClientRect().top : 0;
+  if (hold) $grid.style.minHeight = `${$grid.offsetHeight}px`;
+  try {
+    drawAll();
+  } finally {
+    if (hold) {
+      $grid.style.minHeight = '';
+      const drift = $grid.getBoundingClientRect().top - top;
+      if (Math.abs(drift) > 1) window.scrollBy(0, drift);
+    }
+  }
+}
+function drawAll() {
   syncMode();
   // Counted, not just dropped. A chart that silently sheds half its
   // sales reads as a thin market rather than a cleaned one, and the
@@ -1516,7 +1546,7 @@ function renderExclPanel() {
     : 'Excluded records — none');
   body.textContent = '';
   if (!excluded.length) {
-    body.appendChild(noteEl('Sales unticked in the grid are listed here with the reason they are out.'));
+    body.appendChild(noteEl('Sales unticked in the grid, or clicked on a chart, are listed here with the reason they are out.'));
     return;
   }
   const listId = 'excl-reason-list';
@@ -1548,6 +1578,10 @@ function renderExclPanel() {
     input.addEventListener('change', () => { setReason(key, input.value); });
     td.appendChild(input);
     tr.appendChild(td);
+    const backTd = document.createElement('td');
+    backTd.appendChild(smallBtn('Include again', 'Tick this sale in the grid again', () => setSalesExcluded([r], false),
+      !r.selKeys?.length || $freeze.checked));
+    tr.appendChild(backTd);
     table.appendChild(tr);
   }
   body.appendChild(table);
@@ -1946,6 +1980,8 @@ $freeze.addEventListener('change', () => {
     ? 'Frozen — updates from the Sales Analysis tab are paused.'
     : '';
   if (!$freeze.checked) channel.postMessage({ type: 'request' });
+  // The dots' hover text says whether a click will do anything.
+  else render();
 });
 let resizeTimer = null;
 window.addEventListener('resize', () => {

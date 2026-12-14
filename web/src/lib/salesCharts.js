@@ -73,6 +73,7 @@ export function saleRecordsFromRows(rows, { parseDate } = {}) {
       // One point per transaction, but the water facts are every member's:
       // a sale that includes a fronting lot bought water (the Water tab).
       seen.waters.push(String(p.property_influences ?? ''));
+      if (p._selKey) seen.selKeys.push(String(p._selKey));
       if (!p._waterLoaded) seen.waterLoaded = false;
       continue;
     }
@@ -120,6 +121,9 @@ export function saleRecordsFromRows(rows, { parseDate } = {}) {
       // sales, its ADF Overview page every one. A payload from an older tab
       // carries no flag and was only ever the ticked rows.
       selected: p._selected !== false,
+      // The grid's row key of every row of this sale (2026-12-14): what a
+      // click on the sale's dot sends back to untick or re-tick it.
+      selKeys: p._selKey ? [String(p._selKey)] : [],
       lat: Number.isFinite(Number(p._lat)) && p._lat != null ? Number(p._lat) : null,
       lng: Number.isFinite(Number(p._lng)) && p._lng != null ? Number(p._lng) : null,
       // Sale price over the CURRENT roll's total assessment, as a ratio

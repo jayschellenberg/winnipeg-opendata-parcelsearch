@@ -5704,6 +5704,27 @@ function applySelectionEverywhere() {
   refreshCount();
 }
 
+/**
+ * A dot clicked on the Sales Charts page (2026-12-14, as in the Manitoba
+ * app): untick, or re-tick, that sale's rows here. The charts tab sends the
+ * row keys it was given, and only keys that name a row on the grid right now
+ * are acted on: a message from a tab still showing an older result set must
+ * not cull rows it never saw.
+ */
+function applyChartsExclusion(msg) {
+  if (!Array.isArray(msg?.keys) || typeof msg.excluded !== 'boolean') return;
+  const live = new Set(currentRows.map(rowSelKey).filter(Boolean));
+  const keys = msg.keys.filter((k) => typeof k === 'string' && live.has(k));
+  if (!keys.length) return;
+  for (const k of keys) {
+    if (msg.excluded) deselectedRowKeys.add(k);
+    else deselectedRowKeys.delete(k);
+  }
+  if (fullRows.length > 0) renderTable(fullRows);
+  applySelectionEverywhere();
+  syncSelectAllBox();
+}
+
 function wireRowSelection() {
   // The header box is injected here rather than declared in the registry
   // (whose thead is text-only), into the <th> the registry ids for it.
@@ -6204,6 +6225,8 @@ function chartsBus() {
   chartsChannel.addEventListener('message', (e) => {
     if (e.data?.type === 'request') {
       chartsChannel.postMessage({ type: 'sales', rows: lastChartRows, subject: lastChartSubject, waterfall: salesWaterfall });
+    } else if (e.data?.type === 'set-excluded') {
+      applyChartsExclusion(e.data);
     }
   });
   return chartsChannel;
@@ -6221,6 +6244,8 @@ function publishSalesToCharts(rows) {
       assess: {
         properties: {
           _selected: rowIsSelected(r),
+          // The row's key, so a dot clicked on a chart can name its rows back.
+          _selKey: rowSelKey(r),
           // The parcel's centroid, for the ADF page's maps.
           _lng: c ? c[0] : null,
           _lat: c ? c[1] : null,
