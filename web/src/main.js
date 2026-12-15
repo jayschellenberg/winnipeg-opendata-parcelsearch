@@ -141,7 +141,7 @@ import {
   setDimensions, setDimensionsVisible, setTrafficData, setTrafficVisible,
   setCitywideParcelsVisible, setCitywideSurveyVisible, CITYWIDE_SURVEY_MIN_ZOOM, surveyTilesUrl, setDwellingUnitsVisible, probeCitywideParcels, parcelTilesUrl,
   setContamData, setContamVisible, setWaterInfluenceVisible,
-  setSubjectData, setSubjectRadiusData, setSalesPointsData, SUBJECT_RED, setKeptData, setKeptFocus,
+  setSubjectData, setSubjectRadiusData, setSalesPointsData, SUBJECT_RED, setKeptData, setKeptFocus, updateKeptFocusLines,
   setParcelNumberData, setParcelNumbersVisible, setResultPin, setSubjectPerimeter, setCommunityMask,
   setHistoricalTileSnapshot, setHistoricalVisible, setHistoricalLineageProvider,
   setHistoricalZoningVisible,
@@ -5263,20 +5263,31 @@ function wireKeptParcels() {
         x.textContent = '×';
         x.title = `Remove ${addr.textContent} from Kept parcels`;
         x.addEventListener('click', () => keptParcels.remove(p.roll));
+        // The popup's lines: address, roll, and with a subject tagged, how far
+        // this parcel is from it (the same figure the tray shows).
+        const popupLines = () => [
+          addr.textContent,
+          `Roll ${p.roll}`,
+          isSubject ? 'Subject property'
+            : hasSubject && distKm != null ? `${formatKeptKm(distKm)} km from the subject` : '',
+        ];
         // Click a row (not its ◎ or ×) to move the map to that parcel
         // (Jason, 2026-12-15). Before its outline arrives there is nowhere to go.
         const goTo = () => {
           if (!p.geometry) return;
           focusKey = p.roll;
           mapReady.then(() => {
-            setKeptFocus(map, p.geometry, [addr.textContent, `Roll ${p.roll}`]);
+            setKeptFocus(map, p.geometry, popupLines());
             flyToFeature(map, { type: 'Feature', geometry: p.geometry });
           });
           for (const el of $list.querySelectorAll('.kept-tray-focused')) el.classList.remove('kept-tray-focused');
           li.classList.add('kept-tray-focused');
         };
         li.classList.add('kept-tray-goto');
-        if (p.roll === focusKey) li.classList.add('kept-tray-focused');
+        if (p.roll === focusKey) {
+          li.classList.add('kept-tray-focused');
+          updateKeptFocusLines(popupLines());
+        }
         li.addEventListener('click', (e) => { if (!e.target.closest('button')) goTo(); });
         addr.tabIndex = 0;
         addr.setAttribute('role', 'button');

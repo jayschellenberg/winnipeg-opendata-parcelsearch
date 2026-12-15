@@ -4018,19 +4018,31 @@ export function setKeptData(map, fc) {
  */
 export const KEPT_FOCUS_IDS = ['kept-focus-fill', 'kept-focus-casing', 'kept-focus-line'];
 let keptFocusPopup = null;
+function keptFocusBox(lines) {
+  const box = document.createElement('div');
+  box.className = 'kept-focus-popup';
+  lines.filter(Boolean).forEach((text, i) => {
+    const el = document.createElement(i ? 'div' : 'strong');
+    el.textContent = text;
+    box.appendChild(el);
+  });
+  return box;
+}
+/**
+ * Rewrite the open tray popup's lines (the subject was tagged, changed or
+ * cleared, or a distance arrived) without moving the map. No-op when the
+ * popup is closed: it then shows the new lines on the next tray click.
+ */
+export function updateKeptFocusLines(lines) {
+  if (keptFocusPopup?.isOpen() && lines?.length) keptFocusPopup.setDOMContent(keptFocusBox(lines));
+}
 export function setKeptFocus(map, geometry, lines) {
   keptFocusPopup?.remove();
   keptFocusPopup = null;
   if (geometry && lines?.length) {
     try {
       const [minLon, , maxLon, maxLat] = bbox({ type: 'Feature', properties: {}, geometry });
-      const box = document.createElement('div');
-      box.className = 'kept-focus-popup';
-      lines.filter(Boolean).forEach((text, i) => {
-        const el = document.createElement(i ? 'div' : 'strong');
-        el.textContent = text;
-        box.appendChild(el);
-      });
+      const box = keptFocusBox(lines);
       keptFocusPopup = new maplibregl.Popup({
         closeButton: true, closeOnClick: true, focusAfterOpen: false, anchor: 'bottom', offset: 6,
       })
