@@ -4012,8 +4012,9 @@ export function setKeptData(map, fc) {
  * (results, overlays) cannot hide it.
  *
  * `lines` (optional) open a small popup just above the parcel: the first
- * line bold (the address), the rest muted (roll, municipality). Closing
- * the popup leaves the highlight; clearing the highlight closes it.
+ * line bold (the address), the rest muted (roll, municipality). A click
+ * on the map, or its ×, closes the popup but leaves the highlight;
+ * clearing the highlight closes it.
  */
 export const KEPT_FOCUS_IDS = ['kept-focus-fill', 'kept-focus-casing', 'kept-focus-line'];
 let keptFocusPopup = null;
@@ -4031,7 +4032,7 @@ export function setKeptFocus(map, geometry, lines) {
         box.appendChild(el);
       });
       keptFocusPopup = new maplibregl.Popup({
-        closeButton: true, closeOnClick: false, focusAfterOpen: false, anchor: 'bottom', offset: 6,
+        closeButton: true, closeOnClick: true, focusAfterOpen: false, anchor: 'bottom', offset: 6,
       })
         .setLngLat([(minLon + maxLon) / 2, maxLat])
         .setDOMContent(box)
