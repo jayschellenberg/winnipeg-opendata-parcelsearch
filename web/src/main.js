@@ -5256,6 +5256,19 @@ function wireKeptParcels() {
         x.textContent = '×';
         x.title = `Remove ${addr.textContent} from Kept parcels`;
         x.addEventListener('click', () => keptParcels.remove(p.roll));
+        // Click a row (not its ◎ or ×) to move the map to that parcel
+        // (Jason, 2026-12-15). Before its outline arrives there is nowhere to go.
+        const goTo = () => {
+          if (p.geometry) mapReady.then(() => flyToFeature(map, { type: 'Feature', geometry: p.geometry }));
+        };
+        li.classList.add('kept-tray-goto');
+        li.addEventListener('click', (e) => { if (!e.target.closest('button')) goTo(); });
+        addr.tabIndex = 0;
+        addr.setAttribute('role', 'button');
+        addr.title = `${addr.textContent}: click to show on the map`;
+        addr.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(); }
+        });
         li.append(tag, addr, dist, roll, x);
         $list.appendChild(li);
       }

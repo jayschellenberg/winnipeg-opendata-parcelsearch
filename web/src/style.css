@@ -7046,6 +7046,9 @@ body:not(.phone) .controls .field .info-icon {
   border-bottom: 1px solid #f3d6f7;
 }
 .kept-tray-list li:last-child { border-bottom: none; }
+.kept-tray-list li.kept-tray-goto { cursor: pointer; }
+.kept-tray-list li.kept-tray-goto:hover { background: #fdf4ff; }
+.kept-tray-goto .kept-tray-addr:focus-visible { outline: 2px solid #86198f; outline-offset: 1px; }
 .kept-tray-addr { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kept-tray-roll { color: #6b6b75; font-variant-numeric: tabular-nums; }
 /* .sidebar prefix: the sidebar's own button rule is otherwise more
