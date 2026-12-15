@@ -5208,6 +5208,9 @@ function wireKeptParcels() {
   const paintTray = () => {
     const items = keptParcels.ordered();
     const hasSubject = !!keptParcels.subject();
+    // Named in the popup's distance line (blank without an address).
+    const subjAddr = hasSubject
+      ? (properCaseAddress(keptParcels.subject().address) || keptParcels.subject().address || '') : '';
     if ($tray) $tray.hidden = items.length === 0;
     if ($title) $title.textContent = `Kept parcels (${items.length})`;
     if ($subjHint) {
@@ -5269,7 +5272,8 @@ function wireKeptParcels() {
           addr.textContent,
           `Roll ${p.roll}`,
           isSubject ? 'Subject property'
-            : hasSubject && distKm != null ? `${formatKeptKm(distKm)} km from the subject` : '',
+            : hasSubject && distKm != null
+              ? `${formatKeptKm(distKm)} km from the subject${subjAddr ? `, ${subjAddr}` : ''}` : '',
         ];
         // Click a row (not its ◎ or ×) to move the map to that parcel
         // (Jason, 2026-12-15). Before its outline arrives there is nowhere to go.
