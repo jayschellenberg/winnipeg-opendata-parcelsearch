@@ -4003,6 +4003,44 @@ export function setKeptData(map, fc) {
   map.getSource('kept')?.setData(fc || { type: 'FeatureCollection', features: [] });
 }
 
+/**
+ * The kept parcel last clicked in the tray (Jason, 2026-12-15): a solid
+ * dark-magenta outline on a white casing over a stronger fill, so it
+ * reads apart from the dashed kept outlines, the yellow results and the
+ * red subject. Pass null to clear it. Its layers are made on first use
+ * and lifted to the top on every call, so whatever was drawn since
+ * (results, overlays) cannot hide it.
+ */
+export const KEPT_FOCUS_IDS = ['kept-focus-fill', 'kept-focus-casing', 'kept-focus-line'];
+export function setKeptFocus(map, geometry) {
+  const data = {
+    type: 'FeatureCollection',
+    features: geometry ? [{ type: 'Feature', properties: {}, geometry }] : [],
+  };
+  const src = map.getSource('kept-focus');
+  if (src) {
+    src.setData(data);
+  } else {
+    if (!geometry) return;
+    map.addSource('kept-focus', { type: 'geojson', data });
+    map.addLayer({
+      id: 'kept-focus-fill', type: 'fill', source: 'kept-focus',
+      paint: { 'fill-color': KEPT_MAGENTA, 'fill-opacity': 0.28 },
+    });
+    map.addLayer({
+      id: 'kept-focus-casing', type: 'line', source: 'kept-focus',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 },
+    });
+    map.addLayer({
+      id: 'kept-focus-line', type: 'line', source: 'kept-focus',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#86198f', 'line-width': 4 },
+    });
+  }
+  if (geometry) for (const id of KEPT_FOCUS_IDS) if (map.getLayer(id)) map.moveLayer(id);
+}
+
 export function setSubjectData(map, fc) {
   const empty = { type: 'FeatureCollection', features: [] };
   const src = map.getSource('subject');

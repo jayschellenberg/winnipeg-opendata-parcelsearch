@@ -7048,6 +7048,7 @@ body:not(.phone) .controls .field .info-icon {
 .kept-tray-list li:last-child { border-bottom: none; }
 .kept-tray-list li.kept-tray-goto { cursor: pointer; }
 .kept-tray-list li.kept-tray-goto:hover { background: #fdf4ff; }
+.kept-tray-list li.kept-tray-focused { background: #fae8ff; box-shadow: inset 3px 0 0 #86198f; }
 .kept-tray-goto .kept-tray-addr:focus-visible { outline: 2px solid #86198f; outline-offset: 1px; }
 .kept-tray-addr { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kept-tray-roll { color: #6b6b75; font-variant-numeric: tabular-nums; }
