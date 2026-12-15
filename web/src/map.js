@@ -4010,9 +4010,36 @@ export function setKeptData(map, fc) {
  * red subject. Pass null to clear it. Its layers are made on first use
  * and lifted to the top on every call, so whatever was drawn since
  * (results, overlays) cannot hide it.
+ *
+ * `lines` (optional) open a small popup just above the parcel: the first
+ * line bold (the address), the rest muted (roll, municipality). Closing
+ * the popup leaves the highlight; clearing the highlight closes it.
  */
 export const KEPT_FOCUS_IDS = ['kept-focus-fill', 'kept-focus-casing', 'kept-focus-line'];
-export function setKeptFocus(map, geometry) {
+let keptFocusPopup = null;
+export function setKeptFocus(map, geometry, lines) {
+  keptFocusPopup?.remove();
+  keptFocusPopup = null;
+  if (geometry && lines?.length) {
+    try {
+      const [minLon, , maxLon, maxLat] = bbox({ type: 'Feature', properties: {}, geometry });
+      const box = document.createElement('div');
+      box.className = 'kept-focus-popup';
+      lines.filter(Boolean).forEach((text, i) => {
+        const el = document.createElement(i ? 'div' : 'strong');
+        el.textContent = text;
+        box.appendChild(el);
+      });
+      keptFocusPopup = new maplibregl.Popup({
+        closeButton: true, closeOnClick: false, focusAfterOpen: false, anchor: 'bottom', offset: 6,
+      })
+        .setLngLat([(minLon + maxLon) / 2, maxLat])
+        .setDOMContent(box)
+        .addTo(map);
+    } catch (err) {
+      console.warn('setKeptFocus: popup failed', err);
+    }
+  }
   const data = {
     type: 'FeatureCollection',
     features: geometry ? [{ type: 'Feature', properties: {}, geometry }] : [],

@@ -5269,7 +5269,7 @@ function wireKeptParcels() {
           if (!p.geometry) return;
           focusKey = p.roll;
           mapReady.then(() => {
-            setKeptFocus(map, p.geometry);
+            setKeptFocus(map, p.geometry, [addr.textContent, `Roll ${p.roll}`]);
             flyToFeature(map, { type: 'Feature', geometry: p.geometry });
           });
           for (const el of $list.querySelectorAll('.kept-tray-focused')) el.classList.remove('kept-tray-focused');
