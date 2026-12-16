@@ -37,6 +37,13 @@ param(
   [string] $SourceSrs   = '',                                   # assign source SRS when the ECW lacks one (2021: EPSG:26914 = UTM 14N)
   [double] $TargetResM  = 0.149,                                # 3857 m/px: 0.149 ~= z20, 0.075 ~= z21, 0.3 ~= z19
   [int]    $JpegQuality = 82,
+  # WEBP (default since 2026-12-16): tiles carry alpha, so the City's white
+  # fill outside its photo coverage turns transparent and the Esri imagery
+  # under the ortho layer shows through at the city edge. JPEG = the old
+  # build (no alpha: the fill paints white over the Esri layer).
+  [ValidateSet('WEBP','JPEG')] [string] $TileFormat = 'WEBP',
+  [int]    $WebpQuality = 80,
+  [int]    $WhiteNear   = 15,                                   # nearblack -near: how far from pure white still counts as fill (ECW is lossy: fill reads 250-255)
   [string] $WorkDir     = 'D:\WpgOrtho',                        # scratch: OUTSIDE Dropbox + the git repo (build churns ~35 GB of transient files - don't sync them)
   [string] $GdalBin     = 'C:\OSGeo4W\bin',
   [string] $PmtilesExe  = 'D:\Dropbox\ClaudeCode\WpgOpenData\tools\pmtiles.exe',
@@ -166,12 +173,44 @@ if (-not (Test-Path $mbt)) {
       throw "source $warpInput has NO embedded SRS. Re-run with -SourceSrs (City of Winnipeg ortho is UTM zone 14N = EPSG:26914)."
     }
   }
-  & $gdalwarp -t_srs EPSG:3857 @srcArgs -tr $snapRes $snapRes -tap -r bilinear `
-      -b 1 -b 2 -b 3 -of MBTILES `
-      -co "TILE_FORMAT=JPEG" -co "QUALITY=$JpegQuality" `
-      -multi -wo NUM_THREADS=ALL_CPUS `
-      $warpInput $mbt
-  if ($LASTEXITCODE -ne 0) { throw "gdalwarp failed ($LASTEXITCODE)" }
+  if ($TileFormat -eq 'JPEG') {
+    & $gdalwarp -t_srs EPSG:3857 @srcArgs -tr $snapRes $snapRes -tap -r bilinear `
+        -b 1 -b 2 -b 3 -of MBTILES `
+        -co "TILE_FORMAT=JPEG" -co "QUALITY=$JpegQuality" `
+        -multi -wo NUM_THREADS=ALL_CPUS `
+        $warpInput $mbt
+    if ($LASTEXITCODE -ne 0) { throw "gdalwarp failed ($LASTEXITCODE)" }
+  } else {
+    # The City's ECW is 3-band RGB with NO alpha: everything outside the photo
+    # coverage (an irregular shape, roughly the city limits plus a margin) is
+    # stored as white pixels. So: (a) warp to a 3857 GeoTIFF whose own empty
+    # corners are ALSO white (INIT_DEST=255), (b) nearblack -white clears the
+    # white that is connected to the raster edge into a mask - white roofs
+    # inside the city are not edge-connected and stay - then (c) write the
+    # MBTiles as WebP with that mask as the alpha band.
+    $warpTif = Join-Path $WorkDir ("wpg-ortho-$Year-3857.tif")
+    $nbTif   = Join-Path $WorkDir ("wpg-ortho-$Year-3857-masked.tif")
+    $tifCo = @('-co','TILED=YES','-co','BIGTIFF=YES','-co','COMPRESS=JPEG','-co','PHOTOMETRIC=YCBCR','-co','JPEG_QUALITY=92')
+    if ($Force -or -not (Test-Path $warpTif)) {
+      & $gdalwarp -overwrite -t_srs EPSG:3857 @srcArgs -tr $snapRes $snapRes -tap -r bilinear `
+          -b 1 -b 2 -b 3 -wo INIT_DEST=255 -of GTiff @tifCo `
+          -multi -wo NUM_THREADS=ALL_CPUS -wm 2048 `
+          $warpInput $warpTif
+      if ($LASTEXITCODE -ne 0) { throw "gdalwarp failed ($LASTEXITCODE)" }
+    }
+    Step "Mask the white fill outside the photo (nearblack -white -near $WhiteNear)"
+    if ($Force -or -not (Test-Path $nbTif)) {
+      $env:GDAL_TIFF_INTERNAL_MASK = 'YES'
+      & (Join-Path $GdalBin 'nearblack.exe') -white -near $WhiteNear -nb 4 -setmask `
+          -of GTiff @tifCo -o $nbTif $warpTif
+      if ($LASTEXITCODE -ne 0) { throw "nearblack failed ($LASTEXITCODE)" }
+    }
+    Step "GeoTIFF -> MBTiles (WebP q$WebpQuality, alpha from the mask)"
+    & (Join-Path $GdalBin 'gdal_translate.exe') -b 1 -b 2 -b 3 -b mask -of MBTILES `
+        -co "TILE_FORMAT=WEBP" -co "QUALITY=$WebpQuality" `
+        $nbTif $mbt
+    if ($LASTEXITCODE -ne 0) { throw "gdal_translate failed ($LASTEXITCODE)" }
+  }
 
   Step "Build overview pyramid (lower zooms)"
   & $gdaladdo -r average $mbt 2 4 8 16 32 64 128 256
