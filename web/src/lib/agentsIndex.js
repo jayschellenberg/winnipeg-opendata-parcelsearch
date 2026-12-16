@@ -157,7 +157,7 @@ export function buildAgentsIndex({ history }, builtAt = new Date().toISOString()
     not_served: [
       'Sales: never published; the app reads sales only from a file or folder the user picks.',
       'Property tax dollars and mill rates: not held anywhere in this site.',
-      'Census: not in this site. Census profiles are at https://housing-economic-data.vercel.app.',
+      'Census: not in this site. Census profiles are at https://data.jksmaps.com.',
       'Flood: link only, to https://flood.jksmaps.com.',
     ],
   };

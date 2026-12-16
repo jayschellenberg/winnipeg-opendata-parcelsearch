@@ -24,7 +24,7 @@ import { renderAssessmentHistory } from './assessmentHistory.js';
 import { censusArea } from '../lib/censusArea.js';
 
 const CENSUS_SUMMARY_URL = import.meta.env?.VITE_CENSUS_SUMMARY_URL
-  || 'https://housing-economic-data.vercel.app/data/housing/census-summary.json';
+  || 'https://data.jksmaps.com/data/housing/census-summary.json';
 const ESRI_IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const ASSESS_ROWS_URL = 'https://data.winnipeg.ca/resource/d4mq-wa44.json';
 
