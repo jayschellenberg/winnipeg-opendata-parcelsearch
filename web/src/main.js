@@ -2637,6 +2637,12 @@ function refilterByShapes() {
 
 onShapesChanged(refilterByShapes);
 
+// The Sales tab's Area row (2026-12-17) arms the same toolbar tools, so there
+// is one drawing state machine and the toolbar's active state stays right.
+for (const b of document.querySelectorAll('[data-area-tool]')) {
+  b.addEventListener('click', () => document.getElementById(`shape-tool-${b.dataset.areaTool}`)?.click());
+}
+
 /**
  * Toggle the survey-blue or assessment-red highlights on the map.
  * Lets the user simplify the view when both layers are too busy

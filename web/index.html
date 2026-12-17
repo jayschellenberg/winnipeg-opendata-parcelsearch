@@ -621,11 +621,11 @@
             <input
               type="text"
               id="sales-history-lookup-input"
-              placeholder="Sales history: address or roll #"
+              placeholder="Sales history: roll # or address"
               aria-label="Look up the sales history of one property by address or roll number"
               title="Every sale of one property in the SABRE archive, whatever the filters below say. Opens in a dialog; your current search is untouched."
             />
-            <button type="submit" class="secondary">Look up</button>
+            <button type="submit" class="secondary">🔍 Search</button>
           </form>
 
           <!-- One-off import, folded away. The SABRE database above is
@@ -1054,6 +1054,20 @@
                bare URL, so every filter, the loaded CSV, the subject roll
                and the map all go back to first-load rather than leaving a
                stale corner of state behind. -->
+          <!-- Area (Jason, 2026-12-17: "draw a radius/circle or polygon on a
+               map and get all sales within that area"). The buttons arm the
+               map toolbar's own draw tools (drawShapes.js). Search loads all
+               of Winnipeg for the date range and the drawn shapes keep the
+               sales inside; the count line says "(area filter)". Shapes
+               drawn after a Search re-filter at once, with no reload. -->
+          <div class="sales-prefetch-row sales-area-row" role="group" aria-label="Draw a search area on the map">
+            <span class="sales-range-label">Area:</span>
+            <button type="button" class="secondary" data-area-tool="circle" title="Click the centre on the map, then click again to set the radius">◯ Radius</button>
+            <button type="button" class="secondary" data-area-tool="rectangle" title="Click one corner on the map, then the opposite corner">▭ Rectangle</button>
+            <button type="button" class="secondary" data-area-tool="polygon" title="Click each corner on the map; double-click or click the first corner to close">⬠ Polygon</button>
+            <button type="button" class="secondary" data-area-tool="clear" title="Remove every drawn shape">⌫</button>
+          </div>
+
           <div class="action-row sales-search-row">
             <button type="button" id="sales-db-load" disabled title="Connect the SABRE export folder above first." data-icon="🔍">Search</button>
             <button id="sales-clear" type="button" class="danger" data-icon="🗑️">Clear</button>
