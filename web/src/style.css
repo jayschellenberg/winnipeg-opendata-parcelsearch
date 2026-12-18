@@ -763,7 +763,7 @@ body {
 }
 
 .controls button {
-  padding: 8px 18px;
+  padding: 5px 14px;
   background: #1a2a4a;
   color: #fff;
   border: none;
@@ -3052,8 +3052,9 @@ body {
 }
 
 .controls button {
-  min-height: 36px;
-  padding: 8px 14px;
+  min-height: 30px; /* was 36px; all buttons shorter (Jason, 2026-12-17, as in the Manitoba app) */
+  padding: 5px 14px;
+  line-height: 1.2;
   background: var(--ui-brand);
   color: #fff;
   border: 1px solid var(--ui-brand);
@@ -7163,3 +7164,10 @@ body:not(.phone) .controls .field .info-icon {
    toolbar's shape tools. */
 .sales-area-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .sales-area-row button { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; }
+
+/* Save job / Open job and Recent jobs are hidden for now, as in the Manitoba
+   app (Jason, 2026-12-17: "it may come back but for now the space is worth
+   more"). The code stays; delete this rule to bring them back. */
+.controls #job-save,
+.controls #job-open,
+.controls .job-recent-row { display: none !important; }
