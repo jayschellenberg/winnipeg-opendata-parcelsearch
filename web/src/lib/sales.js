@@ -261,6 +261,28 @@ function distinctLivingArea(componentRows) {
   return total;
 }
 
+/**
+ * Land area of one roll on one sale: the DISTINCT land figures on its rows,
+ * summed. Rows repeating a lot (one per building section, SABRE's blank-
+ * Zoning twins) carry the same figure and count once. Different figures are
+ * different lots: in 6 Winnipeg sales (2021-2025 subdivision lots, e.g.
+ * instrument 5736684 at 330 Numeracy, 5,772 + 3,249 sf) SABRE files two lots
+ * of one transaction under the holding roll they were later split from. The
+ * first row's figure alone dropped the second lot and overstated $/Lot SF
+ * (Jason, 2026-12-18). Two lots of exactly equal size on one roll still
+ * count once, as before.
+ */
+function distinctLandSf(componentRows, column) {
+  const areas = new Set();
+  for (const r of componentRows) {
+    const a = numOrZero(r[column]);
+    if (a > 0) areas.add(a);
+  }
+  let total = 0;
+  for (const a of areas) total += a;
+  return total;
+}
+
 function distinctYearsBuilt(componentRows) {
   const years = new Set();
   for (const r of componentRows) {
@@ -360,8 +382,8 @@ export function dedupAndGroupSales(rows) {
           // collapsing the two would launder it into the comp set as a
           // market sale. See the sentinel note in main.js.
           swornValue: numOrZero(r['Sworn Value']),
-          landSf: numOrZero(r['Land Actual sqft']),
-          landAssessedSf: numOrZero(r['Land Assessed sqft']),
+          landSf: distinctLandSf(components, 'Land Actual sqft'),
+          landAssessedSf: distinctLandSf(components, 'Land Assessed sqft'),
           livingArea: saleLivingArea,
           // Two Year Built fields, both read off the whole sale rather
           // than off this row: the DISPLAY string listing every distinct

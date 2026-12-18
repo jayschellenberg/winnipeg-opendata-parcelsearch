@@ -55,6 +55,23 @@ test('dedupAndGroupSales — one record per (roll, instrument); rolls are 11-dig
   assert.equal(out.sales[0].saleDate, '2024-03-01');
 });
 
+test('dedupAndGroupSales — a roll\'s different land figures on one sale are summed; repeats count once', () => {
+  // Two lots of one transaction filed under one holding roll (SABRE, 330 Numeracy).
+  const lots = dedupAndGroupSales([
+    row({ 'Land Actual sqft': '5772', 'Land Assessed sqft': '', 'Living Area': '', 'Sale Dates': '2025-02-27' }),
+    row({ 'Land Actual sqft': '3249', 'Land Assessed sqft': '', 'Living Area': '', 'Sale Dates': '2025-03-16' }),
+  ]);
+  assert.equal(lots.sales.length, 1);
+  assert.equal(lots.sales[0].landSf, 9021);
+  // One lot, two building sections: the land repeats and counts once.
+  const sections = dedupAndGroupSales([
+    row({ 'Living Area': '1200', Zoning: 'R1' }),
+    row({ 'Living Area': '800', Zoning: 'R1' }),
+  ]);
+  assert.equal(sections.sales[0].landSf, 5000);
+  assert.equal(sections.sales[0].landAssessedSf, 5000);
+});
+
 test('dedupAndGroupSales — carries a manual use-code override and SABRE’s original', () => {
   const out = dedupAndGroupSales([row({
     'Par Use Code': 'CNRES', 'Par Use Code (SABRE)': 'CNVAC', 'PUC Override': 'roll lagged',
