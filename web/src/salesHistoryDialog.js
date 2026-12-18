@@ -30,6 +30,7 @@ import { dedupAndGroupSales, normalizeRoll } from './lib/sales.js';
 import { salesDbAvailable, describeImport, buildMergedCsv } from './lib/salesStore.js';
 import { properCaseAddress } from './lib/addressFormat.js';
 import { appendN1Links } from './lib/n1Link.js';
+import { assessmentUrl } from './lib/links.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -123,6 +124,23 @@ function renderChoices(matches) {
   $c.hidden = false;
 }
 
+/** Each roll links to its record on assessment.winnipeg.ca (Jason, 2026-12-18). */
+function fillRollCell(td, rolls) {
+  rolls.forEach((roll, i) => {
+    if (i) td.append(', ');
+    const url = assessmentUrl({ roll_number: roll });
+    if (!url) { td.append(String(roll)); return; }
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    a.title = `Open Roll ${roll} on the City of Winnipeg assessment site`;
+    a.textContent = roll;
+    td.appendChild(a);
+  });
+  if (!rolls.length) td.textContent = '—';
+}
+
 function renderRows(entries) {
   const $body = $('sales-history-rows');
   $body.textContent = '';
@@ -140,11 +158,12 @@ function renderRows(entries) {
       e.saleDate || '—', price, addr || '—', e.rolls.join(', '), deal,
       e.useCode || '—', num(e.landSf), num(e.livingArea), e.yearBuilt || '—', e.instrument,
     ];
-    for (const c of cells) {
+    cells.forEach((c, i) => {
       const td = document.createElement('td');
-      td.textContent = c;
+      if (i === 3) fillRollCell(td, e.rolls);
+      else td.textContent = c;
       tr.appendChild(td);
-    }
+    });
     // N1 ID: each id links to its Report Writer record (new tab).
     const n1Td = document.createElement('td');
     appendN1Links(document, n1Td, e.n1Id);
