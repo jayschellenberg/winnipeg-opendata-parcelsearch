@@ -74,6 +74,9 @@ export const SALES_HEADER_ALIASES = {
   // means "not matched yet" — the N1 filter reads that as the queue of
   // sales still to be entered into N1.
   'N1 ID':              ['n1 id', 'n1id', 'n1'],
+  // The title instrument N1 records (its Book/Page field) on an N1-only sale,
+  // where Instrument Number is the synthetic N1-<id> key (2026-12-18).
+  'N1 Instrument':      ['n1 instrument'],
   // Jason's manual use-code corrections, stamped by the same offline step
   // (mao-scrape config/wpg_puc_overrides.csv). Par Use Code already holds
   // the corrected code; these carry SABRE's original and the reason.

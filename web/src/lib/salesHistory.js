@@ -66,6 +66,7 @@ export function salesHistoryFor(data, rolls) {
         source: s.source || null,
         mlsNumber: s.mlsNumber || null,
         n1Id: s.n1Id || null,
+        n1Instrument: s.n1Instrument || null,
       };
       byInst.set(s.instrument, e);
     }

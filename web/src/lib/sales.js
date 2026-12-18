@@ -391,6 +391,7 @@ export function dedupAndGroupSales(rows) {
           // N1 comp-database ID from the offline crosswalk; null (not '')
           // so the N1 filter's truthiness test reads clean.
           n1Id: String(r['N1 ID'] ?? '').trim() || null,
+          n1Instrument: String(r['N1 Instrument'] ?? '').trim() || null,
           // MLS-side fields. Present only on rows that came from an MLS
           // export, or on a SABRE row the merge fused one onto — see
           // collapseCrossSource in salesDbMerge.js.

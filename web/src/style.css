@@ -6734,7 +6734,22 @@ body:not(.phone) .sidebar .overlay-grid .range-field input[type="number"]::-webk
 }
 .sales-history-lookup button { flex: 0 0 auto; }
 .sales-history-table td { white-space: nowrap; }
-.sales-history-table td:nth-child(3) { white-space: normal; min-width: 180px; }
+.sales-history-table td:nth-child(3) { min-width: 0; } /* .permits-table widens column 3 */
+.sales-history-table td:nth-child(4) { white-space: normal; min-width: 110px; }
+/* Fits the dialog without a horizontal scroll bar on desktop and laptop windows
+   (2026-12-18): tighter cells, headers and a deal's roll list may wrap. */
+.sales-history-table th,
+.sales-history-table td { padding-left: 6px; padding-right: 6px; }
+.sales-history-table th { white-space: normal; }
+.sales-history-table td:nth-child(5) { white-space: normal; }
+@media (max-width: 900px) {
+  .sales-history-table { font-size: 11px; }
+  .sales-history-table th,
+  .sales-history-table td { padding-left: 4px; padding-right: 4px; }
+  .sales-history-table td:nth-child(4) { min-width: 80px; }
+}
+/* Sworn value that is not the price (2026-12-18). */
+.sales-history-table td.sales-history-sworn-diff { color: #b91c1c; font-weight: 600; }
 #sales-history-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin: 4px 0; }
 #sales-history-choices[hidden] { display: none; }
 /* N1 ID links to the Report Writer record: show them as links. */

@@ -124,6 +124,37 @@ function renderChoices(matches) {
   $c.hidden = false;
 }
 
+/**
+ * SABRE's Sworn Value, red where it differs from the price (Jason,
+ * 2026-12-18) — a $0/$1 transfer with a real sworn value, or a sale whose
+ * declared value is not its consideration. Blank where SABRE has none
+ * (N1-only and MLS-only sales carry no sworn value).
+ */
+function fillSwornCell(td, e) {
+  if (!(e.swornValue > 0)) { td.textContent = '—'; return; }
+  td.textContent = money(e.swornValue);
+  if (Math.round(e.swornValue) !== Math.round(e.salePrice || 0)) {
+    td.className = 'sales-history-sworn-diff';
+    td.title = `Sworn value ${money(e.swornValue)} differs from the price ${money(e.salePrice)}.`;
+  }
+}
+
+/**
+ * The title instrument. N1-only and MLS-only sales carry a synthetic key
+ * (N1-<id>, MLS-<n>) in place of one: show N1's own Book/Page instrument
+ * where it has one, otherwise a dash, never the key.
+ */
+function fillInstrumentCell(td, e) {
+  const inst = String(e.instrument || '');
+  if (!/^(N1|MLS)-/i.test(inst)) { td.textContent = inst || '—'; return; }
+  td.textContent = e.n1Instrument || '—';
+  td.title = inst.startsWith('N1-')
+    ? (e.n1Instrument
+      ? 'Not in your SABRE archive — instrument from the N1 record (Book/Page).'
+      : 'Not in your SABRE archive, and the N1 record has no instrument (Book/Page).')
+    : 'An MLS listing with no SABRE record — no instrument.';
+}
+
 /** Each roll links to its record on assessment.winnipeg.ca (Jason, 2026-12-18). */
 function fillRollCell(td, rolls) {
   rolls.forEach((roll, i) => {
@@ -146,21 +177,21 @@ function renderRows(entries) {
   $body.textContent = '';
   for (const e of entries) {
     const tr = document.createElement('tr');
-    const price = e.salePrice > 1
-      ? money(e.salePrice)
-      : (e.swornValue > 1 ? `${money(e.salePrice)} (sworn ${money(e.swornValue)})` : money(e.salePrice));
+    const price = money(e.salePrice);
     const addr = e.addresses.map((a) => properCaseAddress(a) || a).join('; ')
       + (e.unitLabel ? ` · unit ${e.unitLabel}` : '');
     const deal = e.dealParcels > 1
       ? `${e.dealParcels} parcels`
       : 'single';
     const cells = [
-      e.saleDate || '—', price, addr || '—', e.rolls.join(', '), deal,
-      e.useCode || '—', num(e.landSf), num(e.livingArea), e.yearBuilt || '—', e.instrument,
+      e.saleDate || '—', price, 'sworn', addr || '—', e.rolls.join(', '), deal,
+      e.useCode || '—', num(e.landSf), num(e.livingArea), e.yearBuilt || '—', 'inst',
     ];
     cells.forEach((c, i) => {
       const td = document.createElement('td');
-      if (i === 3) fillRollCell(td, e.rolls);
+      if (i === 2) fillSwornCell(td, e);
+      else if (i === 4) fillRollCell(td, e.rolls);
+      else if (i === 10) fillInstrumentCell(td, e);
       else td.textContent = c;
       tr.appendChild(td);
     });
