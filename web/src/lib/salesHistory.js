@@ -23,6 +23,23 @@ function addressOf(s) {
   return parts.join(' ');
 }
 
+/** Totals over every parcel record of one transaction. */
+function dealTotals(deal, want) {
+  const byRoll = new Map();
+  for (const d of deal) if (!byRoll.has(d.roll)) byRoll.set(d.roll, d);
+  const recs = [...byRoll.values()]
+    .sort((a, b) => (want.has(b.roll) ? 1 : 0) - (want.has(a.roll) ? 1 : 0));
+  const addresses = [];
+  let landSf = 0, landKnown = 0, livingArea = 0, livingKnown = 0;
+  for (const d of recs) {
+    const a = addressOf(d);
+    if (a && !addresses.includes(a)) addresses.push(a);
+    if (d.landSf > 0) { landSf += d.landSf; landKnown++; }
+    if (d.livingArea > 0) { livingArea += d.livingArea; livingKnown++; }
+  }
+  return { rolls: recs.map((d) => d.roll), addresses, landSf, landKnown, livingArea, livingKnown };
+}
+
 /**
  * Every sale touching any of `rolls`, one entry per transaction
  * (Instrument Number), newest first; undated sales last.
@@ -36,8 +53,16 @@ function addressOf(s) {
  *   unitLabel: string|null, dealParcels: number, dealRolls: string[],
  *   useCode: string|null, landSf: number, livingArea: number|null,
  *   yearBuilt: string|null, source: string|null, mlsNumber: string|null,
- *   n1Id: string|null,
+ *   n1Id: string|null, n1Instrument: string|null,
+ *   deal: { rolls: string[], addresses: string[], landSf: number,
+ *     landKnown: number, livingArea: number, livingKnown: number },
  * }>}
+ *
+ * `deal` covers EVERY parcel in the transaction, not only the ones looked
+ * up (Jason, 2026-12-18): its rolls (the looked-up ones first), addresses,
+ * and land and building area summed over the parcels, with how many of
+ * them carry each figure.
+ 
  */
 export function salesHistoryFor(data, rolls) {
   const want = new Set((rolls || []).map((r) => normalizeRoll(r)).filter(Boolean));
@@ -67,6 +92,7 @@ export function salesHistoryFor(data, rolls) {
         mlsNumber: s.mlsNumber || null,
         n1Id: s.n1Id || null,
         n1Instrument: s.n1Instrument || null,
+        deal: dealTotals(deal, want),
       };
       byInst.set(s.instrument, e);
     }

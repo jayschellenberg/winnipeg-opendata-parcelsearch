@@ -6749,6 +6749,7 @@ body:not(.phone) .sidebar .overlay-grid .range-field input[type="number"]::-webk
   .sales-history-table td:nth-child(4) { min-width: 80px; }
 }
 /* Sworn value that is not the price (2026-12-18). */
+.sales-history-table a.sales-history-roll-looked { font-weight: 700; }
 .sales-history-table td.sales-history-sworn-diff { color: #b91c1c; font-weight: 600; }
 #sales-history-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin: 4px 0; }
 #sales-history-choices[hidden] { display: none; }

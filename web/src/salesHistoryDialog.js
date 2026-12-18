@@ -156,9 +156,10 @@ function fillInstrumentCell(td, e) {
 }
 
 /** Each roll links to its record on assessment.winnipeg.ca (Jason, 2026-12-18). */
-function fillRollCell(td, rolls) {
+function fillRollCell(td, rolls, looked = null) {
   rolls.forEach((roll, i) => {
     if (i) td.append(', ');
+    const mark = looked && looked.has(roll);
     const url = assessmentUrl({ roll_number: roll });
     if (!url) { td.append(String(roll)); return; }
     const a = document.createElement('a');
@@ -167,9 +168,36 @@ function fillRollCell(td, rolls) {
     a.rel = 'noreferrer';
     a.title = `Open Roll ${roll} on the City of Winnipeg assessment site`;
     a.textContent = roll;
+    if (mark) a.className = 'sales-history-roll-looked';
     td.appendChild(a);
   });
   if (!rolls.length) td.textContent = '—';
+}
+
+/**
+ * Land or building area for the row: on a multi-parcel sale, the total over
+ * every parcel in the deal (Jason, 2026-12-18), saying how many parcels the
+ * total covers when some carry no figure.
+ */
+function fillAreaCell(td, e, kind) {
+  const d = e.deal;
+  if (!(e.dealParcels > 1) || !d) {
+    td.textContent = num(kind === 'land' ? e.landSf : e.livingArea);
+    return;
+  }
+  const total = kind === 'land' ? d.landSf : d.livingArea;
+  const known = kind === 'land' ? d.landKnown : d.livingKnown;
+  const n = d.rolls.length;
+  const what = kind === 'land' ? 'land area' : 'building area';
+  if (!(total > 0)) {
+    td.textContent = '—';
+    td.title = `None of the ${n} parcels has a ${what} in SABRE.`;
+    return;
+  }
+  td.textContent = num(total) + (known < n ? ` (${known} of ${n})` : '');
+  td.title = known < n
+    ? `${known === 1 ? `Only 1 of the ${n} parcels in this sale has a ${what} in SABRE` : `Total ${what} of the ${known} parcels that carry one`}; ${n - known} of the ${n} have none in SABRE.`
+    : `Total ${what} of all ${n} parcels in this sale.`;
 }
 
 function renderRows(entries) {
@@ -178,11 +206,12 @@ function renderRows(entries) {
   for (const e of entries) {
     const tr = document.createElement('tr');
     const price = money(e.salePrice);
-    const addr = e.addresses.map((a) => properCaseAddress(a) || a).join('; ')
+    const multi = e.dealParcels > 1 && e.deal;
+    // A multi-parcel sale lists every parcel's address and roll, not only
+    // the ones looked up (those come first, their rolls in bold).
+    const addr = (multi ? e.deal.addresses : e.addresses).map((a) => properCaseAddress(a) || a).join('; ')
       + (e.unitLabel ? ` · unit ${e.unitLabel}` : '');
-    const deal = e.dealParcels > 1
-      ? `${e.dealParcels} parcels`
-      : 'single';
+    const deal = multi ? `${e.dealParcels} parcels` : 'single';
     const cells = [
       e.saleDate || '—', price, 'sworn', addr || '—', e.rolls.join(', '), deal,
       e.useCode || '—', num(e.landSf), num(e.livingArea), e.yearBuilt || '—', 'inst',
@@ -190,7 +219,9 @@ function renderRows(entries) {
     cells.forEach((c, i) => {
       const td = document.createElement('td');
       if (i === 2) fillSwornCell(td, e);
-      else if (i === 4) fillRollCell(td, e.rolls);
+      else if (i === 4) fillRollCell(td, multi ? e.deal.rolls : e.rolls, multi ? new Set(e.rolls) : null);
+      else if (i === 7) fillAreaCell(td, e, 'land');
+      else if (i === 8) fillAreaCell(td, e, 'bldg');
       else if (i === 10) fillInstrumentCell(td, e);
       else td.textContent = c;
       tr.appendChild(td);
@@ -200,7 +231,7 @@ function renderRows(entries) {
     appendN1Links(document, n1Td, e.n1Id);
     tr.appendChild(n1Td);
     if (e.dealParcels > 1) {
-      tr.title = `One transaction covering rolls ${e.dealRolls.join(', ')} — the price is for all of them.`;
+      tr.title = `One transaction covering ${e.dealParcels} parcels — the price is for all of them, and Land sf and Bldg sf are their totals.`;
     }
     $body.appendChild(tr);
   }
