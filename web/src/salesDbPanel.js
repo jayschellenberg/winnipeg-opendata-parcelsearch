@@ -50,7 +50,7 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
   // import, no auto-refresh.
   if ($import && !fsAccessSupported()) {
     $import.textContent = 'Choose export files…';
-    $import.title = 'Select every SoldPropertyListing CSV from the export folder';
+    $import.title = 'Select every SABRE export CSV from the export folder';
     const hint = document.getElementById('sales-db-nofs-hint');
     if (hint) hint.hidden = false;
   }

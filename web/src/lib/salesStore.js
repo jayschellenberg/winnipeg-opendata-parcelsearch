@@ -228,7 +228,7 @@ export async function importFromDirectory(dirHandle, { onProgress, force = false
     if (CSV_FILE_RE.test(name)) entries.push({ name, handle });
   }
   if (!entries.length) {
-    throw new Error('No .csv files found in that folder. Pick the folder holding the SoldPropertyListing exports.');
+    throw new Error('No .csv files found in that folder. Pick the folder holding the SABRE exports.');
   }
 
   const prev = (await getMeta('importState')) || { mtimes: {} };
@@ -353,7 +353,9 @@ export async function listFiles() {
 /*
  * Which source a file came from, inferred from its name.
  *
- * SABRE exports are "SoldPropertyListing*". MLS exports are coming as a
+ * SABRE exports are named by their date range, "YYYYMMDD-YYYYMMDD[-CODES].csv"
+ * (SABRE's own "SoldPropertyListing*" prefix dropped 2026-12-21; still read
+ * as SABRE). MLS exports are coming as a
  * periodic dump and will land in the same folder, so the store keeps the
  * two apart from the start: freshness is per SOURCE, and a stale SABRE
  * pull sitting beside a current MLS one must not read as "everything is
@@ -362,7 +364,7 @@ export async function listFiles() {
  */
 export function sourceOf(fileName) {
   const n = String(fileName || '').toLowerCase();
-  if (n.includes('soldpropertylisting')) return 'SABRE';
+  if (n.includes('soldpropertylisting') || /^\d{8}-\d{8}(-[a-z0-9-]+)?\.csv$/.test(n)) return 'SABRE';
   if (n.includes('mls')) return 'MLS';
   return 'Other';
 }
