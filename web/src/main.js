@@ -171,6 +171,7 @@ import { showLocationMapPanel } from './lib/locationMapPanel.js';
 import { waitForMapIdle, MapRenderTimeoutError } from './lib/snapshotCapture.js';
 import { BASE_MAPS, locateOnMap, renderLocationMap, clusterOnMap } from './lib/locationMap.js';
 import { buildClusterBaseMap, clustersAt } from './lib/clusterMap.js';
+import { routesInBounds, transitLegendRows } from './lib/transitLegend.js';
 import { haversineMeters, drawScaleBar, drawNorthArrow, framedBounds, frameWidthM, localDateStamp } from './lib/mapFurniture.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
 import { buildStoreZip } from './lib/zipStore.js';
@@ -393,6 +394,7 @@ const $zoningLegend = document.getElementById('zoning-legend');
 const $infillLegend = document.getElementById('infill-legend');
 const $airportLegend = document.getElementById('airport-legend');
 const $transitWalkshedLegend = document.getElementById('transit-walkshed-legend');
+const $transitLegend = document.getElementById('transit-legend');
 const $centrePortLegend = document.getElementById('centreport-legend');
 const $trafficLegend = document.getElementById('traffic-legend');
 const $trafficSource = document.getElementById('traffic-source');
@@ -6767,7 +6769,8 @@ function renderObliqueDialog() {
 // search (Jason, 2026-10-07; renamed from "Exhibit Pack" 2026-10-08, as in
 // the Manitoba app): the Winnipeg location map, the neighbourhood cluster
 // map (2026-11-30, lib/clusterMap.js), a neighbourhood map, an
-// aerial of the subject, a zoning map and — with more than one parcel — a
+// aerial of the subject, a zoning map, a transit map (routes, stops and the
+// frequent-transit walkshed, 2026-12-21) and — with more than one parcel — a
 // map of the whole result set. Every map is a Capture Map image with credit,
 // scale bar and north arrow; the legend follows the Capture Map panel's
 // remembered choice, except on the zoning map, which always carries it.
@@ -6826,6 +6829,11 @@ const ADDENDA_AERIAL_PAD = 0.35;
 const ADDENDA_CLOSE_PAD = 0.2;
 const ADDENDA_CLOSE_MIN_M = 90;
 const ADDENDA_ZONING_MIN_M = 500;
+// The transit map: about 1.6 km across, the scale of Jason's example
+// (2026-12-21: Sherbrook at Bannatyne, Tecumseh to Isabel), wide enough
+// for the stops a tenant would walk to and the routes past them.
+const ADDENDA_TRANSIT_MIN_M = 1600;
+const ADDENDA_TRANSIT_LABEL = 'Transit — Routes, Stops and Frequent-Transit Walkshed';
 const ADDENDA_RESULTS_MIN_M = 400;
 
 // A subject narrower than this many pixels across on a 1950 px map reads
@@ -7060,6 +7068,37 @@ async function setCitywideParcels(on) {
   if (citywideParcelsEnabled !== on) await toggleCitywideParcels();
 }
 
+/** Write the routes running through the current view into #transit-legend
+ *  (the stop symbol, then one row per route in its own colour, or per
+ *  colour when there are many) and show
+ *  it, so the capture draws it like any on-screen legend. Returns the
+ *  routes, for the pack listing. */
+function showTransitLegend(routesFc) {
+  if (!$transitLegend) return [];
+  const b = map.getBounds();
+  const routes = routesInBounds(routesFc, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+  const ul = $transitLegend.querySelector('ul');
+  const row = (swatchClass, color, text) => {
+    const li = document.createElement('li');
+    const sw = document.createElement('span');
+    sw.className = `swatch ${swatchClass}`;
+    if (color) sw.style.background = color;
+    li.append(sw, text);
+    return li;
+  };
+  // The stop row first, so a legend cut short by "+N more" still keeps it.
+  ul.replaceChildren(
+    row('transit-stop-swatch', null, 'Bus stop'),
+    ...transitLegendRows(routes).map((r) => row('transit-route-swatch', r.color, r.label)),
+  );
+  $transitLegend.hidden = false;
+  return routes;
+}
+
+function hideTransitLegend() {
+  if ($transitLegend) $transitLegend.hidden = true;
+}
+
 async function buildAddendaPack() {
   const btn = $addendaPackBtn;
   if (!btn || btn.disabled || captureInFlight || parcelPackRunning) return;
@@ -7091,11 +7130,13 @@ async function buildAddendaPack() {
     ? { pin: true, numbers: false, dims: false }
     : { pin: false, numbers: numberingOn && numberable && allFeats.length <= ADDENDA_NUMBER_MAX, dims: false };
   const neighbourhoodsWas = neighbourhoodsMode;
+  const transitWas = transitEnabled;
+  const walkshedWas = policyOverlayState.transitWalkshed.enabled;
   // A grouped subject that is the whole result set is already framed by the
   // aerial and zoning maps, so it gets no separate results map; a split one
   // does, since the close-ups leave the outlying parcels out.
   const wantResults = allFeats.length > 1 && (!subject.group || subject.split);
-  const total = 2 + (subject.specific ? 5 : 0) + (wantResults ? 1 : 0);
+  const total = 2 + (subject.specific ? 6 : 0) + (wantResults ? 1 : 0);
   let n = 0;
   const step = (what) => { btn.textContent = `Addenda ${++n}/${total}: ${what}…`; };
   const files = [];
@@ -7268,6 +7309,43 @@ async function buildAddendaPack() {
         notes.push('The zoning map was left out: the City zoning layer could not be loaded.');
       }
       await cycleZoningTo(zoningWas);
+      // Transit — streets with Winnipeg Transit's routes (numbered along the
+      // lines) and stops, and the Schedule AC Map 2 frequent-transit
+      // walkshed, about 1.6 km across; the legend lists every route in the
+      // frame (Jason, 2026-12-21, "option 3"). Zoning and the parcel wash
+      // off, so the route colours read.
+      step('transit');
+      if (!transitEnabled) await toggleTransit();
+      if (transitEnabled) {
+        if (!policyOverlayState.transitWalkshed.enabled) await togglePolicyOverlay('transitWalkshed');
+        const walkshedOn = policyOverlayState.transitWalkshed.enabled;
+        await cycleZoningTo('off');
+        await setCitywideParcels(false);
+        const transitBounds = framedBounds(subjectBox, { padFrac: 0.2, minWidthM: ADDENDA_TRANSIT_MIN_M });
+        const transitMarks = addendaShapesTooSmall(subjectBox, transitBounds) && pinPoints.length
+          ? { pin: true, numbers: false, dims: false }
+          : locatorMarks;
+        await setAddendaMarks(transitMarks);
+        const routesFc = await fetchTransitRoutes();
+        let routes = [];
+        try {
+          const transit = await captureAddendaView(transitBounds, 'streets',
+            { withLegend: true, cornerLabel: ADDENDA_TRANSIT_LABEL,
+              prepare: () => { routes = showTransitLegend(routesFc); } });
+          add('transit-map.png', transit.bytes,
+            `Transit around ${subject.note}: ${routes.length ? `routes ${routes.map((r) => r.short).join(', ')}` : 'no routes in the frame'}, `
+            + `stops${walkshedOn ? ', frequent-transit walkshed' : ''}`,
+            transit.stale);
+        } finally {
+          hideTransitLegend();
+        }
+        if (!walkshedOn) notes.push('The transit map has no walkshed shading: the Schedule AC Map 2 layer could not be loaded.');
+        if (!routes.length) notes.push(`No Winnipeg Transit route runs within the transit map's frame (about ${(ADDENDA_TRANSIT_MIN_M / 1000).toFixed(1)} km across).`);
+        await setCitywideParcels(citywideWas);
+        await cycleZoningTo(zoningWas);
+      } else {
+        notes.push('The transit map was left out: the Winnipeg Transit routes could not be loaded.');
+      }
     }
     // 45° air photos captured for this subject (the Eagleview window). Held
     // photos taken for another property stay out, and the README says so.
@@ -7293,6 +7371,9 @@ async function buildAddendaPack() {
   } finally {
     // Put the user's map back exactly as it was, whatever happened above.
     if (zoningMode !== zoningWas) await cycleZoningTo(zoningWas).catch(() => {});
+    hideTransitLegend();
+    if (policyOverlayState.transitWalkshed.enabled !== walkshedWas) await togglePolicyOverlay('transitWalkshed').catch(() => {});
+    if (transitEnabled !== transitWas) await toggleTransit().catch(() => {});
     setCommunityMask(map, null);
     setSubjectPerimeter(map, null);
     if (neighbourhoodsMode !== neighbourhoodsWas) await setNeighbourhoodsMode(neighbourhoodsWas).catch(() => {});

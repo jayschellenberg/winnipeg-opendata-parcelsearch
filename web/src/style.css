@@ -1191,6 +1191,17 @@ body {
   flex: none;
 }
 
+/* Addenda Pack transit map legend: one row per route in the frame, the
+   swatch a short line in the route's colour (set inline by main.js), and a
+   stop row drawn like transit-stops-circle. Plain `swatch` class so
+   lib/mapLegend.js picks the colour up. */
+.transit-legend li { font-size: 11px; }
+.transit-legend .transit-route-swatch { width: 22px; height: 4px; border-radius: 2px; flex: none; }
+.transit-legend .transit-stop-swatch {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #0064b1; border: 1.5px solid #ffffff; box-shadow: 0 0 0 1px #1f2937; flex: none;
+}
+
 /* Matches centreport-fill / -line: teal wash, long-dash teal outline,
    clear of the airport amber and walkshed mauve when stacked. */
 .centreport-swatch {

@@ -1081,6 +1081,29 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           'line-opacity': 0.85,
         },
       });
+      // Route numbers along the lines (2026-12-21, for the Addenda Pack
+      // transit map; on screen too whenever Transit is on), in the route's
+      // own colour on a white halo. Shares the transit-routes source, so
+      // setOverlayVisible switches it with the lines.
+      map.addLayer({
+        id: 'transit-routes-label', type: 'symbol', source: 'transit-routes',
+        minzoom: 13,
+        layout: {
+          visibility: 'none',
+          'symbol-placement': 'line',
+          'symbol-spacing': 260,
+          'text-field': ['get', 'route_short_name'],
+          'text-font': ['Open Sans Semibold'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 16, 12.5],
+          'text-keep-upright': true,
+          'text-padding': 4,
+        },
+        paint: {
+          'text-color': ['coalesce', ['get', 'route_color'], '#374151'],
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 2,
+        },
+      });
       map.addLayer({
         id: 'transit-stops-halo', type: 'circle', source: 'transit-stops',
         layout: { visibility: 'none' },
