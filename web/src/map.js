@@ -33,6 +33,7 @@ import { isPhone } from './lib/phoneMode.js';
 // Integrity and keeps the Content-Security-Policy free of a CDN style origin.
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
+import { fillMissingTiles } from './lib/missingTiles.js';
 import { layers as protomapsLayers, namedFlavor } from '@protomaps/basemaps';
 import bbox from '@turf/bbox';
 import turfArea from '@turf/area';
@@ -239,7 +240,7 @@ MapboxDraw.constants.classes.ATTRIBUTION    = 'maplibregl-ctrl-attrib';
 // Register the pmtiles:// protocol so MapLibre can read vector tiles
 // from a single .pmtiles archive.
 // Idempotent — addProtocol() simply replaces if already registered.
-maplibregl.addProtocol('pmtiles', new Protocol().tile);
+maplibregl.addProtocol('pmtiles', fillMissingTiles(new Protocol().tile));
 
 /**
  * Where the citywide-parcels archive is fetched from. Generated offline by
@@ -577,24 +578,29 @@ export const ORTHO_YEARS = [2026, 2024, 2021, 2018, 2016, 2014, 2012, 2009, 2005
 // r/lib_ortho.ps1 reads this line too, for the quarterly zoom-range check.
 const ORTHO_MAX_ZOOM = { 2009: 19, 2005: 19 };
 export const ORTHO_YEAR = ORTHO_YEARS[0]; // newest; kept for single-year references
+/** The MapLibre raster source for one aerial year; also used by the Compare
+ *  Aerial Years panels (aerialCompareDialog.js). */
+export function orthoSource(year) {
+  return {
+    type: 'raster',
+    url: `pmtiles://${ORTHO_R2_BASE}/wpg-ortho-${year}.pmtiles`,
+    tileSize: 256,
+    // The archives span z12–z20 (z19 for the 20 cm years). Declare the range
+    // so MapLibre overzooms the deepest tiles rather than requesting tiles
+    // the pmtiles protocol answers with null (which blanks the layer), and
+    // doesn't fetch below z12 — where the Esri imagery shows through.
+    minzoom: 12,
+    maxzoom: ORTHO_MAX_ZOOM[year] ?? 20,
+    attribution: `Aerial imagery &copy; City of Winnipeg ${year}`,
+  };
+}
 if (ORTHO_YEARS.length) {
   // Every ortho layer sits above the Esri imagery (which shows through beyond
   // the City extent / when overzoomed) and below the two transparent label
   // layers, so place + road names stay legible. Only one is ever visible.
   const insertAt = BASEMAP_STYLE.layers.findIndex((l) => l.id === 'esri-transportation');
   ORTHO_YEARS.forEach((year, i) => {
-    BASEMAP_STYLE.sources[`ortho-${year}`] = {
-      type: 'raster',
-      url: `pmtiles://${ORTHO_R2_BASE}/wpg-ortho-${year}.pmtiles`,
-      tileSize: 256,
-      // The archives span z12–z20 (z19 for the 20 cm years). Declare the range
-      // so MapLibre overzooms the deepest tiles rather than requesting tiles
-      // the pmtiles protocol answers with null (which blanks the layer), and
-      // doesn't fetch below z12 — where the Esri imagery shows through.
-      minzoom: 12,
-      maxzoom: ORTHO_MAX_ZOOM[year] ?? 20,
-      attribution: `Aerial imagery &copy; City of Winnipeg ${year}`,
-    };
+    BASEMAP_STYLE.sources[`ortho-${year}`] = orthoSource(year);
     BASEMAP_STYLE.layers.splice(insertAt < 0 ? BASEMAP_STYLE.layers.length : insertAt + i, 0, {
       id: `ortho-${year}`, type: 'raster', source: `ortho-${year}`, layout: { visibility: 'none' },
     });

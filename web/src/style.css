@@ -7209,3 +7209,72 @@ body:not(.phone) .controls .field .info-icon {
 .controls #job-save,
 .controls #job-open,
 .controls .job-recent-row { display: none !important; }
+
+/* Compare Aerial Years (aerialCompareDialog.js, 2026-12-22): fills the
+   window; the grid is sized in JS to the saved image's shape. */
+.aerial-compare-modal {
+  width: calc(100vw - 24px);
+  max-width: none;
+  height: calc(100dvh - 24px);
+  max-height: none;
+  overflow: hidden;
+}
+.aerial-compare-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.aerial-compare-years { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.aerial-compare-chip {
+  padding: 4px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.aerial-compare-chip[aria-pressed="true"] { background: #334155; border-color: #334155; color: #fff; }
+.aerial-compare-chip:disabled { cursor: not-allowed; opacity: 0.75; }
+.aerial-compare-chip:focus-visible { outline: 2px solid var(--color-accent-500, #2563eb); outline-offset: 1px; }
+.aerial-compare-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.aerial-compare-grid { display: grid; gap: 4px; user-select: none; }
+.aerial-compare-grid.is-busy { pointer-events: none; }
+.aerial-compare-panel { position: relative; overflow: hidden; background: #cbd2da; }
+/* Sized, not inset: MapLibre makes its container position: relative. */
+.aerial-compare-map { width: 100%; height: 100%; }
+.aerial-compare-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  background: rgba(17, 24, 39, 0.88);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none;
+}
+/* Where the pointer is in the panel being hovered. */
+.aerial-compare-dot {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e11d2e;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.aerial-compare-dot[hidden] { display: none; }

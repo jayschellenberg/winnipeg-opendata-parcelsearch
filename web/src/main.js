@@ -252,6 +252,7 @@ import {
   obliqueViewerUrl, viewerWindowFeatures, grabDisplayFrame, captureErrorMessage,
   surfaceWarning, heldForSubject, obliqueFileBase, obliqueListingNote, OBLIQUE_CREDIT,
 } from './lib/obliqueCapture.js';
+import { wireAerialCompare } from './aerialCompareDialog.js';
 // The commit + build time after the title, to tell which build Vercel serves.
 showBuildStamp();
 
@@ -1504,6 +1505,22 @@ if ($addendaPackBtn) {
 wireCapturePanel();
 wireParcelPack();
 wireObliqueCapture();
+wireAerialCompare({
+  // The Addenda Pack's subject, so the site is the same one everywhere.
+  // Framed on its main cluster; every subject parcel is outlined.
+  getSite: () => {
+    const s = addendaSubjectFeatures();
+    if (!s?.specific) return null;
+    const bounds = bboxOfFeatures(s.feats);
+    return bounds ? { feats: s.all || s.feats, bounds, label: obliqueSubjectLabel(s) } : null;
+  },
+  getView: () => ({ center: map.getCenter(), zoom: map.getZoom() }),
+  fileStem: () => {
+    const s = addendaSubjectFeatures();
+    return packFileStem(s?.specific ? (s.all || s.feats) : []);
+  },
+  saveBlob: downloadLocationBlob,
+});
 wirePackReview();
 if ($locationMapModal) {
   for (const el of $locationMapModal.querySelectorAll('[data-close]')) {

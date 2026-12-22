@@ -1670,6 +1670,11 @@
           <button id="static-map-btn" type="button" class="generate-map-btn" title="Capture the current map view as a 1950 × 1050 image (6.5 × 3.5 in at 300 dpi), whatever size the map is on screen. Opens a preview with Include legend, Copy image and Download. Shortcut: Alt+C copies the view straight to the clipboard.">📸 Capture Map <span class="kbd-hint">Alt+C</span></button>
           <button id="location-map-btn" type="button" class="generate-map-btn generate-map-btn-location" title="Render the Winnipeg map with a pin at the searched property and a SUBJECT callout pointing at it — the location figure for a report. A downtown property gets one box between the downtown circle and the inset, with an arrow to each. Opens in a pop-up as a sharp PNG with Copy and Download; the callout text and side can be changed there.">🗺️ Wpg Overall Map</button>
         </div>
+        <!-- The same site across the City's aerial years (2026-12-22):
+             aerialCompareDialog.js, lib/aerialCompare.js. -->
+        <div class="capture-row">
+          <button id="aerial-compare-btn" type="button" class="generate-map-btn generate-map-btn-pack" title="See the same site in several City aerial years side by side, 2005 to 2026. The panels pan and zoom together. Copy or download them as one image for a report. Uses the searched property (or the clicked result row), else the current map view.">🕰️ Compare Aerial Years</button>
+        </div>
         <!-- The foot of the sidebar is two half-width rows (Jason, 2026-11-27):
              Addenda Pack beside the 45° Air Photo whose captures it carries,
              then Parcel Pack beside Export CSV. -->
@@ -2104,6 +2109,30 @@
           <button type="button" class="sales-modal-btn" data-close>Close</button>
           <button type="button" id="pack-review-all" class="sales-modal-btn primary">Download all (ZIP)</button>
         </div>
+      </div>
+    </dialog>
+
+    <!-- Compare Aerial Years: linked maps, one per year. Panels are built by
+         aerialCompareDialog.js. -->
+    <dialog id="aerial-compare-modal" class="sales-modal aerial-compare-modal" aria-labelledby="aerial-compare-title">
+      <div class="sales-modal-inner aerial-compare-inner">
+        <header class="sales-modal-header">
+          <h2 class="sales-modal-title" id="aerial-compare-title">Compare Aerial Years <span class="map-capture-size" id="aerial-compare-label"></span></h2>
+          <button type="button" class="sales-modal-close" data-close aria-label="Close">×</button>
+        </header>
+        <div class="aerial-compare-years" id="aerial-compare-years" role="group" aria-label="Years shown"></div>
+        <div class="aerial-compare-stage"><div class="aerial-compare-grid" id="aerial-compare-grid"></div></div>
+        <div class="map-capture-actions">
+          <button type="button" id="aerial-compare-site" class="sales-modal-btn" title="Frame the searched property again">Go to site</button>
+          <button type="button" id="aerial-compare-view" class="sales-modal-btn" title="Show the area the main map is on">Use map view</button>
+          <label class="map-capture-legend" title="Today's parcel boundary, drawn on every year"><input type="checkbox" id="aerial-compare-outline" checked> Outline the site</label>
+          <span class="oblique-status" id="aerial-compare-status" role="status" aria-live="polite"></span>
+          <span class="map-capture-spacer"></span>
+          <button type="button" id="aerial-compare-copy" class="sales-modal-btn primary">Copy image</button>
+          <button type="button" id="aerial-compare-png" class="sales-modal-btn">Download PNG</button>
+          <button type="button" id="aerial-compare-jpg" class="sales-modal-btn" title="A fraction of the PNG's file size, with no visible loss">Download JPG (smaller)</button>
+        </div>
+        <p class="map-capture-tip">Aerial imagery © City of Winnipeg. Grey means the City has no photo of that ground for that year. The outline is today's parcel boundary. 2005 and 2009 are 20 cm photos, softer up close.</p>
       </div>
     </dialog>
 
