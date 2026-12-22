@@ -816,8 +816,8 @@ entirely unmatched, which is the truth.
 
 **The panel has two halves, and the Search button is the line between them.**
 Everything ABOVE it decides what a search FETCHES -- the sale date range, the
-sale price, the vacant / improved cut and the nominal-transfer toggle. Everything BELOW it
-re-filters what is already loaded and costs nothing: neighbourhood, category,
+sale price, the vacant / improved cut and the nominal-transfer toggle.
+Everything BELOW it re-filters what is already loaded and costs nothing: neighbourhood, category,
 PUCS, class, zoning and the Additional filters. A horizontal rule makes the
 split visible rather than something to infer from which controls happen to be
 slow.
@@ -825,6 +825,13 @@ slow.
 Vacant / improved moved above the line because it is the cut that most
 changes what a search COSTS. Every sale it removes is an assessment record
 never requested and a row never drawn.
+
+SALE PRICE sits under Sale date, outside Additional Filters (Jason,
+2026-12-22), so the Additional Filters badge does not list it; the count line
+says how many sales it hid. The "or Around" row (`lib/pricePick.js`, Exact /
+±5% / ±10%) only fills Min and Max, which stay the only inputs a search reads.
+A Search with a price set skips the whole-archive warning, as one with dates
+does. The Manitoba app holds an identical `pricePick.js`: change both.
 
 WHICH FILTERS CUT BEFORE THE FETCH. Sale date, PUCS, sale price, lot size,
 street name, N1 and vacant / improved all narrow the sale list before a single
