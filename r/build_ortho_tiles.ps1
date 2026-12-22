@@ -3,69 +3,72 @@
 # Build a web basemap tileset from a City of Winnipeg aerial ORTHO year and
 # emit a single PMTiles archive for the app's "Aerial <year>" basemap.
 #
-# Source: the City publishes each year's ortho as a single whole-city ECW
-# "Mosaic" (indexed by data.winnipeg.ca dataset sf35-zz6g), on Azure blob
-# (wpgopendata.blob.core.windows.net/ortho-photos-<year>/). 2024 = 14 GB ECW,
-# 7.5 cm. There is NO web tile service, so we tile it ourselves once per year.
+# Source: the City publishes each year's ortho as an ECW "Mosaic" (indexed by
+# data.winnipeg.ca dataset sf35-zz6g) on Azure blob. Some years are one raw
+# .ecw (2016-2021), some a .zip holding one ECW (2024), some a .zip of many
+# corner-named ECW tiles (2026: 15 tiles, 96.5 GB). There is NO web tile
+# service, so we tile it ourselves once per year.
+#
+# The City's ECWs are 3-band RGB with NO alpha: everything outside the photo
+# coverage (an irregular shape, roughly the city limits plus a margin) is
+# stored as WHITE pixels. Tiled as-is, that white paints over the Esri imagery
+# the app draws underneath. So the build cuts the tiles to the photo's own
+# outline and writes WebP tiles WITH alpha (since 2026-12-16; JPEG before).
 #
 # Pipeline (per year):
-#   1. resolve the ECW-Mosaic URL from the open-data index (or --Url override)
-#   2. download the .ecw.zip (resumable) + unzip the .ecw
-#   3. gdalwarp ECW -> EPSG:3857, capped at ~15 cm/px (web zoom 20), into an
-#      MBTiles (JPEG tiles); gdaladdo builds the lower-zoom pyramid
-#   4. pmtiles convert MBTiles -> wpg-ortho-<year>.pmtiles (~7-10 GB)
-#   5. print the Cloudflare R2 upload command (credentials stay with you)
+#   1. resolve the mosaic URL from the open-data index (or -Url)
+#   2. MASTER: warp every source ECW into one EPSG:3857 GeoTIFF on the web
+#      zoom grid (JPEG-in-TIFF, white where there is no photo). A zip is never
+#      downloaded whole: each ECW member (plus its .prj/.eww/.aux.xml) is
+#      pulled out of the REMOTE zip with `gdal vsi copy`, warped in, deleted.
+#   3. COVERAGE: a 1.2 m/px copy of the master -> nearblack -white (only white
+#      CONNECTED TO THE EDGE counts as fill, so white roofs stay) -> polygon,
+#      pulled in by -InsetM so no white fringe survives -> GeoJSON (3857 for
+#      the cut, 4326 copy into -CoverageDir for the app).
+#   4. TILES: a cut VRT (-cutline coverage -dstalpha) snapped to the web tile
+#      grid, tiled to WebP in parallel 40x40-tile blocks and merged by
+#      mbtiles_merge.py (one gdalwarp/gdal_translate over the whole city
+#      stalled on 2009, 2026-12-22); gdaladdo builds the lower zooms down to
+#      z12; pmtiles convert.
+#   The master is kept (the queue uploads it to R2 and deletes it): a rebuild
+#   from it skips the download + the long warp.
 #
-# PREREQUISITES:
-#   - OSGeo4W GDAL with the ECW plugin (gdal_ECW_JP2ECW.dll under
-#     apps\gdal\lib\gdalplugins) - usually ALREADY present with OSGeo4W. This
-#     script sources C:\OSGeo4W\bin\o4w_env.bat itself (sets GDAL_DATA / PROJ_LIB
-#     / the plugin path), so a plain PowerShell run works - no OSGeo4W shell
-#     needed. If the ECW check below still fails, add the plugin once:
-#       C:\OSGeo4W\bin\osgeo4w-setup.exe -q -k -P gdal-ecw
-#   - go-pmtiles binary (already fetched to ..\..\tools\pmtiles.exe).
-#   - ~40 GB free disk during the build (zip + ecw + mbtiles); output ~7-10 GB.
+# PREREQUISITES: OSGeo4W GDAL >= 3.11 with the ECW plugin (this script sources
+# o4w_env.bat itself), go-pmtiles (..\..\tools\pmtiles.exe), and disk: about
+# the largest source ECW + ~21 GB master + ~2x the final archive.
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File r\build_ortho_tiles.ps1            # 2024
-#   powershell -ExecutionPolicy Bypass -File r\build_ortho_tiles.ps1 -Year 2026
-#   ... -TargetResM 0.075   # sharper (~z21, bigger)   |   0.3 = coarser (~z19)
+#   pwsh -File r\build_ortho_tiles.ps1 -Year 2024 -WorkDir D:\WpgOrtho\2024
+#   ... -TargetResM 0.3      # 20-25 cm years (2005, 2009): z19 is enough
 
 param(
   [int]    $Year        = 2024,
   [string] $Url         = '',                                   # override the auto-resolved mosaic URL
-  [string] $SourceSrs   = '',                                   # assign source SRS when the ECW lacks one (2021: EPSG:26914 = UTM 14N)
-  [double] $TargetResM  = 0.149,                                # 3857 m/px: 0.149 ~= z20, 0.075 ~= z21, 0.3 ~= z19
-  [int]    $JpegQuality = 82,
-  # WEBP (default since 2026-12-16): tiles carry alpha, so the City's white
-  # fill outside its photo coverage turns transparent and the Esri imagery
-  # under the ortho layer shows through at the city edge. JPEG = the old
-  # build (no alpha: the fill paints white over the Esri layer).
-  [ValidateSet('WEBP','JPEG')] [string] $TileFormat = 'WEBP',
+  [string] $SourceSrs   = '',                                   # assign source SRS when an ECW lacks one (2021: EPSG:26914 = UTM 14N)
+  [double] $TargetResM  = 0.149,                                # 3857 m/px: 0.149 ~= z20, 0.3 ~= z19
   [int]    $WebpQuality = 80,
-  [int]    $WhiteNear   = 15,                                   # nearblack -near: how far from pure white still counts as fill (ECW is lossy: fill reads 250-255)
-  [string] $WorkDir     = 'D:\WpgOrtho',                        # scratch: OUTSIDE Dropbox + the git repo (build churns ~35 GB of transient files - don't sync them)
+  [int]    $WhiteNear   = 15,                                   # nearblack -near: ECW is lossy, its white fill reads 250-255
+  [double] $InsetM      = 3,                                    # pull the coverage edge in by this many 3857 m (~2 m on the ground)
+  [string] $WorkDir     = 'D:\WpgOrtho',                        # scratch: OUTSIDE Dropbox + the git repo
+  [string] $CoverageDir = (Join-Path $PSScriptRoot '..\web\public\ortho-coverage'),
   [string] $GdalBin     = 'C:\OSGeo4W\bin',
-  [string] $PmtilesExe  = 'D:\Dropbox\ClaudeCode\WpgOpenData\tools\pmtiles.exe',
-  [switch] $Force
+  [string] $PmtilesExe  = (Join-Path $PSScriptRoot '..\..\tools\pmtiles.exe'),
+  [switch] $Force                                               # rebuild the master even if one exists
 )
 $ErrorActionPreference = 'Stop'
-function Step($m) { Write-Host "`n=== $m ===" -ForegroundColor Cyan }
+function Step($m) { Write-Host "`n=== $m === $(Get-Date -Format 'HH:mm')" -ForegroundColor Cyan }
+function Exe($name) { Join-Path $GdalBin "$name.exe" }
+function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed ($LASTEXITCODE)" } }
 
-$gdalinfo = Join-Path $GdalBin 'gdalinfo.exe'
-$gdalwarp = Join-Path $GdalBin 'gdalwarp.exe'
-$gdaladdo = Join-Path $GdalBin 'gdaladdo.exe'
-$gdalbuildvrt = Join-Path $GdalBin 'gdalbuildvrt.exe'
-$gdalsrsinfo = Join-Path $GdalBin 'gdalsrsinfo.exe'
-foreach ($exe in @($gdalinfo, $gdalwarp, $gdaladdo, $gdalbuildvrt, $gdalsrsinfo, $PmtilesExe)) {
-  if (-not (Test-Path $exe)) { throw "missing tool: $exe" }
+foreach ($t in 'gdal','gdalinfo','gdalwarp','gdaladdo','gdalsrsinfo','nearblack','ogr2ogr','ogrinfo') {
+  if (-not (Test-Path (Exe $t))) { throw "missing tool: $(Exe $t)" }
 }
+if (-not (Test-Path $PmtilesExe)) { throw "missing tool: $PmtilesExe" }
 
-# --- Load the OSGeo4W environment ------------------------------------------
-# The OSGeo4W GDAL exes need GDAL_DATA / PROJ_LIB and - crucially - the
-# gdal-plugins path on GDAL_DRIVER_PATH, or the ECW driver silently doesn't
-# load (and you get "GDAL_DATA is not defined" warnings). o4w_env.bat sets all
-# of it; import its vars into this session so a plain PowerShell run works.
+# --- OSGeo4W environment (GDAL_DATA / PROJ_LIB / the ECW plugin path) ------
+# The OSGeo4W environment puts its own python.exe first on PATH, which cannot
+# start isolated (-I); resolve the system Python before loading it.
+$Py = (Get-Command python -ErrorAction Stop).Source
 $o4w = Join-Path $GdalBin 'o4w_env.bat'
 if (Test-Path $o4w) {
   cmd /c "`"$o4w`" >nul 2>&1 && set" | ForEach-Object {
@@ -73,177 +76,252 @@ if (Test-Path $o4w) {
       try { Set-Item -Path "Env:\$($matches[1])" -Value $matches[2] -ErrorAction Stop } catch {}
     }
   }
-} else {
-  Write-Warning "OSGeo4W env script not found at $o4w - GDAL may miss its data / the ECW plugin."
+} else { Write-Warning "OSGeo4W env script not found at $o4w" }
+if (-not ((& (Exe 'gdalinfo') --formats 2>&1) -match '(?i)\bECW\b')) {
+  throw "GDAL has no ECW driver. Install once: C:\OSGeo4W\bin\osgeo4w-setup.exe -q -k -P gdal-ecw"
 }
 
-# --- ECW plugin present? (the whole thing needs it) ------------------------
-$fmts = & $gdalinfo --formats 2>&1
-if (-not ($fmts -match '(?i)\bECW\b')) {
-  throw "GDAL has no ECW driver. Install it once:`n" +
-        "  C:\OSGeo4W\bin\osgeo4w-setup.exe -q -k -P gdal-ecw`n" +
-        "then re-run. (gdalinfo --formats must list ECW.)"
-}
+New-Item -ItemType Directory -Force -Path $WorkDir, $CoverageDir | Out-Null
+$master  = Join-Path $WorkDir "wpg-ortho-$Year-3857.tif"
+$cov3857 = Join-Path $WorkDir "wpg-ortho-$Year-coverage-3857.geojson"
+$cov4326 = Join-Path $CoverageDir "wpg-ortho-$Year-coverage.geojson"
+$mbt     = Join-Path $WorkDir "wpg-ortho-$Year.mbtiles"
+$pm      = Join-Path $WorkDir "wpg-ortho-$Year.pmtiles"
 
-New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+# Web-mercator zoom grid. The MBTiles driver only accepts a resolution that is
+# EXACTLY a zoom level; -tap aligns pixels to the global tile grid.
+$res0    = 2 * [math]::PI * 6378137 / 256
+$zoom    = [int][math]::Round([math]::Log($res0 / $TargetResM, 2))
+$snapRes = $res0 / [math]::Pow(2, $zoom)
+Write-Host "Year $Year  base zoom z$zoom  ($([math]::Round($snapRes,6)) m/px)  work: $WorkDir"
 
-# --- 1. resolve the ECW Mosaic URL from the open-data index ----------------
-Step "Resolve $Year ECW mosaic URL"
+# --- 1. resolve the mosaic URL ---------------------------------------------
 if (-not $Url) {
+  Step "Resolve $Year ECW mosaic URL"
   $q = "https://data.winnipeg.ca/resource/sf35-zz6g.json?" +
        "`$where=year='$Year' AND format='ECW' AND type='Mosaic'&`$limit=1"
-  $row = Invoke-RestMethod -Uri $q -TimeoutSec 60
-  if (-not $row -or -not $row[0].data_location.url) {
-    throw "No ECW Mosaic found for $Year in the open-data index (sf35-zz6g). Pass -Url explicitly."
+  # Links the catalogue gave before, used when data.winnipeg.ca is down (it
+  # returned 503 on 2026-12-19). The blob store is separate and stays up.
+  $known = @{
+    2005 = 'https://wpgopendata.blob.core.windows.net/ortho-photos-2005/2005_CoW_25.ecw'
+    2009 = 'https://wpgopendata.blob.core.windows.net/ortho-photos-2009/2009WinnipegUrban_20cm.ecw'
+    2012 = 'https://wpgopendata.blob.core.windows.net/ortho-photos-2012/MBCWPG12-ECW-AREA-WIDE-10CM.ecw'
+    2014 = 'https://wpgopendata.blob.core.windows.net/ortho-photos-2014/MBCWPG14_Delivery.ecw'
+    2016 = 'https://wpgopendata.blob.core.windows.net/ortho-photos-2016/MBCWPG16_Delivery.ecw'
   }
-  $Url = $row[0].data_location.url
-  Write-Host "  $($row[0].total_size)  $Url"
-}
-
-# --- 2. download (resumable) + unzip ---------------------------------------
-# Delivery format varies by year: a raw .ecw (2021: MBCWPG21_Property_Delivery.ecw,
-# 16 GB), a .zip holding one whole-city ECW (2024), or a .zip of many ECW tiles
-# (2026: 15). Pick the local name + whether to unzip from the URL extension.
-$isZip = $Url -match '\.zip($|\?)'
-Step "Download mosaic"
-$dl = Join-Path $WorkDir ("wpg-ortho-$Year" + $(if ($isZip) { '.ecw.zip' } else { '.ecw' }))
-if ($Force -or -not (Test-Path $dl)) {
-  # curl -C - resumes a partial file.
-  & curl.exe -fL -C - --retry 5 -o $dl $Url
-  if ($LASTEXITCODE -ne 0) { throw "download failed ($LASTEXITCODE)" }
-} else { Write-Host "  have $dl" }
-
-Step "Unpack ECW"
-$ecws = Get-ChildItem -Path $WorkDir -Filter '*.ecw' -File -ErrorAction SilentlyContinue
-if ($isZip) {
-  if ($Force -or -not $ecws) {
-    Expand-Archive -Path $dl -DestinationPath $WorkDir -Force
-    $ecws = Get-ChildItem -Path $WorkDir -Filter '*.ecw' -File
+  try {
+    $row = Invoke-RestMethod -Uri $q -TimeoutSec 60
+    if (-not $row -or -not $row[0].data_location.url) { throw "No ECW Mosaic for $Year in sf35-zz6g. Pass -Url." }
+    $Url = $row[0].data_location.url
+    Write-Host "  $($row[0].total_size)  $Url"
+  } catch {
+    if (-not $known.ContainsKey($Year)) { throw }
+    $Url = $known[$Year]
+    Write-Host "  catalogue unavailable ($($_.Exception.Message.Split("`n")[0].Substring(0, [math]::Min(60, $_.Exception.Message.Length)))); using known link $Url"
   }
-} else {
-  # raw .ecw download IS the mosaic (saved as wpg-ortho-<year>.ecw)
-  $ecws = Get-ChildItem -Path $WorkDir -Filter '*.ecw' -File
-}
-if (-not $ecws) { throw "no .ecw found after download/unpack" }
-
-# The City's "Mosaic" is a SINGLE whole-city ECW some years (2024:
-# MBCWPG24_Property.ecw, 14 GB) but a SET of large corner-named ECW tiles others
-# (2026: 15 tiles, ~102 GB total). More than one -> virtually mosaic them with a
-# VRT so the warp covers the WHOLE city; else we'd tile only the largest piece.
-if ($ecws.Count -eq 1) {
-  $warpInput = $ecws[0].FullName
-  Write-Host "  single ECW: $warpInput  ($([math]::Round($ecws[0].Length/1GB,1)) GB)"
-} else {
-  $vrt = Join-Path $WorkDir ("wpg-ortho-$Year.vrt")
-  $tot = [math]::Round((($ecws | Measure-Object Length -Sum).Sum)/1GB,1)
-  Write-Host "  $($ecws.Count) ECW tiles ($tot GB) -> VRT mosaic $vrt"
-  $tilePaths = @($ecws | ForEach-Object { $_.FullName })
-  & $gdalbuildvrt -overwrite $vrt @tilePaths
-  if ($LASTEXITCODE -ne 0) { throw "gdalbuildvrt failed ($LASTEXITCODE)" }
-  $warpInput = $vrt
 }
 
-# --- 3. warp ECW -> EPSG:3857 MBTiles (JPEG) + overview pyramid -------------
-Step "Warp -> MBTiles (3857, JPEG q$JpegQuality, $TargetResM m/px)"
-$mbt = Join-Path $WorkDir ("wpg-ortho-$Year.mbtiles")
-if (Test-Path $mbt) { if ($Force) { Remove-Item $mbt -Force } }
-if (-not (Test-Path $mbt)) {
-  # The MBTiles driver only accepts a base resolution that is EXACTLY a
-  # web-mercator zoom level, else it dies with "Could not find an appropriate
-  # zoom level that matches raster pixel size". Snap the requested $TargetResM
-  # to the nearest zoom's exact 3857 m/px, and -tap so the output pixel grid
-  # aligns to the global tile grid (whose origin is an integer multiple of the
-  # zoom resolution). -b 1/2/3 drops alpha so the JPEG tile format is happy.
-  # This is the long step (tens of min).
-  $res0    = 2 * [math]::PI * 6378137 / 256                      # zoom-0 m/px (EPSG:3857)
-  $zoom    = [int][math]::Round([math]::Log($res0 / $TargetResM, 2))
-  $snapRes = $res0 / [math]::Pow(2, $zoom)
-  Write-Host "  base zoom z$zoom  ($([math]::Round($snapRes,6)) m/px, snapped from $TargetResM)"
-  # Some ECW mosaics ship WITHOUT an embedded SRS (2021's raw .ecw). Then gdalwarp
-  # treats the source pixel coords as if already EPSG:3857 -> tiles land at the
-  # wrong place + scale. If -SourceSrs is given, assign it (-s_srs); otherwise
-  # verify the source HAS an SRS and fail loudly if not.
-  $srcArgs = @()
-  if ($SourceSrs) {
-    $srcArgs = @('-s_srs', $SourceSrs)
-    Write-Host "  assigning source SRS: $SourceSrs"
+# --- 2. master GeoTIFF -------------------------------------------------------
+# Every source warps onto ONE fixed grid: a padded Winnipeg box in 4326,
+# snapped to the zoom grid. Area with no photo stays white (INIT_DEST=255),
+# which JPEG-in-TIFF stores in almost nothing.
+$tifCo = @('-co','TILED=YES','-co','BIGTIFF=YES','-co','COMPRESS=JPEG','-co','PHOTOMETRIC=YCBCR','-co','JPEG_QUALITY=92')
+# Cut one member out of the remote zip $Url with $parts parallel range
+# downloads, each re-tried until its size is right, then inflate it locally.
+function Get-ZipMember($e, $dest, [int]$parts) {
+  $size = [long]$e.size; $start = [long]$e.offset
+  $parts = [math]::Max(1, [math]::Min($parts, [math]::Ceiling($size / 64MB)))
+  $chunk = [long][math]::Ceiling($size / $parts)
+  $cut = "$dest.cut"
+  $ranges = 0..($parts - 1) | ForEach-Object {
+    $a = $start + $_ * $chunk; $b = [math]::Min($start + $size, $a + $chunk) - 1
+    [pscustomobject]@{ File = "$cut.$_"; A = $a; B = $b; Len = $b - $a + 1 }
+  }
+  foreach ($try in 1..5) {
+    $todo = @($ranges | Where-Object { -not (Test-Path $_.File) -or (Get-Item $_.File).Length -ne $_.Len })
+    if (-not $todo) { break }
+    if ($try -gt 1) { Write-Host "  retrying $($todo.Count) range(s) (try $try)" }
+    $procs = $todo | ForEach-Object {
+      Start-Process curl.exe -NoNewWindow -PassThru -ArgumentList @('-sS', '--retry', '5', '--retry-all-errors',
+        '-r', "$($_.A)-$($_.B)", '-o', "`"$($_.File)`"", $Url)
+    }
+    $procs | Wait-Process
+  }
+  $bad = @($ranges | Where-Object { -not (Test-Path $_.File) -or (Get-Item $_.File).Length -ne $_.Len })
+  if ($bad) { throw "download of $($e.name) failed: $($bad.Count) range(s) incomplete" }
+  $out = [IO.File]::Create($cut)
+  try { foreach ($r in $ranges) { $in = [IO.File]::OpenRead($r.File); $in.CopyTo($out, 16MB); $in.Close(); Remove-Item $r.File } }
+  finally { $out.Close() }
+  if ($e.stored) { Move-Item $cut $dest -Force }
+  elseif ($e.deflated) {
+    & $Py -I (Join-Path $PSScriptRoot 'zip_member_ranges.py') inflate $cut $dest $e.file_size $e.crc
+    Check "inflate $($e.name)"; Remove-Item $cut
+  } else { throw "$($e.name): unsupported zip compression" }
+}
+
+function Get-Srs($ecw) {
+  if ($SourceSrs) { return @('-s_srs', $SourceSrs) }
+  # 2005 and 2009 carry a placeholder engineering CRS ("LOCAL - (unsupported)")
+  # that gdalsrsinfo accepts but cannot be reprojected: treat it as no SRS.
+  $wkt = (& (Exe 'gdalsrsinfo') -o wkt $ecw 2>$null) -join ' '
+  if ($LASTEXITCODE -ne 0 -or -not $wkt.Trim() -or $wkt -match 'ENGCRS|LOCAL_CS|LOCAL - \(unsupported\)') {
+    throw "source $ecw has NO embedded SRS. Re-run with -SourceSrs (City ortho is UTM 14N = EPSG:26914)."
+  }
+  return @()
+}
+function Add-ToMaster($ecw, [bool]$first) {
+  $srs = Get-Srs $ecw
+  if ($first) {
+    & (Exe 'gdalwarp') -overwrite -t_srs EPSG:3857 @srs `
+        -te -97.40 49.68 -96.90 50.03 -te_srs EPSG:4326 -tr $snapRes $snapRes -tap `
+        -r bilinear -b 1 -b 2 -b 3 -wo INIT_DEST=255 -of GTiff @tifCo `
+        -multi -wo NUM_THREADS=ALL_CPUS -wm 2048 $ecw $master
   } else {
-    & $gdalsrsinfo -o epsg $warpInput *> $null
-    if ($LASTEXITCODE -ne 0) {
-      throw "source $warpInput has NO embedded SRS. Re-run with -SourceSrs (City of Winnipeg ortho is UTM zone 14N = EPSG:26914)."
-    }
+    # Updating the existing master: same grid, only this ECW's pixels change.
+    & (Exe 'gdalwarp') @srs -r bilinear -b 1 -b 2 -b 3 `
+        -multi -wo NUM_THREADS=ALL_CPUS -wm 2048 $ecw $master
   }
-  if ($TileFormat -eq 'JPEG') {
-    & $gdalwarp -t_srs EPSG:3857 @srcArgs -tr $snapRes $snapRes -tap -r bilinear `
-        -b 1 -b 2 -b 3 -of MBTILES `
-        -co "TILE_FORMAT=JPEG" -co "QUALITY=$JpegQuality" `
-        -multi -wo NUM_THREADS=ALL_CPUS `
-        $warpInput $mbt
-    if ($LASTEXITCODE -ne 0) { throw "gdalwarp failed ($LASTEXITCODE)" }
-  } else {
-    # The City's ECW is 3-band RGB with NO alpha: everything outside the photo
-    # coverage (an irregular shape, roughly the city limits plus a margin) is
-    # stored as white pixels. So: (a) warp to a 3857 GeoTIFF whose own empty
-    # corners are ALSO white (INIT_DEST=255), (b) nearblack -white clears the
-    # white that is connected to the raster edge into a mask - white roofs
-    # inside the city are not edge-connected and stay - then (c) write the
-    # MBTiles as WebP with that mask as the alpha band.
-    $warpTif = Join-Path $WorkDir ("wpg-ortho-$Year-3857.tif")
-    $nbTif   = Join-Path $WorkDir ("wpg-ortho-$Year-3857-masked.tif")
-    $tifCo = @('-co','TILED=YES','-co','BIGTIFF=YES','-co','COMPRESS=JPEG','-co','PHOTOMETRIC=YCBCR','-co','JPEG_QUALITY=92')
-    if ($Force -or -not (Test-Path $warpTif)) {
-      & $gdalwarp -overwrite -t_srs EPSG:3857 @srcArgs -tr $snapRes $snapRes -tap -r bilinear `
-          -b 1 -b 2 -b 3 -wo INIT_DEST=255 -of GTiff @tifCo `
-          -multi -wo NUM_THREADS=ALL_CPUS -wm 2048 `
-          $warpInput $warpTif
-      if ($LASTEXITCODE -ne 0) { throw "gdalwarp failed ($LASTEXITCODE)" }
-    }
-    Step "Mask the white fill outside the photo (nearblack -white -near $WhiteNear)"
-    if ($Force -or -not (Test-Path $nbTif)) {
-      $env:GDAL_TIFF_INTERNAL_MASK = 'YES'
-      & (Join-Path $GdalBin 'nearblack.exe') -white -near $WhiteNear -nb 4 -setmask `
-          -of GTiff @tifCo -o $nbTif $warpTif
-      if ($LASTEXITCODE -ne 0) { throw "nearblack failed ($LASTEXITCODE)" }
-    }
-    Step "GeoTIFF -> MBTiles (WebP q$WebpQuality, alpha from the mask)"
-    & (Join-Path $GdalBin 'gdal_translate.exe') -b 1 -b 2 -b 3 -b mask -of MBTILES `
-        -co "TILE_FORMAT=WEBP" -co "QUALITY=$WebpQuality" `
-        $nbTif $mbt
-    if ($LASTEXITCODE -ne 0) { throw "gdal_translate failed ($LASTEXITCODE)" }
-  }
-
-  Step "Build overview pyramid (lower zooms)"
-  & $gdaladdo -r average $mbt 2 4 8 16 32 64 128 256
-  if ($LASTEXITCODE -ne 0) { throw "gdaladdo failed ($LASTEXITCODE)" }
+  Check "gdalwarp $ecw"
 }
+
+if ($Force -and (Test-Path $master)) { Remove-Item $master -Force }
+if (Test-Path $master) {
+  Step "Master exists - skipping download + warp"
+  Write-Host "  $master  ($([math]::Round((Get-Item $master).Length/1GB,2)) GB)"
+} else {
+  $srcDir = Join-Path $WorkDir 'src'
+  New-Item -ItemType Directory -Force -Path $srcDir | Out-Null
+  if ($Url -match '\.zip($|\?)') {
+    # One HTTP connection to the City's blob store tops out near 2.5 MB/s and
+    # GDAL's /vsizip//vsicurl/ copy near 0.3 MB/s, so each member's bytes are
+    # cut out of the zip with $Parts parallel curl range downloads, then
+    # inflated locally with a size + CRC check (zip_member_ranges.py).
+    Step "List ECW members of the remote zip"
+    $helper = Join-Path $PSScriptRoot 'zip_member_ranges.py'
+    $entries = (& $Py -I $helper $Url) | ConvertFrom-Json; Check 'zip_member_ranges.py'
+    $members = @($entries | Where-Object { $_.name -match '(?i)\.ecw$' })
+    if (-not $members) { throw "no .ecw inside $Url" }
+    Write-Host "  $($members.Count) ECW member(s), $([math]::Round(($members | Measure-Object size -Sum).Sum/1GB,1)) GB compressed"
+    $i = 0
+    foreach ($e in $members) {
+      $i++
+      Step "Member $i/$($members.Count): $($e.name)  (pull from remote zip, warp into master)"
+      $local = Join-Path $srcDir (Split-Path $e.name -Leaf)
+      Get-ZipMember $e $local 8
+      # Sidecars carry the SRS (.prj) and georeferencing; copy whichever exist.
+      $stem = $e.name -replace '(?i)\.ecw$',''
+      foreach ($side in @("$stem.prj","$stem.eww","$($e.name).aux.xml")) {
+        $se = $entries | Where-Object { $_.name -eq $side } | Select-Object -First 1
+        if ($se) { Get-ZipMember $se (Join-Path $srcDir (Split-Path $side -Leaf)) 1 }
+      }
+      Add-ToMaster $local ($i -eq 1)
+      Get-ChildItem $srcDir -File | Remove-Item -Force
+    }
+  } else {
+    Step "Download ECW"
+    $local = Join-Path $srcDir "wpg-ortho-$Year.ecw"
+    # One curl manages about 2.5 MB/s from the City blob store; pull the file
+    # as 8 parallel ranges instead (same path as zip members, "stored").
+    $len = [long]((& curl.exe -sSIL $Url | Select-String '(?i)^content-length:\s*(\d+)' | Select-Object -Last 1).Matches[0].Groups[1].Value)
+    if ($len -le 0) { throw "could not read the size of $Url" }
+    # A failed earlier run leaves its download in place: reuse it when the size matches.
+    if ((Test-Path $local) -and (Get-Item $local).Length -eq $len) {
+      Write-Host "  reusing $local (size matches)"
+    } else {
+      Get-ZipMember ([pscustomobject]@{ name = "wpg-ortho-$Year.ecw"; offset = 0; size = $len; stored = $true }) $local 8
+    }
+    Step "Warp ECW into master"
+    Add-ToMaster $local $true
+    Get-ChildItem $srcDir -File | Remove-Item -Force
+  }
+  Remove-Item $srcDir -Force -ErrorAction SilentlyContinue
+  Write-Host "  master: $([math]::Round((Get-Item $master).Length/1GB,2)) GB"
+}
+
+# --- 3. coverage outline -----------------------------------------------------
+Step "Coverage outline (1.2 m copy -> nearblack -white -> polygon, inset $InsetM m)"
+$lo = Join-Path $WorkDir 'cov-lo.tif'; $loNb = Join-Path $WorkDir 'cov-lo-nb.tif'; $raw = Join-Path $WorkDir 'cov-raw.geojson'
+Remove-Item $lo,$loNb,$raw,$cov3857 -Force -ErrorAction SilentlyContinue
+$loRes = $res0 / [math]::Pow(2, 17)
+& (Exe 'gdalwarp') -q -tr $loRes $loRes -tap -r average -wo INIT_DEST=255 -co COMPRESS=DEFLATE -co TILED=YES `
+    -multi -wo NUM_THREADS=ALL_CPUS $master $lo; Check 'gdalwarp (coverage copy)'
+& (Exe 'nearblack') -q -white -near $WhiteNear -nb 4 -setalpha -co COMPRESS=DEFLATE -co TILED=YES -o $loNb $lo; Check 'nearblack'
+& (Exe 'gdal') raster polygonize -q -b 4 -f GeoJSON --output-layer cov $loNb $raw; Check 'gdal raster polygonize'
+$sql = "SELECT ST_Union(ST_SimplifyPreserveTopology(ST_Buffer(geometry,-$InsetM),1)) AS geometry " +
+       "FROM cov WHERE DN=255 AND ST_Area(geometry) > 2000"
+& (Exe 'ogr2ogr') -f GeoJSON -dialect sqlite -sql $sql $cov3857 $raw; Check 'ogr2ogr (coverage)'
+Remove-Item $cov4326 -Force -ErrorAction SilentlyContinue
+& (Exe 'ogr2ogr') -f GeoJSON -t_srs EPSG:4326 -lco COORDINATE_PRECISION=6 -nln "wpg-ortho-$Year-coverage" $cov4326 $cov3857
+Check 'ogr2ogr (coverage 4326)'
+Remove-Item $lo,$loNb,$raw -Force
+# Sanity: the outline must sit on Winnipeg and be city-sized. Catches a source
+# whose SRS was missing or wrongly assigned (tiles would land elsewhere).
+$ext = (& (Exe 'ogrinfo') -so -al $cov4326 | Select-String 'Extent:').Line
+if ($ext -notmatch 'Extent: \(([-\d.]+), ([-\d.]+)\) - \(([-\d.]+), ([-\d.]+)\)') { throw "no extent for $cov4326" }
+$x1,$y1,$x2,$y2 = [double]$matches[1],[double]$matches[2],[double]$matches[3],[double]$matches[4]
+Write-Host "  coverage extent: $x1,$y1 - $x2,$y2  -> $cov4326"
+if ($x1 -lt -97.6 -or $x2 -gt -96.7 -or $y1 -lt 49.5 -or $y2 -gt 50.2 -or ($x2-$x1) -lt 0.2 -or ($y2-$y1) -lt 0.15) {
+  throw "coverage outline is not Winnipeg-shaped ($ext) - check the source SRS"
+}
+
+# --- 4. tiles ----------------------------------------------------------------
+Step "Master -> MBTiles (WebP q$WebpQuality, cut to the coverage outline)"
+Remove-Item $mbt -Force -ErrorAction SilentlyContinue
+# The cut is a warped VRT whose corner is snapped outward to the web tile grid
+# (256 px tiles from the 3857 origin). Blocks of $BlockTiles x $BlockTiles
+# tiles are cut from it by gdal_translate, $TileJobs at a time, each into its
+# own MBTiles, then merged (mbtiles_merge.py). Why not one call: on 2009
+# (2026-12-21/22) gdalwarp straight to MBTiles stalled 15 h in its
+# partial-tile cache, and one gdal_translate over the whole VRT sat on one core
+# without writing a tile; small aligned windows of the same VRT write at once.
+$BlockTiles = 40; $TileJobs = [math]::Max(2, [Environment]::ProcessorCount - 2)
+$cutVrt = Join-Path $WorkDir "wpg-ortho-$Year-cut.vrt"
+$cc = (& (Exe 'gdalinfo') -json $master | ConvertFrom-Json -AsHashtable).cornerCoordinates
+$O = 20037508.342789244; $T = 256 * $snapRes
+$gx0 = -$O + [math]::Floor(($cc.upperLeft[0] + $O) / $T) * $T
+$gx1 = -$O + [math]::Ceiling(($cc.lowerRight[0] + $O) / $T) * $T
+$gy1 =  $O - [math]::Floor(($O - $cc.upperLeft[1]) / $T) * $T
+$gy0 =  $O - [math]::Ceiling(($O - $cc.lowerRight[1]) / $T) * $T
+& (Exe 'gdalwarp') -overwrite -te $gx0 $gy0 $gx1 $gy1 -tr $snapRes $snapRes -r near `
+    -cutline $cov3857 -dstalpha -of VRT -co BLOCKXSIZE=256 -co BLOCKYSIZE=256 `
+    $master $cutVrt; Check 'gdalwarp (cut VRT)'
+$W = [long][math]::Round(($gx1 - $gx0) / $snapRes); $H = [long][math]::Round(($gy1 - $gy0) / $snapRes)
+$B = 256 * $BlockTiles
+$partsDir = Join-Path $WorkDir 'parts'
+Remove-Item $partsDir -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $partsDir | Out-Null
+$blocks = foreach ($y0 in (0..([math]::Ceiling($H / $B) - 1))) {
+  foreach ($x0 in (0..([math]::Ceiling($W / $B) - 1))) {
+    [pscustomobject]@{ x = $x0 * $B; y = $y0 * $B
+                       w = [math]::Min($B, $W - $x0 * $B); h = [math]::Min($B, $H - $y0 * $B)
+                       out = Join-Path $partsDir ("p_{0:d3}_{1:d3}.mbtiles" -f $y0, $x0) }
+  }
+}
+Write-Host "  $($blocks.Count) blocks of $BlockTiles x $BlockTiles tiles, $TileJobs at a time"
+$gt = Exe 'gdal_translate'; $q = $WebpQuality
+$fails = $blocks | ForEach-Object -ThrottleLimit $TileJobs -Parallel {
+  $b = $_
+  & $using:gt -q -srcwin $b.x $b.y $b.w $b.h -of MBTILES -co TILE_FORMAT=WEBP -co "QUALITY=$using:q" `
+      $using:cutVrt $b.out 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { "$($b.x),$($b.y) exit $LASTEXITCODE" }
+}
+if ($fails) { throw "gdal_translate failed on $(@($fails).Count) block(s): $($fails | Select-Object -First 3)" }
+$lon = { param($x) $x / $O * 180 }
+$lat = { param($y) [math]::Atan([math]::Sinh($y / $O * [math]::PI)) * 180 / [math]::PI }
+$bnds = '{0},{1},{2},{3}' -f (& $lon $gx0), (& $lat $gy0), (& $lon $gx1), (& $lat $gy1)
+$parts = @(Get-ChildItem $partsDir -Filter *.mbtiles | Sort-Object Name | ForEach-Object FullName)
+& $Py -I (Join-Path $PSScriptRoot 'mbtiles_merge.py') $mbt $bnds "wpg-ortho-$Year" @parts; Check 'mbtiles_merge.py'
+Remove-Item $partsDir -Recurse -Force
+Remove-Item $cutVrt -Force
+Step "Overview pyramid (down to z12)"
+$levels = @(1..($zoom - 12) | ForEach-Object { [int][math]::Pow(2, $_) })
+& (Exe 'gdaladdo') -r average $mbt @levels; Check 'gdaladdo'
 Write-Host "  MBTiles: $([math]::Round((Get-Item $mbt).Length/1GB,2)) GB"
 
-# --- 4. MBTiles -> PMTiles -------------------------------------------------
-Step "Convert -> PMTiles"
-$pm = Join-Path $WorkDir ("wpg-ortho-$Year.pmtiles")
-if (Test-Path $pm) { Remove-Item $pm -Force }
-& $PmtilesExe convert $mbt $pm
-if ($LASTEXITCODE -ne 0) { throw "pmtiles convert failed ($LASTEXITCODE)" }
+Step "MBTiles -> PMTiles"
+Remove-Item $pm -Force -ErrorAction SilentlyContinue
+& $PmtilesExe convert $mbt $pm; Check 'pmtiles convert'
+Remove-Item $mbt -Force
 Write-Host "  PMTiles: $([math]::Round((Get-Item $pm).Length/1GB,2)) GB  -> $pm"
 & $PmtilesExe show $pm 2>&1 | Select-String -Pattern 'tile type|min zoom|max zoom|bounds' | ForEach-Object { "    $_" }
-
-# --- 5. upload to Cloudflare R2 (you run this - keeps R2 creds out of here) -
-Step "Next: upload to Cloudflare R2"
-@"
-The tileset is built: $pm
-
-Upload it to your R2 bucket, then point the app at it.
-
-  # one-time: configure rclone for R2 (Account ID + R2 API token, in R2 dashboard)
-  rclone config   # new remote 'r2', type=s3, provider=Cloudflare, endpoint=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
-
-  # upload (R2 egress is free):
-  rclone copy "$pm" r2:<your-bucket>/ --s3-no-check-bucket --progress
-
-  # enable public access on the bucket (R2 dashboard -> Settings -> Public
-  # access, or attach a custom domain), then the public URL is e.g.:
-  #   https://<public-r2-domain>/wpg-ortho-$Year.pmtiles
-
-Give me that public URL and I'll set ORTHO_PMTILES_URL in web/src/map.js so the
-"Aerial $Year" basemap goes live on the next deploy.
-"@ | Write-Host
+Step "Done: $Year"

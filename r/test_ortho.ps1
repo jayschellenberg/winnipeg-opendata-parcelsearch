@@ -86,6 +86,15 @@ $c = Compare-OrthoYears @(2026) @((Info 2026 $true 12 19))
 Check 'a zoom-range mismatch is reported'  (@($c.ZoomMismatch).Count -eq 1) "$(@($c.ZoomMismatch) -join '; ')"
 Check 'and a zoom mismatch is not healthy' (-not $c.Healthy)
 
+$f7 = Write-Fixture 'g.js' "const ORTHO_MAX_ZOOM = { 2009: 19, 2005: 19 };"
+$mz = Get-OrthoMaxZoomsFromSource $f7
+Check 'per-year max zooms parse'           ($mz.Count -eq 2 -and $mz[2009] -eq 19 -and $mz[2005] -eq 19)
+Check 'no override line gives an empty table' ((Get-OrthoMaxZoomsFromSource $f5).Count -eq 0)
+$c = Compare-OrthoYears @(2009) @((Info 2009 $true 12 19)) -MaxZoomByYear $mz
+Check 'a z19 year with an override is healthy' ($c.Healthy) "$(@($c.ZoomMismatch) -join '; ')"
+$c = Compare-OrthoYears @(2009) @((Info 2009 $true 12 20)) -MaxZoomByYear $mz
+Check 'an override the archive breaks is reported' (@($c.ZoomMismatch).Count -eq 1)
+
 $c = Compare-OrthoYears @() @()
 Check 'an inert (empty) config is healthy' ($c.Healthy)
 
@@ -99,6 +108,11 @@ Check "the newest listed year ($newest) is a real PMTiles archive" ($hit.Present
 Check 'it reports PMTiles v3'          ($hit.Version -eq 3)
 Check 'its zoom range matches map.js'  ($hit.MinZoom -eq 12 -and $hit.MaxZoom -eq 20) "$($hit.MinZoom)..$($hit.MaxZoom)"
 Check 'and a plausible size (>1 GB)'   ($hit.Bytes -gt 1GB) "$($hit.Bytes) bytes"
+
+# Every listed year, against the zooms the real map.js declares.
+$infos = @(); foreach ($y in $realYears) { $infos += Get-OrthoArchiveInfo $base $y }
+$c = Compare-OrthoYears $realYears $infos -MaxZoomByYear (Get-OrthoMaxZoomsFromSource $realMap)
+Check 'every listed year is live with the zoom range map.js declares' ($c.Healthy -and @($c.Unreached).Count -eq 0) "missing=$($c.Missing -join ',') zoom=$($c.ZoomMismatch -join '; ') unreached=$($c.Unreached -join ',')"
 
 $miss = Get-OrthoArchiveInfo $base 1999
 Check 'a year with no archive is absent, not an error' ((-not $miss.Present) -and (-not $miss.Error)) "status=$($miss.Status) err=$($miss.Error)"

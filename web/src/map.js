@@ -553,7 +553,7 @@ const BASEMAP_STYLE = {
   ],
 };
 
-// City of Winnipeg aerial ORTHO basemaps (7.5 cm, year-stamped) as an optional
+// City of Winnipeg aerial ORTHO basemaps (7.5 cm; 20 cm in 2005 and 2009; year-stamped) as an optional
 // THIRD basemap. Each year is built offline from the City's whole-city ECW
 // mosaic (r/build_ortho_tiles.ps1) and hosted as its own raster PMTiles archive
 // on Cloudflare R2 (one bucket, wpg-ortho-<year>.pmtiles). When the basemap
@@ -572,7 +572,10 @@ const BASEMAP_STYLE = {
 // is noticed, but it is still two steps: don't rely on the check as the
 // reminder.
 const ORTHO_R2_BASE = 'https://wpgmaps.jksmaps.com';
-export const ORTHO_YEARS = [2026, 2024, 2021, 2018, 2016];
+export const ORTHO_YEARS = [2026, 2024, 2021, 2018, 2016, 2014, 2012, 2009, 2005];
+// Archives stop at z20 unless listed here: the 20 cm years are built to z19.
+// r/lib_ortho.ps1 reads this line too, for the quarterly zoom-range check.
+const ORTHO_MAX_ZOOM = { 2009: 19, 2005: 19 };
 export const ORTHO_YEAR = ORTHO_YEARS[0]; // newest; kept for single-year references
 if (ORTHO_YEARS.length) {
   // Every ortho layer sits above the Esri imagery (which shows through beyond
@@ -584,12 +587,12 @@ if (ORTHO_YEARS.length) {
       type: 'raster',
       url: `pmtiles://${ORTHO_R2_BASE}/wpg-ortho-${year}.pmtiles`,
       tileSize: 256,
-      // The archives span z12–z20 (gdaladdo overview levels). Declare the range
-      // so MapLibre overzooms the z20 tiles past 20 rather than requesting tiles
+      // The archives span z12–z20 (z19 for the 20 cm years). Declare the range
+      // so MapLibre overzooms the deepest tiles rather than requesting tiles
       // the pmtiles protocol answers with null (which blanks the layer), and
       // doesn't fetch below z12 — where the Esri imagery shows through.
       minzoom: 12,
-      maxzoom: 20,
+      maxzoom: ORTHO_MAX_ZOOM[year] ?? 20,
       attribution: `Aerial imagery &copy; City of Winnipeg ${year}`,
     };
     BASEMAP_STYLE.layers.splice(insertAt < 0 ? BASEMAP_STYLE.layers.length : insertAt + i, 0, {
@@ -724,7 +727,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
     let setupDone = false;
     // DO NOT gate this on map.isStyleLoaded(). That predicate is true only when
     // the style spec has parsed AND every source in it reports loaded, and the
-    // five ortho pmtiles archives are sources that can fail to load: they are
+    // ortho pmtiles archives are sources that can fail to load: they are
     // fetched from Cloudflare R2, and a CORS rejection, an offline machine or
     // an outage leaves them permanently un-loaded. isStyleLoaded() then never
     // becomes true, this poll returns early forever, and the app sits on its
@@ -779,7 +782,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
     //
     // Observed on production: a cold load left the map with its 9 base
     // style layers and NOTHING else — no parcel fill, no zoning, no
-    // overlays — because the five ortho pmtiles archives each need a
+    // overlays — because the ortho pmtiles archives each need a
     // header fetch from R2 before the style counts as loaded, which can
     // exceed 30 s. Firing 'styledata' by hand afterwards immediately
     // built all 69 layers, confirming the setup code was fine and only

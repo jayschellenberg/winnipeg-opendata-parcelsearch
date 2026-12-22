@@ -274,7 +274,7 @@ try {
 # ORTHO_YEARS in web/src/map.js is hand-maintained and nothing connects it to
 # the archives actually on R2, so both directions can drift silently: a listed
 # year with no archive renders a BLANK basemap with no error, and an archive
-# nobody listed is 14-18 GB paid for and invisible. Old imagery never expires,
+# nobody listed is 2-14 GB paid for and invisible. Old imagery never expires,
 # so neither has a natural signal.
 #
 # Probes the header of each candidate year (128 bytes each, not the archive),
@@ -301,7 +301,7 @@ try {
     $found = @(@($infos) | Where-Object { $_.Present } | ForEach-Object { $_.Year })
     Log ("ortho check: R2 has " + $(if ($found.Count) { $found -join ', ' } else { '(none)' }))
 
-    $cmp = Compare-OrthoYears $listed $infos
+    $cmp = Compare-OrthoYears $listed $infos -MaxZoomByYear (Get-OrthoMaxZoomsFromSource $mapJs)
     if (@($cmp.Unreached).Count) { Log ("ortho check: not reached (state unknown, no alarm): " + ($cmp.Unreached -join ', ')) }
 
     if ($cmp.Healthy) {
@@ -310,7 +310,7 @@ try {
       $parts = @()
       if (@($cmp.Missing).Count)      { $parts += "LISTED BUT MISSING on R2: $($cmp.Missing -join ', ') - those years render a BLANK aerial basemap. Either rebuild/upload them (r\build_ortho_tiles.ps1) or remove them from ORTHO_YEARS in web/src/map.js." }
       if (@($cmp.Unlisted).Count)     { $parts += "ON R2 BUT NOT OFFERED: $($cmp.Unlisted -join ', ') - the archive exists and nobody can see it. Add the year to ORTHO_YEARS in web/src/map.js, keeping the list newest-first." }
-      if (@($cmp.ZoomMismatch).Count) { $parts += "ZOOM RANGE MISMATCH: $($cmp.ZoomMismatch -join '; ') - map.js declares 12..20, so the layer will blank outside the archive's real range." }
+      if (@($cmp.ZoomMismatch).Count) { $parts += "ZOOM RANGE MISMATCH: $($cmp.ZoomMismatch -join '; ') - map.js declares 12..20 (or its ORTHO_MAX_ZOOM entry), so the layer will blank outside the archive's real range." }
       $why = "ortho check: " + ($parts -join '  ')
       Log "WARNING: $why"; Mail-Fail $why
       @("$(Get-Date -Format 's')  ortho year check tripped", "Reason: $why") |
