@@ -171,7 +171,7 @@ import { showLocationMapPanel } from './lib/locationMapPanel.js';
 import { waitForMapIdle, MapRenderTimeoutError } from './lib/snapshotCapture.js';
 import { BASE_MAPS, locateOnMap, renderLocationMap, clusterOnMap } from './lib/locationMap.js';
 import { buildClusterBaseMap, clustersAt } from './lib/clusterMap.js';
-import { routesInBounds, transitLegendRows } from './lib/transitLegend.js';
+import { routesInBounds } from './lib/transitLegend.js';
 import { haversineMeters, drawScaleBar, drawNorthArrow, framedBounds, frameWidthM, localDateStamp } from './lib/mapFurniture.js';
 import { suggestMerges, applyMerges, packBaseName, uniqueName, boxGapMeters } from './lib/parcelPackGroups.js';
 import { buildStoreZip } from './lib/zipStore.js';
@@ -394,7 +394,6 @@ const $zoningLegend = document.getElementById('zoning-legend');
 const $infillLegend = document.getElementById('infill-legend');
 const $airportLegend = document.getElementById('airport-legend');
 const $transitWalkshedLegend = document.getElementById('transit-walkshed-legend');
-const $transitLegend = document.getElementById('transit-legend');
 const $centrePortLegend = document.getElementById('centreport-legend');
 const $trafficLegend = document.getElementById('traffic-legend');
 const $trafficSource = document.getElementById('traffic-source');
@@ -7068,35 +7067,12 @@ async function setCitywideParcels(on) {
   if (citywideParcelsEnabled !== on) await toggleCitywideParcels();
 }
 
-/** Write the routes running through the current view into #transit-legend
- *  (the stop symbol, then one row per route in its own colour, or per
- *  colour when there are many) and show
- *  it, so the capture draws it like any on-screen legend. Returns the
- *  routes, for the pack listing. */
-function showTransitLegend(routesFc) {
-  if (!$transitLegend) return [];
+/** The Winnipeg Transit routes running through the current view, for the
+ *  pack listing (the map itself carries no route legend: the numbers on
+ *  the lines are enough, Jason 2026-12-21). */
+function transitRoutesInView(routesFc) {
   const b = map.getBounds();
-  const routes = routesInBounds(routesFc, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
-  const ul = $transitLegend.querySelector('ul');
-  const row = (swatchClass, color, text) => {
-    const li = document.createElement('li');
-    const sw = document.createElement('span');
-    sw.className = `swatch ${swatchClass}`;
-    if (color) sw.style.background = color;
-    li.append(sw, text);
-    return li;
-  };
-  // The stop row first, so a legend cut short by "+N more" still keeps it.
-  ul.replaceChildren(
-    row('transit-stop-swatch', null, 'Bus stop'),
-    ...transitLegendRows(routes).map((r) => row('transit-route-swatch', r.color, r.label)),
-  );
-  $transitLegend.hidden = false;
-  return routes;
-}
-
-function hideTransitLegend() {
-  if ($transitLegend) $transitLegend.hidden = true;
+  return routesInBounds(routesFc, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
 }
 
 async function buildAddendaPack() {
@@ -7311,9 +7287,9 @@ async function buildAddendaPack() {
       await cycleZoningTo(zoningWas);
       // Transit — streets with Winnipeg Transit's routes (numbered along the
       // lines) and stops, and the Schedule AC Map 2 frequent-transit
-      // walkshed, about 1.6 km across; the legend lists every route in the
-      // frame (Jason, 2026-12-21, "option 3"). Zoning and the parcel wash
-      // off, so the route colours read.
+      // walkshed, about 1.6 km across (Jason, 2026-12-21, "option 3"; no
+      // route legend, the numbers on the lines are enough). Zoning and the
+      // parcel wash off, so the route colours read.
       step('transit');
       if (!transitEnabled) await toggleTransit();
       if (transitEnabled) {
@@ -7328,17 +7304,14 @@ async function buildAddendaPack() {
         await setAddendaMarks(transitMarks);
         const routesFc = await fetchTransitRoutes();
         let routes = [];
-        try {
-          const transit = await captureAddendaView(transitBounds, 'streets',
-            { withLegend: true, cornerLabel: ADDENDA_TRANSIT_LABEL,
-              prepare: () => { routes = showTransitLegend(routesFc); } });
-          add('transit-map.png', transit.bytes,
-            `Transit around ${subject.note}: ${routes.length ? `routes ${routes.map((r) => r.short).join(', ')}` : 'no routes in the frame'}, `
-            + `stops${walkshedOn ? ', frequent-transit walkshed' : ''}`,
-            transit.stale);
-        } finally {
-          hideTransitLegend();
-        }
+        // The walkshed legend stays: it says what the shading is.
+        const transit = await captureAddendaView(transitBounds, 'streets',
+          { withLegend: true, cornerLabel: ADDENDA_TRANSIT_LABEL,
+            prepare: () => { routes = transitRoutesInView(routesFc); } });
+        add('transit-map.png', transit.bytes,
+          `Transit around ${subject.note}: ${routes.length ? `routes ${routes.map((r) => r.short).join(', ')}` : 'no routes in the frame'}, `
+          + `stops${walkshedOn ? ', frequent-transit walkshed' : ''}`,
+          transit.stale);
         if (!walkshedOn) notes.push('The transit map has no walkshed shading: the Schedule AC Map 2 layer could not be loaded.');
         if (!routes.length) notes.push(`No Winnipeg Transit route runs within the transit map's frame (about ${(ADDENDA_TRANSIT_MIN_M / 1000).toFixed(1)} km across).`);
         await setCitywideParcels(citywideWas);
@@ -7371,7 +7344,6 @@ async function buildAddendaPack() {
   } finally {
     // Put the user's map back exactly as it was, whatever happened above.
     if (zoningMode !== zoningWas) await cycleZoningTo(zoningWas).catch(() => {});
-    hideTransitLegend();
     if (policyOverlayState.transitWalkshed.enabled !== walkshedWas) await togglePolicyOverlay('transitWalkshed').catch(() => {});
     if (transitEnabled !== transitWas) await toggleTransit().catch(() => {});
     setCommunityMask(map, null);

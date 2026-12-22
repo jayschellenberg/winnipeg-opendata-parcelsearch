@@ -1,11 +1,11 @@
 /*
- * The Addenda Pack transit map's legend: which Winnipeg Transit routes run
- * through the frame, in the order a reader looks for them.
+ * Which Winnipeg Transit routes run through the Addenda Pack transit map's
+ * frame, in the order a reader looks for them, for the pack's README
+ * listing. (The map had a route legend for a day; Jason dropped it
+ * 2026-12-21: the numbers on the lines are enough.)
  *
  * Pure (no DOM, no map) so the tests can feed it a FeatureCollection and a
- * box. main.js asks routesInBounds for the frame's routes and writes the
- * rows into #transit-legend, which lib/mapLegend.js then draws into the
- * capture like any other on-screen legend.
+ * box.
  */
 
 /** Liang-Barsky: whether the segment a-b touches the box [w, s, e, n]. */
@@ -90,30 +90,4 @@ export function routesInBounds(fc, box) {
     });
   }
   return [...seen.values()].sort((a, b) => compareKeys(routeSortKey(a.short), routeSortKey(b.short)));
-}
-
-/** A legend row's text: "F6 Osborne - Main", or the number alone when the
- *  feed gives no name, or one that only repeats the number. */
-export function routeLabel({ short, name }) {
-  return name && name !== short ? `${short} ${name}` : short;
-}
-
-/** Past this many routes the legend lists one row per route colour (the
- *  agency colours mark the network tier) instead of one per route: 18
- *  routes near Spence ran to "+9 more" and pushed the stop row out. */
-export const TRANSIT_LEGEND_MAX_ROUTE_ROWS = 9;
-
-/**
- * The legend's route rows, { color, label }: one per route with its name
- * when they fit, else one per colour listing the route numbers
- * ("F5, F6, F7, F8"), in routesInBounds order.
- */
-export function transitLegendRows(routes, maxRows = TRANSIT_LEGEND_MAX_ROUTE_ROWS) {
-  if (routes.length <= maxRows) return routes.map((r) => ({ color: r.color, label: routeLabel(r) }));
-  const byColor = new Map();
-  for (const r of routes) {
-    if (!byColor.has(r.color)) byColor.set(r.color, []);
-    byColor.get(r.color).push(r.short);
-  }
-  return [...byColor].map(([color, shorts]) => ({ color, label: shorts.join(', ') }));
 }

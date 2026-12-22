@@ -1,9 +1,9 @@
-// The Addenda Pack transit map's legend: routes in the frame, in order.
+// The Addenda Pack transit map: routes in the frame, in order.
 //
 // Run: cd web && node test/transitLegend.test.js
 
 import assert from 'node:assert/strict';
-import { lineTouchesBox, routeSortKey, routesInBounds, routeLabel, transitLegendRows } from '../src/lib/transitLegend.js';
+import { lineTouchesBox, routeSortKey, routesInBounds } from '../src/lib/transitLegend.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -66,29 +66,6 @@ test('routesInBounds keeps routes in the frame, once each, sorted', () => {
 test('routesInBounds copes with an empty or missing collection', () => {
   assert.deepEqual(routesInBounds(null, box), []);
   assert.deepEqual(routesInBounds({ features: [] }, box), []);
-});
-
-test('routeLabel joins number and name, or gives the number alone', () => {
-  assert.equal(routeLabel({ short: 'F6', name: 'Osborne' }), 'F6 Osborne');
-  assert.equal(routeLabel({ short: 'BLUE', name: 'BLUE' }), 'BLUE');
-  assert.equal(routeLabel({ short: '22', name: '' }), '22');
-});
-
-test('transitLegendRows: one row per route while they fit', () => {
-  const routes = [{ short: 'F6', name: 'Osborne', color: '#0b6' }, { short: '22', name: 'Portage', color: '#025' }];
-  assert.deepEqual(transitLegendRows(routes, 9), [
-    { color: '#0b6', label: 'F6 Osborne' }, { color: '#025', label: '22 Portage' },
-  ]);
-});
-
-test('transitLegendRows: past the cap, one row per colour with the numbers', () => {
-  const routes = [
-    { short: 'F5', name: 'a', color: '#0b6' }, { short: 'F6', name: 'b', color: '#0b6' },
-    { short: 'D12', name: 'c', color: '#067' }, { short: '22', name: 'd', color: '#025' },
-  ];
-  assert.deepEqual(transitLegendRows(routes, 3), [
-    { color: '#0b6', label: 'F5, F6' }, { color: '#067', label: 'D12' }, { color: '#025', label: '22' },
-  ]);
 });
 
 console.log(`\n${passed} passed`);
