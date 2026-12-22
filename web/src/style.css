@@ -2429,10 +2429,14 @@ body {
 }
 .sales-search-row #sales-db-load,
 .sales-search-row #sales-clear {
-  flex: 0 0 25%;
-  min-width: 0;
-  padding-left: 4px;
-  padding-right: 4px;
+  /* A quarter is the floor, not the size: fixed at 25% the icon and
+     "Search" did not fit side by side, so the icon took its own line
+     and the 27px height cut the word off (2026-12-22). */
+  flex: 0 0 auto;
+  min-width: 25%;
+  white-space: nowrap;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 /* The rule under them makes the fetch / filter split visible rather than
