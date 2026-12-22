@@ -15,8 +15,7 @@
  * shape matches the sister module.
  *
  * The snapshot's fields mirror the controls, top to bottom:
- *   priceLow, priceHigh        number inputs (strings from the DOM)
- *   sizeLow, sizeHigh          lot size in square feet
+ *   sizeLow, sizeHigh          lot size in square feet (strings from the DOM)
  *   streetName                 text input
  *   ppsfLow, ppsfHigh          $/Lot SF range
  *   groupSize ('any'|'single'|'multi'), condo ('any'|'only'|'exclude')
@@ -37,7 +36,6 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
-const money = (n) => `$${Math.round(n).toLocaleString('en-CA')}`;
 const sqft  = (n) => Math.round(n).toLocaleString('en-CA');
 
 /** "10–20 sf", "≥ 10 sf", "≤ 20 sf", or '' when neither bound is set. */
@@ -56,13 +54,6 @@ export function rangeLabel(lo, hi, unit = '', fmt = String) {
 export function salesFilterChips(s = {}) {
   const chips = [];
   const push = (key, label, detail) => chips.push({ key, label, detail, active: true });
-
-  const priceLo = num(s.priceLow);
-  const priceHi = num(s.priceHigh);
-  if (priceLo != null || priceHi != null) {
-    const range = rangeLabel(priceLo, priceHi, '', money);
-    push('price', `Price ${range}`, `Total sale price ${range}; $0 / $1 nominal transfers are excluded while this is set`);
-  }
 
   const sizeLo = num(s.sizeLow);
   const sizeHi = num(s.sizeHigh);
@@ -107,9 +98,9 @@ export function salesFilterChips(s = {}) {
   if (n1 === 'matched') push('n1', 'N1 matched', 'N1 crosswalk: matched sales only');
   else if (n1 === 'unmatched') push('n1', 'N1 unmatched', 'N1 crosswalk: unmatched sales only');
 
-  // Year built and Bldg size are deliberately NOT chipped. This badge
-  // exists to warn about filters the collapsed disclosure HIDES; those two
-  // sit above it, in plain sight, and the count line already names each by
+  // Sale price, Year built and Bldg size are deliberately NOT chipped. This badge
+  // exists to warn about filters the collapsed disclosure HIDES; those three
+  // sit outside it, in plain sight, and the count line already names each by
   // how many sales it removed. A chip for them would be a warning about
   // something visible, under a heading ("Additional filters") they are not
   // part of.
@@ -117,7 +108,7 @@ export function salesFilterChips(s = {}) {
   return chips;
 }
 
-/** "Price ≥ $250,000 · Street MAIN" — the chips' labels, for the badge and the count line. */
+/** "Lot size ≥ 5,000 sf · Street MAIN" — the chips' labels, for the badge and the count line. */
 export function salesFilterChipText(chips) {
   return (chips || []).map((c) => c.label).join(' · ');
 }

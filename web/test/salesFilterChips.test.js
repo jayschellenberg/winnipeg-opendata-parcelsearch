@@ -37,10 +37,8 @@ test('whitespace-only text and junk numbers are not set', () => {
   assert.deepEqual(salesFilterChips(defaults({ streetName: '  \t', priceLow: 'abc', sizeHigh: '-' })), []);
 });
 
-test('price bounds format as money', () => {
-  assert.equal(salesFilterChips(defaults({ priceLow: '250000' }))[0].label, 'Price ≥ $250,000');
-  assert.equal(salesFilterChips(defaults({ priceHigh: '2000000' }))[0].label, 'Price ≤ $2,000,000');
-  assert.equal(salesFilterChips(defaults({ priceLow: '1', priceHigh: '2' }))[0].label, 'Price $1–$2');
+test('sale price sits outside the disclosure, so it is not chipped', () => {
+  assert.deepEqual(salesFilterChips(defaults({ priceLow: '250000', priceHigh: '2000000' })), []);
 });
 
 test('lot size bounds read in square feet', () => {
@@ -87,7 +85,7 @@ test('chips come out in control order, top of the disclosure to bottom', () => {
     n1: 'matched', farFlungExclude: true, farFlungKm: '30',
     streetName: 'A', sizeLow: '1', priceLow: '1',
   }));
-  assert.deepEqual(keys(chips), ['price', 'size', 'street', 'farFlung', 'n1']);
+  assert.deepEqual(keys(chips), ['size', 'street', 'farFlung', 'n1']);
   assert.ok(chips.every((c) => c.active));
 });
 

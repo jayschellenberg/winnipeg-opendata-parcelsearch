@@ -1792,8 +1792,6 @@ wireSalesTab();
 function readSalesFilterState() {
   const v = (id) => document.getElementById(id)?.value;
   return {
-    priceLow: v('sales-price-low'),
-    priceHigh: v('sales-price-high'),
     sizeLow: v('sales-size-low'),
     sizeHigh: v('sales-size-high'),
     streetName: v('sales-street-name'),
@@ -9584,9 +9582,11 @@ async function runSalesAnalysis() {
   const priceLo = parseBound(document.getElementById('sales-price-low')?.value);
   const priceHi = parseBound(document.getElementById('sales-price-high')?.value);
   const priceActive = priceLo != null || priceHi != null;
+  const beforePrice = visibleSales.length;
   if (priceActive) {
     visibleSales = visibleSales.filter((s) => passesPriceFilter(s, priceLo, priceHi));
   }
+  const priceHidden = beforePrice - visibleSales.length;
   wf.step('Sale price', visibleSales);
 
   // Vacant / improved, PRE-JOIN — the cut that actually makes a search
@@ -10465,6 +10465,7 @@ async function runSalesAnalysis() {
     (classHidden ? ` · ${classHidden} hidden by the class filter` : '') +
     (zoningHidden ? ` · ${zoningHidden} hidden by the zoning filter` : '') +
     (vacantHidden ? ` · ${vacantHidden} hidden by the ${SALE_TYPE_LABEL[vacantMode] || vacantMode} filter` : '') +
+    (priceHidden ? ` · ${priceHidden} hidden by the sale price filter` : '') +
     (yearHidden ? ` · ${yearHidden} hidden by the year-built filter` : '') +
     (bldgHidden ? ` · ${bldgHidden} hidden by the building-size filter` : '') +
     (ppsfHidden ? ` · ${ppsfHidden} hidden by the $/Lot SF filter` : '') +

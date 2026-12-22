@@ -741,8 +741,8 @@
                tab's Additional Searches.
 
                Directly under the import line (Jason, 2026-10-22, matching
-               the Manitoba app), so sale price, lot size and the rest are
-               set before Search rather than found after it. Price, size,
+               the Manitoba app), so lot size and the rest are set
+               before Search rather than found after it. Size,
                street and N1 are pre-join cuts in runSalesAnalysis — rows
                they remove are never fetched — so this group sits with the
                other fetch-narrowing controls above the Search divider. -->
@@ -758,39 +758,6 @@
               id="sales-filters-badge"
               hidden
             ></span></summary>
-
-            <!-- Sale price range. The whole transaction's consideration,
-                 so a multi-parcel sale is tested once as one deal. -->
-            <div class="sales-range-row">
-              <span class="sales-range-label">Sale price:</span>
-              <input
-                type="number" min="0" step="1000"
-                id="sales-price-low" class="sales-range-input"
-                placeholder="Min" aria-label="Minimum sale price"
-                title="Searches the sales database by total sale price. Set it before Search and only the parcels of sales inside the range are looked up, which is faster. A multi-parcel sale is tested on its whole price. $0 / $1 nominal transfers are left out while either box is filled. Changing it afterwards updates the table right away. It also filters an imported CSV. Empty = no lower limit."
-              />
-              <span class="sales-range-sep" aria-hidden="true">–</span>
-              <input
-                type="number" min="0" step="1000"
-                id="sales-price-high" class="sales-range-input"
-                placeholder="Max" aria-label="Maximum sale price"
-                title="Searches the sales database by total sale price. Set it before Search and only the parcels of sales inside the range are looked up, which is faster. A multi-parcel sale is tested on its whole price. $0 / $1 nominal transfers are left out while either box is filled. Changing it afterwards updates the table right away. It also filters an imported CSV. Empty = no upper limit."
-              />
-            </div>
-            <!-- One price instead of a range: fills Min and Max above, which
-                 stay the source of truth (lib/pricePick.js, 2026-12-22). -->
-            <div class="sales-range-row sales-price-around" role="group" aria-label="Search around one sale price">
-              <span class="sales-range-label">or Around:</span>
-              <input
-                type="text" inputmode="decimal" autocomplete="off"
-                id="sales-price-around" class="sales-range-input"
-                placeholder="$ price" aria-label="One sale price"
-                title="Type one sale price, then pick how close a match you want. It fills Min and Max above."
-              />
-              <button type="button" class="date-preset-btn" data-price-pct="0" aria-pressed="false" title="Only sales at exactly this price">Exact</button>
-              <button type="button" class="date-preset-btn" data-price-pct="5" aria-pressed="false" title="Sales from 5% below to 5% above this price">±5%</button>
-              <button type="button" class="date-preset-btn" data-price-pct="10" aria-pressed="false" title="Sales from 10% below to 10% above this price">±10%</button>
-            </div>
 
             <!-- Lot size range, in square feet. Compares against the
                  SALE's total land (the sum across a multi-parcel sale),
@@ -1018,6 +985,41 @@
             <input type="date" id="sales-date-from" class="sales-date-input" aria-label="Sale date from" />
             <span class="sales-date-sep" aria-hidden="true">–</span>
             <input type="date" id="sales-date-to" class="sales-date-input" aria-label="Sale date to" />
+          </div>
+
+          <!-- Sale price range. The whole transaction's consideration,
+               so a multi-parcel sale is tested once as one deal. Beside the
+               dates, not in Additional Filters (Jason, 2026-12-22): both limit
+               what Search fetches. -->
+          <div class="sales-range-row">
+            <span class="sales-range-label">Sale price:</span>
+            <input
+              type="number" min="0" step="1000"
+              id="sales-price-low" class="sales-range-input"
+              placeholder="Min" aria-label="Minimum sale price"
+              title="Searches the sales database by total sale price. Set it before Search and only the parcels of sales inside the range are looked up, which is faster. A multi-parcel sale is tested on its whole price. $0 / $1 nominal transfers are left out while either box is filled. Changing it afterwards updates the table right away. It also filters an imported CSV. Empty = no lower limit."
+            />
+            <span class="sales-range-sep" aria-hidden="true">–</span>
+            <input
+              type="number" min="0" step="1000"
+              id="sales-price-high" class="sales-range-input"
+              placeholder="Max" aria-label="Maximum sale price"
+              title="Searches the sales database by total sale price. Set it before Search and only the parcels of sales inside the range are looked up, which is faster. A multi-parcel sale is tested on its whole price. $0 / $1 nominal transfers are left out while either box is filled. Changing it afterwards updates the table right away. It also filters an imported CSV. Empty = no upper limit."
+            />
+          </div>
+          <!-- One price instead of a range: fills Min and Max above, which
+               stay the source of truth (lib/pricePick.js, 2026-12-22). -->
+          <div class="sales-range-row sales-price-around" role="group" aria-label="Search around one sale price">
+            <span class="sales-range-label">or Around:</span>
+            <input
+              type="text" inputmode="decimal" autocomplete="off"
+              id="sales-price-around" class="sales-range-input"
+              placeholder="$ price" aria-label="One sale price"
+              title="Type one sale price, then pick how close a match you want. It fills Min and Max above."
+            />
+            <button type="button" class="date-preset-btn" data-price-pct="0" aria-pressed="false" title="Only sales at exactly this price">Exact</button>
+            <button type="button" class="date-preset-btn" data-price-pct="5" aria-pressed="false" title="Sales from 5% below to 5% above this price">±5%</button>
+            <button type="button" class="date-preset-btn" data-price-pct="10" aria-pressed="false" title="Sales from 10% below to 10% above this price">±10%</button>
           </div>
 
           <!-- Vacant / improved, from the assessor's own Property Use Code.
