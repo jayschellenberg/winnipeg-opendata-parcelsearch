@@ -76,6 +76,42 @@ export function creditLine(years, outlined) {
 }
 
 /** "aerials-2005-2026-2026-12-22.png", after the packs' file stem. */
-export function compareFileName(stem, years, stamp, ext) {
-  return `${stem}aerials-${years[0]}-${years[years.length - 1]}-${stamp}.${ext}`;
+export function compareFileName(stem, years, stamp, ext, kind = 'aerials') {
+  return `${stem}${kind}-${years[0]}-${years[years.length - 1]}-${stamp}.${ext}`;
+}
+
+// ---------- Swipe Two Years (aerialSwipeDialog.js) ----------
+
+export const SWIPE_YEARS_KEY = 'wpg-swipe-years';
+
+/** The remembered pair, else the oldest year on the left, newest right. */
+export function parseSwipeYears(text, all) {
+  try {
+    const { left, right } = JSON.parse(text);
+    if (left !== right && all.includes(left) && all.includes(right)) return { left, right };
+  } catch { /* nothing saved, or unreadable */ }
+  return { left: Math.min(...all), right: Math.max(...all) };
+}
+
+/** `side` set to `year`; choosing the other side's year swaps the two. */
+export function pickSwipeYear(years, side, year) {
+  const other = side === 'left' ? 'right' : 'left';
+  return { [side]: year, [other]: years[other] === year ? years[side] : years[other] };
+}
+
+export function clampSplit(v) {
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
+}
+
+/** Where the divider falls in the image: `split` is a share of the on-screen
+ *  width, and the image is the middle `cropW` of that, drawn `imageW` wide. */
+export function splitInImage(split, screenW, cropW, imageW) {
+  const x = (split * screenW - (screenW - cropW) / 2) / cropW * imageW;
+  return Math.round(Math.min(imageW, Math.max(0, x)));
+}
+
+/** One picture the size of the other report maps, over the credit strip. */
+export function swipeImageLayout() {
+  const height = 1050;
+  return { width: IMAGE_W, height, footerH: FOOTER, panel: { x: 0, y: 0, w: IMAGE_W, h: height - FOOTER } };
 }

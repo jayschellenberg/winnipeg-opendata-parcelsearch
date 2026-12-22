@@ -7278,3 +7278,61 @@ body:not(.phone) .controls .field .info-icon {
   pointer-events: none;
 }
 .aerial-compare-dot[hidden] { display: none; }
+
+/* Swipe Two Years (aerialSwipeDialog.js): --split is the divider's place. */
+.aerial-swipe-years { display: flex; gap: 16px; margin-bottom: 8px; font-size: 13px; }
+.aerial-swipe-years label { display: inline-flex; align-items: center; gap: 6px; }
+.aerial-swipe-years select {
+  width: auto;
+  padding: 4px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+}
+.aerial-swipe-frame { --split: 50%; position: relative; overflow: hidden; background: #cbd2da; user-select: none; }
+.aerial-swipe-frame.is-busy { pointer-events: none; }
+.aerial-swipe-layer { position: absolute; inset: 0; }
+.aerial-swipe-layer.is-right { clip-path: inset(0 0 0 var(--split)); }
+.aerial-compare-badge.is-right { left: auto; right: 6px; }
+.aerial-swipe-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 44px;
+  margin-left: -22px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.aerial-swipe-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 20px;
+  width: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.aerial-swipe-knob {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  color: #334155;
+  font-size: 13px;
+}
+.aerial-swipe-divider:focus-visible { outline: none; }
+.aerial-swipe-divider:focus-visible .aerial-swipe-knob { outline: 3px solid var(--color-accent-500, #2563eb); }
+/* Compare Aerial Years does not fit half the row; share it by label length. */
+.sidebar .capture-row #aerial-compare-btn,
+.sidebar .capture-row #aerial-swipe-btn { flex: 1 1 auto; width: auto; }

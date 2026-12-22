@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   spreadYears, parseSavedYears, toggleYear, gridShape, imageLayout, fitBox, creditLine, compareFileName,
+  parseSwipeYears, pickSwipeYear, clampSplit, splitInImage, swipeImageLayout,
 } from '../src/lib/aerialCompare.js';
 
 const ALL = [2026, 2024, 2021, 2018, 2016, 2014, 2012, 2009, 2005];
@@ -51,17 +52,40 @@ assert.match(creditLine([2005, 2026], true), /© City of Winnipeg \(2005, 2026\)
 assert.doesNotMatch(creditLine([2005, 2026], false), /outline/);
 assert.equal(compareFileName('wpg-123-', [2005, 2026], '2026-12-22', 'png'), 'wpg-123-aerials-2005-2026-2026-12-22.png');
 
+// Swipe Two Years.
+assert.deepEqual(parseSwipeYears(null, ALL), { left: 2005, right: 2026 });
+assert.deepEqual(parseSwipeYears('{"left":2021,"right":2012}', ALL), { left: 2021, right: 2012 });
+assert.deepEqual(parseSwipeYears('{"left":2021,"right":2021}', ALL), { left: 2005, right: 2026 });
+assert.deepEqual(parseSwipeYears('{"left":1999,"right":2021}', ALL), { left: 2005, right: 2026 });
+assert.deepEqual(pickSwipeYear({ left: 2005, right: 2026 }, 'left', 2014), { left: 2014, right: 2026 });
+assert.deepEqual(pickSwipeYear({ left: 2005, right: 2026 }, 'left', 2026), { left: 2026, right: 2005 }, 'same year swaps');
+assert.deepEqual([-1, 0.3, 2, NaN].map(clampSplit), [0, 0.3, 1, 0.5]);
+assert.equal(splitInImage(0.5, 800, 800, 1950), 975);
+assert.equal(splitInImage(0.5, 800, 400, 1950), 975, 'the middle stays the middle when cropped');
+assert.equal(splitInImage(0.1, 800, 400, 1950), 0, 'left of the crop: all right-hand year');
+assert.equal(splitInImage(1, 800, 800, 1950), 1950);
+const sw = swipeImageLayout();
+assert.deepEqual([sw.width, sw.height, sw.panel.h + sw.footerH], [1950, 1050, 1050]);
+assert.equal(compareFileName('wpg-', [2005, 2026], '2026-12-22', 'jpg', 'swipe'), 'wpg-swipe-2005-2026-2026-12-22.jpg');
+
 // The wires.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, '..', p), 'utf8');
 const html = read('index.html');
-const dialog = read('src/aerialCompareDialog.js');
-const ids = new Set([...dialog.matchAll(/\$\('(aerial-compare-[a-z]+)'\)/g)].map((m) => m[1]));
-for (const x of ['copy', 'png', 'jpg']) ids.add(`aerial-compare-${x}`);
-assert.ok(ids.size >= 10, `expected the dialog's ids, found ${ids.size}`);
-for (const id of ids) assert.ok(html.includes(`id="${id}"`), `index.html has no #${id}`);
-assert.match(read('src/main.js'), /wireAerialCompare\(\{/);
+const main = read('src/main.js');
+for (const [prefix, file, wire] of [
+  ['aerial-compare', 'src/aerialCompareDialog.js', 'wireAerialCompare'],
+  ['aerial-swipe', 'src/aerialSwipeDialog.js', 'wireAerialSwipe'],
+]) {
+  const src = read(file);
+  const ids = new Set([...src.matchAll(/\$\('([a-z-]+)'\)/g)].map((m) => m[1]));
+  for (const x of ['copy', 'png', 'jpg', 'status']) ids.add(`${prefix}-${x}`);
+  for (const m of src.matchAll(/\$\(`([a-z-]+)\$\{(?:side|s)\}`\)/g)) for (const s of ['left', 'right']) ids.add(m[1] + s);
+  assert.ok(ids.size >= 10, `expected the ids of ${file}, found ${ids.size}`);
+  for (const id of ids) assert.ok(html.includes(`id="${id}"`), `index.html has no #${id}`);
+  assert.ok(main.includes(`${wire}(aerialYearsOptions)`), `main.js does not call ${wire}`);
+}
 // Present-day Esri imagery under an old year's label would mislead.
-assert.doesNotMatch(dialog, /esri-imagery|arcgisonline/);
+assert.doesNotMatch(read('src/aerialPanel.js'), /esri-imagery|arcgisonline/);
 
 console.log('aerialCompare.test.js: all assertions passed');

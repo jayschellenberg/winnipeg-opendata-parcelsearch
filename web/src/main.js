@@ -253,6 +253,7 @@ import {
   surfaceWarning, heldForSubject, obliqueFileBase, obliqueListingNote, OBLIQUE_CREDIT,
 } from './lib/obliqueCapture.js';
 import { wireAerialCompare } from './aerialCompareDialog.js';
+import { wireAerialSwipe } from './aerialSwipeDialog.js';
 // The commit + build time after the title, to tell which build Vercel serves.
 showBuildStamp();
 
@@ -1505,7 +1506,7 @@ if ($addendaPackBtn) {
 wireCapturePanel();
 wireParcelPack();
 wireObliqueCapture();
-wireAerialCompare({
+const aerialYearsOptions = {
   // The Addenda Pack's subject, so the site is the same one everywhere.
   // Framed on its main cluster; every subject parcel is outlined.
   getSite: () => {
@@ -1520,7 +1521,9 @@ wireAerialCompare({
     return packFileStem(s?.specific ? (s.all || s.feats) : []);
   },
   saveBlob: downloadLocationBlob,
-});
+};
+wireAerialCompare(aerialYearsOptions);
+wireAerialSwipe(aerialYearsOptions);
 wirePackReview();
 if ($locationMapModal) {
   for (const el of $locationMapModal.querySelectorAll('[data-close]')) {

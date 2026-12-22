@@ -1672,7 +1672,7 @@
         </div>
         <!-- The foot of the sidebar (Jason, 2026-11-27, reordered 2026-12-22):
              the 45° Air Photo, then the Addenda Pack that carries its captures;
-             Compare Aerial Years full width; then the packs beside Export CSV. -->
+             Compare Aerial Years beside Swipe Two Years; then the packs beside Export CSV. -->
         <div class="capture-row pack-row">
           <!-- Eagleview 45° air photo (2026-11-27): opens the City's oblique
                viewer on the subject and takes one frame of it through the
@@ -1685,6 +1685,8 @@
              aerialCompareDialog.js, lib/aerialCompare.js. -->
         <div class="capture-row">
           <button id="aerial-compare-btn" type="button" class="generate-map-btn generate-map-btn-pack" title="See the same site in several City aerial years side by side, 2005 to 2026. The panels pan and zoom together. Copy or download them as one image for a report. Uses the searched property (or the clicked result row), else the current map view.">🕰️ Compare Aerial Years</button>
+          <!-- aerialSwipeDialog.js -->
+          <button id="aerial-swipe-btn" type="button" class="generate-map-btn generate-map-btn-pack" title="Lay two City aerial years over each other and drag the divider to wipe from one to the other. Copy or download the view as one image for a report. Uses the searched property (or the clicked result row), else the current map view.">↔️ Swipe Two Years</button>
         </div>
         <div class="capture-row pack-row export-row">
           <!-- Parcel Pack (Manitoba port, 2026-11-25): three close-up maps per
@@ -2133,6 +2135,41 @@
           <button type="button" id="aerial-compare-jpg" class="sales-modal-btn" title="A fraction of the PNG's file size, with no visible loss">Download JPG (smaller)</button>
         </div>
         <p class="map-capture-tip">Aerial imagery © City of Winnipeg. Grey means the City has no photo of that ground for that year. The outline is today's parcel boundary. 2005 and 2009 are 20 cm photos, softer up close.</p>
+      </div>
+    </dialog>
+
+    <!-- Swipe Two Years: two aerial years under one draggable divider.
+         aerialSwipeDialog.js. -->
+    <dialog id="aerial-swipe-modal" class="sales-modal aerial-compare-modal" aria-labelledby="aerial-swipe-title">
+      <div class="sales-modal-inner aerial-compare-inner">
+        <header class="sales-modal-header">
+          <h2 class="sales-modal-title" id="aerial-swipe-title">Swipe Two Years <span class="map-capture-size" id="aerial-swipe-label"></span></h2>
+          <button type="button" class="sales-modal-close" data-close aria-label="Close">×</button>
+        </header>
+        <div class="aerial-swipe-years">
+          <label>Left <select id="aerial-swipe-left"></select></label>
+          <label>Right <select id="aerial-swipe-right"></select></label>
+        </div>
+        <div class="aerial-compare-stage">
+          <div class="aerial-swipe-frame" id="aerial-swipe-frame">
+            <div class="aerial-swipe-layer"><div class="aerial-compare-map" id="aerial-swipe-map-left"></div></div>
+            <div class="aerial-swipe-layer is-right"><div class="aerial-compare-map" id="aerial-swipe-map-right"></div></div>
+            <span class="aerial-compare-badge" id="aerial-swipe-badge-left"></span>
+            <span class="aerial-compare-badge is-right" id="aerial-swipe-badge-right"></span>
+            <div class="aerial-swipe-divider" id="aerial-swipe-divider" role="slider" tabindex="0" aria-label="Divider between the two years" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span class="aerial-swipe-knob" aria-hidden="true">◂ ▸</span></div>
+          </div>
+        </div>
+        <div class="map-capture-actions">
+          <button type="button" id="aerial-swipe-site" class="sales-modal-btn" title="Frame the searched property again">Go to site</button>
+          <button type="button" id="aerial-swipe-view" class="sales-modal-btn" title="Show the area the main map is on">Use map view</button>
+          <label class="map-capture-legend" title="Today's parcel boundary, drawn on both years"><input type="checkbox" id="aerial-swipe-outline" checked> Outline the site</label>
+          <span class="oblique-status" id="aerial-swipe-status" role="status" aria-live="polite"></span>
+          <span class="map-capture-spacer"></span>
+          <button type="button" id="aerial-swipe-copy" class="sales-modal-btn primary">Copy image</button>
+          <button type="button" id="aerial-swipe-png" class="sales-modal-btn">Download PNG</button>
+          <button type="button" id="aerial-swipe-jpg" class="sales-modal-btn" title="A fraction of the PNG's file size, with no visible loss">Download JPG (smaller)</button>
+        </div>
+        <p class="map-capture-tip">Drag the divider, or use the arrow keys. The image is saved with the divider where you leave it. Aerial imagery © City of Winnipeg. Grey means the City has no photo of that ground for that year. The outline is today's parcel boundary.</p>
       </div>
     </dialog>
 
