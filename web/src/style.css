@@ -4882,6 +4882,16 @@ button.topbar-link {
   background: #fff;
   border-color: var(--ui-line-strong);
 }
+.sales-price-around { gap: 4px; margin-top: 4px; }
+.sales-price-around .sales-range-label { font-weight: 500; min-width: 0; }
+.controls .sales-price-around .sales-range-input { padding: 6px 5px; }
+.controls .sales-price-around button.date-preset-btn { padding: 3px 5px; }
+.controls .sales-price-around button.date-preset-btn.active,
+.controls .sales-price-around button.date-preset-btn.active:hover:not(:disabled) {
+  color: #fff;
+  background: var(--ui-brand);
+  border-color: var(--ui-brand);
+}
 .controls button.date-preset-clear {
   padding: 3px 7px;
 }

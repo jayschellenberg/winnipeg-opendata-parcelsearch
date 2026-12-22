@@ -36,7 +36,7 @@ const fmtStamp = (ms) => {
     : '';
 };
 
-export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
+export function initSalesDbPanel({ onLoad, setStatus, getDateWindow, getPriceWindow } = {}) {
   const $panel = document.getElementById('sales-db');
   if (!$panel || !salesDbAvailable()) return { refresh: () => {} };
 
@@ -60,6 +60,14 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
   const $coverage = document.getElementById('sales-db-coverage');
   const $update = document.getElementById('sales-db-update');
   const $daterangeHint = document.getElementById('sales-db-daterange-hint');
+
+  /** Is a date range or a sale price set? Either one trims the parcels
+   *  Search has to fetch, so either silences the whole-archive warning. */
+  const hasLimit = () => {
+    const { from, to } = getDateWindow?.() || {};
+    const { min, max } = getPriceWindow?.() || {};
+    return [from, to, min, max].some((v) => String(v ?? '').trim() !== '');
+  };
   const $coverageModal = document.getElementById('sales-db-coverage-modal');
   const $coverageClose = document.getElementById('sales-db-coverage-close');
   const $coverageSummary = document.getElementById('sales-db-coverage-summary');
@@ -180,8 +188,7 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
         : '';
     }
     if (connected && $daterangeHint) {
-      const win = getDateWindow?.() || {};
-      $daterangeHint.hidden = !!(win.from || win.to);
+      $daterangeHint.hidden = hasLimit();
     }
     // Collapsed by default, connected or not. This is setup, and the one
     // fact worth seeing every session is already on the summary line
@@ -245,13 +252,12 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
 
   // --- Search --------------------------------------------------------------
   $load?.addEventListener('click', async () => {
-    const win = getDateWindow?.() || {};
-    if (!win.from && !win.to) {
+    if (!hasLimit()) {
       // The whole archive means a live-parcel fetch for every roll in it.
-      // A date range set below trims that BEFORE the network (the sales
+      // A date or price range set below trims that BEFORE the network (the sales
       // pre-join filters), so nudge once rather than silently grind.
       const go = window.confirm(
-        'No Sale date range is set, so the whole archive will load and '
+        'No sale date range or sale price is set, so the whole archive will load and '
         + 'every sale’s parcel will be fetched. Load it all?'
       );
       if (!go) return;
@@ -343,14 +349,13 @@ export function initSalesDbPanel({ onLoad, setStatus, getDateWindow } = {}) {
   });
   $coverageClose?.addEventListener('click', () => $coverageModal?.close());
 
-  // --- The date-range hint tracks the pickers ------------------------------
-  for (const id of ['sales-date-from', 'sales-date-to']) {
-    document.getElementById(id)?.addEventListener('change', () => {
-      if ($daterangeHint && !$ready?.hidden) {
-        const win = getDateWindow?.() || {};
-        $daterangeHint.hidden = !!(win.from || win.to);
-      }
-    });
+  // --- The date-range hint tracks the date pickers and the price boxes -----
+  for (const id of ['sales-date-from', 'sales-date-to', 'sales-price-low', 'sales-price-high']) {
+    for (const evt of ['input', 'change']) {
+      document.getElementById(id)?.addEventListener(evt, () => {
+        if ($daterangeHint && !$ready?.hidden) $daterangeHint.hidden = hasLimit();
+      });
+    }
   }
 
   // --- Init: render, then quietly check the folder for newer files ---------

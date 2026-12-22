@@ -52,6 +52,7 @@ import { initSidebarTabs, setActiveTab, onTabChange, getActiveTab } from './lib/
 // Phone mode: map-first shell + bottom sheet below 768px.
 import { initPhoneMode, ensureSheetVisible, isPhone, revealResultCard, setSheetState } from './lib/phoneMode.js';
 import { presetRange } from './lib/datePresets.js';
+import { initPricePick } from './lib/pricePick.js';
 import { readMapLegends, layoutMapLegends, paintMapLegends } from './lib/mapLegend.js';
 import {
   buildPermitIndex, findNearestPermit, demoVerdict, describeDemoPermit,
@@ -1870,6 +1871,18 @@ initSalesDbPanel({
     from: document.getElementById('sales-date-from')?.value || '',
     to: document.getElementById('sales-date-to')?.value || '',
   }),
+  getPriceWindow: () => ({
+    min: document.getElementById('sales-price-low')?.value || '',
+    max: document.getElementById('sales-price-high')?.value || '',
+  }),
+});
+
+// One sale price -> Min / Max. lib/pricePick.js.
+const syncPricePick = initPricePick({
+  price: document.getElementById('sales-price-around'),
+  low: document.getElementById('sales-price-low'),
+  high: document.getElementById('sales-price-high'),
+  buttons: document.querySelectorAll('[data-price-pct]'),
 });
 
 // Wire the parcel-summary close button. The card is populated on
@@ -8568,7 +8581,7 @@ function wireSalesTab() {
       el.classList.add('just-set');
     }
   };
-  for (const btn of document.querySelectorAll('.date-preset-btn')) {
+  for (const btn of document.querySelectorAll('.date-presets .date-preset-btn')) {
     btn.addEventListener('click', () => {
       if (!$dateFrom || !$dateTo) return;
       if (btn.dataset.clear === '1') {
@@ -9031,6 +9044,7 @@ function applyCriteria(parsed) {
   // since nothing dispatched a change.
   pillPainters.nominal?.();
   pillPainters.farflung?.();
+  syncPricePick();
   renderSalesFiltersBadge();
   queueUrlWrite();
   return stale;
