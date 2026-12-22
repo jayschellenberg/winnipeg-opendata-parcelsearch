@@ -1185,6 +1185,14 @@ body {
    colours (pale pink wash, mauve outline, darkened a step), dashed like
    the other policy boundaries. Same lock-step-by-hand caveat and the same
    plain `swatch` class for the PNG export. */
+/* A blank the width of a legend swatch, so a source row lines up under
+   the row above it. Not a .swatch: lib/mapLegend.js would read a colour. */
+.legend-swatch-gap {
+  display: inline-block;
+  width: 16px;
+  flex: none;
+}
+
 .transit-walkshed-swatch {
   background: rgba(226, 160, 246, 0.18);
   border: 2px dashed #8a3fa8;
