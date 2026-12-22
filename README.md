@@ -1,6 +1,6 @@
 # Winnipeg Parcel Search
 
-Status: Active | Next: try Compare Aerial Years and Swipe Two Years on a real job (sidebar, under Addenda Pack: the site in 2 to 9 aerial years side by side, linked pan and zoom, one image out); Copy image into Word confirmed by Jason 2026-12-22; Swipe lays two years under one draggable divider; on Sales Analysis, type one price in "or Around" under Sale date (moved out of Additional Filters 2026-12-22), pick ±5% and Search, and check no whole-archive warning appears and the sales look right (same as Manitoba, 2026-12-22); build an Addenda Pack on a real job and check the new transit map and the reworded walkshed legend (8th map: routes numbered along the lines, stops, walkshed shading, no route legend; about 1.6 km across, 2026-12-21, deployed); reconnect the SABRE folder on Sales to load the 2018-2019 regular exports (folder renamed to date-range names like 20180101-20180131.csv, 2026-12-21); then on Sales, check 330 Numeracy (instrument 5736684) now shows 9,021 land sf, not 5,772, and its $/Lot SF drops to match (a roll's different land figures on one sale are now summed: 6 subdivision-lot sales, 2026-12-18); open Sales history on a multi-parcel sale (e.g. roll 09010478010, instrument 5379701, 53 Jette) and check Roll lists every parcel with the looked-up one in bold, and Land sf / Bldg sf are totals over the deal ("(1 of 3)" when only some parcels carry the figure; 2026-12-18); reconnect the SABRE folder (restamped 2026-12-18) and open Sales history on 749 Henry Ave (roll 13096117300): its pre-2020 N1-only sales should show the address and land sf, and the Instrument column a dash instead of N1-2791; check the new Sworn column shows red where it differs from Price, and that the table has no horizontal scroll bar; open Sales history and check each Roll is a link that opens that roll on the City assessment site (2026-12-18); check the shorter buttons (30px, as in the Manitoba app) read well across the sidebar, and that nothing needs Save job / Open job (hidden 2026-12-17, code kept); after a few weeks of visits, read the traffic in Vercel Web Analytics (turned on 2026-12-17, script tag in web/index.html) to size an Amplify Montreal move; on Sales, use the new Area row (◯ Radius, ▭ Rectangle, ⬠ Polygon) to draw an area, press Search and check the count line reads "(area filter)" with only the sales inside; the Sales history box now reads "roll # or address" with a 🔍 Search button (2026-12-17, deployed); click a parcel in the Kept parcels tray and check the map moves to it, outlines it in solid dark magenta and opens a popup with its address, roll and (with a ◎ subject tagged) its distance from the subject (named by address), which a map click closes (2026-12-15, deployed); tag a kept parcel as the subject with ◎ and check the distances (tray and the new Property Search Dist (km) column after Show all), the red subject on the map and the Sales Analysis subject roll following it (2026-12-14, needs a deploy); keep two parcels, press Clear and check the new "Clear what?" choice (search only, or search and kept parcels; 2026-12-14, needs a deploy); the site now lives at https://wpg.jksmaps.com (R2 bucket at wpgmaps.jksmaps.com; the vercel.app address still works, 2026-12-12); open Sales history on a property with an N1 match and check the new N1 ID column: each ID opens that record in Report Writer in a new tab (2026-12-11; needs a deploy); download an Addenda Pack and a Capture Map on a multi-roll job and check the file names (up to two rolls, then et-al: wpg-<roll>_<roll>-et-al-addenda-<date>.zip, wpg-<roll>_<roll>-et-al-map-<date>.png, 2026-12-10); try Kept parcels on a real job (also Keep from a sale popup in Sales Analysis: the tray now sits above Map Layers, outside the tabs, and Show all switches to Property Search, 2026-12-08; 📌 Keep beside Search or in a map popup, magenta only on kept parcels outside the current search, Show all maps the set in the regular shading; this visit only, 2026-12-08); search a sold commercial roll in Property Search and check Living Area fills from the SABRE archive (marked †, tooltip gives the sale date; 2026-12-08); build an Addenda Pack and check the new Save as JPG (under 1 MB, default) / PNG choice in the review window (2026-12-07); try Planning > CentrePort (Winnipeg part in teal plus the Rosser Inland Port SPA in violet, 2026-12-07) on a real job; glance at the reordered Tools menu (Housing/Data Portal, Winnipeg Permits, Postal Code Lookup, Route Optimizer, 2026-12-04); check the Addenda Pack neighbourhood map (whole cluster in the wide frame, greyed outside it, pins when the subject is too small to see) and the thicker red zoning perimeter on a real job; try the street-type typeahead (Victoria Avenue vs Crescent: one row per type, typed "Ave" narrows the search), the compact 30px search boxes and the one-line Hover / Number / Pins row (Hover off by default) and the New development section (one Within dropdown for New Plans, New Condos and Redevelopment Permits) and the permits' new Focus (all / residential / commercial + multi / commercial only) and Area (cluster + 1 km / 1 km / 2 km / cluster) dropdowns on a commercial and a mature-area job on a real job; check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom, the new Tools and Data top-bar menus) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-22
+Status: Active | Next: try Compare Aerial Years (2 to 9 years side by side) and Swipe Two Years (one draggable divider) on a real job (sidebar, under Addenda Pack; Copy image into Word confirmed 2026-12-22); on Sales Analysis, type one price in "or Around" under Sale date (moved out of Additional Filters 2026-12-22), pick ±5% and Search, and check no whole-archive warning appears and the sales look right (same as Manitoba, 2026-12-22); build an Addenda Pack on a real job and check the new transit map and the reworded walkshed legend (8th map: routes numbered along the lines, stops, walkshed shading, no route legend; about 1.6 km across, 2026-12-21, deployed); reconnect the SABRE folder on Sales to load the 2018-2019 regular exports (folder renamed to date-range names like 20180101-20180131.csv, 2026-12-21); then on Sales, check 330 Numeracy (instrument 5736684) now shows 9,021 land sf, not 5,772, and its $/Lot SF drops to match (a roll's different land figures on one sale are now summed: 6 subdivision-lot sales, 2026-12-18); open Sales history on a multi-parcel sale (e.g. roll 09010478010, instrument 5379701, 53 Jette) and check Roll lists every parcel with the looked-up one in bold, and Land sf / Bldg sf are totals over the deal ("(1 of 3)" when only some parcels carry the figure; 2026-12-18); reconnect the SABRE folder (restamped 2026-12-18) and open Sales history on 749 Henry Ave (roll 13096117300): its pre-2020 N1-only sales should show the address and land sf, and the Instrument column a dash instead of N1-2791; check the new Sworn column shows red where it differs from Price, and that the table has no horizontal scroll bar; open Sales history and check each Roll is a link that opens that roll on the City assessment site (2026-12-18); check the shorter buttons (30px, as in the Manitoba app) read well across the sidebar, and that nothing needs Save job / Open job (hidden 2026-12-17, code kept); after a few weeks of visits, read the traffic in Vercel Web Analytics (turned on 2026-12-17, script tag in web/index.html) to size an Amplify Montreal move; on Sales, use the new Area row (◯ Radius, ▭ Rectangle, ⬠ Polygon) to draw an area, press Search and check the count line reads "(area filter)" with only the sales inside; the Sales history box now reads "roll # or address" with a 🔍 Search button (2026-12-17, deployed); click a parcel in the Kept parcels tray and check the map moves to it, outlines it in solid dark magenta and opens a popup with its address, roll and (with a ◎ subject tagged) its distance from the subject (named by address), which a map click closes (2026-12-15, deployed); tag a kept parcel as the subject with ◎ and check the distances (tray and the new Property Search Dist (km) column after Show all), the red subject on the map and the Sales Analysis subject roll following it (2026-12-14, needs a deploy); keep two parcels, press Clear and check the new "Clear what?" choice (search only, or search and kept parcels; 2026-12-14, needs a deploy); the site now lives at https://wpg.jksmaps.com (R2 bucket at wpgmaps.jksmaps.com; the vercel.app address still works, 2026-12-12); open Sales history on a property with an N1 match and check the new N1 ID column: each ID opens that record in Report Writer in a new tab (2026-12-11; needs a deploy); download an Addenda Pack and a Capture Map on a multi-roll job and check the file names (up to two rolls, then et-al: wpg-<roll>_<roll>-et-al-addenda-<date>.zip, wpg-<roll>_<roll>-et-al-map-<date>.png, 2026-12-10); try Kept parcels on a real job (also Keep from a sale popup in Sales Analysis: the tray now sits above Map Layers, outside the tabs, and Show all switches to Property Search, 2026-12-08; 📌 Keep beside Search or in a map popup, magenta only on kept parcels outside the current search, Show all maps the set in the regular shading; this visit only, 2026-12-08); search a sold commercial roll in Property Search and check Living Area fills from the SABRE archive (marked †, tooltip gives the sale date; 2026-12-08); build an Addenda Pack and check the new Save as JPG (under 1 MB, default) / PNG choice in the review window (2026-12-07); try Planning > CentrePort (Winnipeg part in teal plus the Rosser Inland Port SPA in violet, 2026-12-07) on a real job; glance at the reordered Tools menu (Housing/Data Portal, Winnipeg Permits, Postal Code Lookup, Route Optimizer, 2026-12-04); check the Addenda Pack neighbourhood map (whole cluster in the wide frame, greyed outside it, pins when the subject is too small to see) and the thicker red zoning perimeter on a real job; try the street-type typeahead (Victoria Avenue vs Crescent: one row per type, typed "Ave" narrows the search), the compact 30px search boxes and the one-line Hover / Number / Pins row (Hover off by default) and the New development section (one Within dropdown for New Plans, New Condos and Redevelopment Permits) and the permits' new Focus (all / residential / commercial + multi / commercial only) and Area (cluster + 1 km / 1 km / 2 km / cluster) dropdowns on a commercial and a mature-area job on a real job; check the 2026-12-03 design fixes on a real job (Sales tab scoping, one status banner, zoom, the new Tools and Data top-bar menus) and the relabelled cluster map in an Addenda Pack; after the 2027-01-01 capture is published, retire 2026-12-01 (steps in the scheduled_download reminder); try Property Search with Historical on (as-of answers), the second-pass Manitoba ports and the New Condos layer on a real job | Blocked: none | Updated: 2026-12-22
 
 A free, client-only parcel-research tool for City of Winnipeg properties, built
 for commercial-appraisal workflows.
@@ -86,7 +86,7 @@ Deploys are automatic: every push to `main` rebuilds on Vercel
 | `web/test/` | Unit tests, run by `npm test` |
 | `web/scripts/` | Builders for the committed static overlays (transit GTFS, neighbourhoods, legacy Property Map layers, infill areas, new survey plans) |
 | `web/public/` | Static GeoJSON overlays. `parcels.pmtiles` (citywide parcel polygons z8–z18, address labels, and derived dwelling-unit totals; ~100 MB) is not in git — deploys fetch it from the `parcels-pmtiles` GitHub release (see vercel.json); keep a local copy for dev. Rebuilt and republished automatically every month (see [Data freshness](#data-freshness)). |
-| `r/` | Offline R/PowerShell pipeline: scheduled Open Data downloads, provenance-stamped snapshot archive, historical shard + lineage builders, citywide-parcels, per-snapshot historical, and aerial-ortho PMTiles builds, the DMIS zoning-amendment scrape |
+| `r/` | Offline R/PowerShell pipeline: scheduled Open Data downloads, provenance-stamped snapshot archive, historical shard + lineage builders, citywide-parcels, per-snapshot historical, and aerial-ortho PMTiles builds (see [City aerial photos](#city-aerial-photos)), the DMIS zoning-amendment scrape |
 | `tools/` | Standalone command-line tools, outside the web build. `address_aliases.py` — civic-address aliases for a property, Winnipeg or Manitoba (see [Address aliases](#address-aliases)). Python stdlib only, no dependencies. |
 | `extras/` | Early experiments kept for reference |
 
@@ -1140,6 +1140,88 @@ lies wholly inside it, about 400 m from the nearest edge.
 Zoning and All Assessment Parcels are off for this map; Transit, the walkshed,
 zoning and the parcel wash are all put back as they were afterwards. If the
 routes cannot load, the map is left out and README.txt in the ZIP says so.
+
+## City aerial photos
+
+Nine City of Winnipeg years are in the basemap menu, Compare Aerial Years and
+Swipe Two Years. The City publishes them as ECW downloads, not as a tile
+service, so each year is tiled once here and served from R2. All nine were
+rebuilt between 2026-12-16 and 2026-12-22.
+
+| Year | Closest zoom | Archive on R2 | Master on R2 |
+|---|---|---|---|
+| 2026 | z20 | 14.3 GB | 24.0 GB |
+| 2024 | z20 | 12.9 GB | 22.2 GB |
+| 2021 | z20 | 12.8 GB | 22.4 GB |
+| 2018 | z20 | 10.9 GB | 20.3 GB |
+| 2016 | z20 | 9.4 GB | 18.6 GB |
+| 2014 | z20 | 8.9 GB | 18.5 GB |
+| 2012 | z20 | 12.2 GB | 22.2 GB |
+| 2009 (20 cm) | z19 | 2.5 GB | 5.2 GB |
+| 2005 (20 cm) | z19 | 2.3 GB | 4.9 GB |
+
+- **Archive**: `wpg-ortho/wpg-ortho-<year>.pmtiles`, the public file the app
+  reads. WebP tiles, z12 up.
+- **Master**: the reprojected GeoTIFF, in the private bucket
+  `wpg-ortho-masters` with the photo's outline. A rebuild from it skips the
+  City download and the long reprojection.
+
+**At the city limits.** The City's files store everything outside the photo as
+white, which used to show as a white band over the Esri imagery beneath. The
+build now cuts each year to its photo's own outline and makes the rest
+transparent, so the main map runs on into Esri imagery. Tiles wholly outside
+are not in the archive at all; `lib/missingTiles.js` answers for those.
+
+### Adding a year
+
+Needs PowerShell 7, OSGeo4W GDAL with the ECW plugin, `rclone` with the `r2`
+and `r2-masters` remotes, and at least 90 GB free outside Dropbox. The full
+years took about 12 to 20 hours each, the 20 cm years 3 to 4.
+
+1. Build it. The queue finds the City's download, builds, uploads the tiles to
+   `staging/` and the master to the private bucket, and deletes each local
+   copy once R2 reports the same size:
+
+   ```powershell
+   pwsh -File r\build_ortho_queue.ps1 -Years 2028
+   ```
+
+   Progress is in `queue-summary.log` in the work folder (`-Root`, default
+   `D:\WpgOrtho`).
+2. Check the staged file: tile type `webp`, bounds over Winnipeg (about
+   -97.35 to -96.95, 49.7 to 50.0).
+
+   ```powershell
+   ..\tools\pmtiles.exe show https://wpgmaps.jksmaps.com/staging/wpg-ortho-2028.pmtiles
+   ```
+3. Make it live. This copies within R2 and **replaces** any archive already
+   there for that year. Confirm the two sizes match, then delete the staged
+   copy.
+
+   ```powershell
+   rclone copyto r2:wpg-ortho/staging/wpg-ortho-2028.pmtiles r2:wpg-ortho/wpg-ortho-2028.pmtiles --s3-no-check-bucket
+   ```
+4. Add the year to `ORTHO_YEARS` in `web/src/map.js`, newest first, and to
+   `ORTHO_MAX_ZOOM` if it stops at z19. The menu and both comparison views
+   read that list. Run `r\test_ortho.ps1`, then deploy.
+
+To rebuild from a master, download it to the year's work folder under its own
+name (`wpg-ortho-<year>-3857.tif`) and run `r\build_ortho_tiles.ps1 -Year
+<year> -WorkDir <folder>`, adding `-TargetResM 0.3` for 2005 and 2009. That
+script builds only; it uploads nothing.
+
+What the builds ran into:
+
+- 2021 and 2005 carry no coordinate system, and 2009 only a local one. The queue retries such a
+  year with `-SourceSrs EPSG:26914` (UTM 14N) by itself.
+- 2026 is a 96.5 GB zip. Its parts are pulled out of the remote file one at a
+  time, so the zip is never stored whole.
+- `data.winnipeg.ca` can be down (503 on 2026-12-19) while the photo store is
+  up. The builder keeps known links for the older years; otherwise pass `-Url`.
+- Tiling the whole city in one GDAL call stalled on 2009, so the builder works
+  in 40 x 40 tile blocks and `r/mbtiles_merge.py` joins them.
+- Upload in R2's Standard class. Infrequent Access bills a large minimum the
+  first time a file is touched in a billing cycle.
 
 ## Data freshness
 
