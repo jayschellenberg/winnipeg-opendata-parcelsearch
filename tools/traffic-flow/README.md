@@ -29,6 +29,15 @@ the PDF). Every label is listed beside its crop of the PDF; any with a problem
 or not tied to a line come first. Then turn on Traffic in the app and compare a
 few streets with the PDF.
 
+## Which street a number belongs to
+
+A number goes to the nearest parallel line whose thickness fits it, since the
+line's thickness is drawn from the volume. Until 2026-12-23 only distance
+counted, and Main Street's number by City Hall went to King Street, a line a
+fifth as thick; a few other spots had the same error. All years but 2012 were
+rebuilt. 2012's thicknesses are measured from filled shapes and too rough for
+the check, so it still goes by distance only.
+
 ## A new year
 
 1. Run it on the new PDF with the new `--year`.

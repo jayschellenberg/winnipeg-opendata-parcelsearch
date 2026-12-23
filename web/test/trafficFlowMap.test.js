@@ -127,4 +127,22 @@ for (const year of TRAFFIC_FLOW_YEARS) await test(`the shipped ${year} flow-map 
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+// Beside City Hall the City prints Main Street's count nearer to King Street.
+// It belongs to Main (tools/traffic-flow, fixed 2026-12-23).
+{
+  const { readFileSync: read } = await import('node:fs');
+  const segs = (year) => JSON.parse(read(new URL(`../public/traffic-flow-${year}.geojson`, import.meta.url), 'utf8')).features
+    .flatMap((f) => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates)
+      .flatMap((l) => l.slice(1).map((q, i) => ({ mid: [(l[i][0] + q[0]) / 2, (l[i][1] + q[1]) / 2], ...f.properties }))));
+  const at = (list, lon, lat) => list.map((s) => ({ ...s, d: Math.hypot((s.mid[0] - lon) * 0.644, s.mid[1] - lat) }))
+    .sort((a, b) => a.d - b.d)[0];
+  for (const [year, king, main] of [[2023, 9800, 52700], [2024, 10000, 57000]]) {
+    const list = segs(year);
+    const k = at(list, -97.13899, 49.90088);
+    const m = at(list, -97.13823, 49.89977);
+    assert.deepEqual([k.volume, k.exact], [king, 1], `${year}: King St by City Hall`);
+    assert.deepEqual([m.volume, m.exact], [main, 1], `${year}: Main St by City Hall`);
+  }
+}
+
 console.log('\nall passed');

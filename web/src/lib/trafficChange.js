@@ -90,8 +90,8 @@ export function classifyChange(rows) {
 /**
  * True when the newest printed count is far from this street's other years
  * (over 2.2 times apart and 4,000 vehicles). Either traffic really changed
- * or the City's number was read onto the wrong street: on the 2023 and 2024
- * maps King St by City Hall carries Main Street's figure (2026-12-23).
+ * (Arlington St, after its bridge closed in November 2023) or the City's
+ * number was read onto the wrong street.
  */
 export function newestCountIsOdd(history) {
   const newest = (history || []).find((r) => r.year === TRAFFIC_FLOW_YEAR && r.exact && r.volume > 0);

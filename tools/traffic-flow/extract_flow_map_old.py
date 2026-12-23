@@ -364,6 +364,9 @@ def main():
             # Measured widths (2012) are noisy, and its thick fills sit labels
             # further from the centreline: loosen both for that drawing style.
             opts = {'w_tol': 1.0, 'max_label_dist': 24.0} if kind.startswith('black') else {}
+            # Checking a number against line thickness needs exact widths, so 2012 goes without.
+            if not opts:
+                opts = {'rate': E.width_volumes(zl, zp), 'factor': 2 if a.year in (2015, 2018) else 1.4}
             for pi, li in E.assign(zl, zp, **opts).items():
                 owner[id(zp[pi])] = zl[li]
 

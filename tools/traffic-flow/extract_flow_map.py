@@ -380,11 +380,35 @@ def end_angle(pts, at_start):
     return math.atan2(b[1] - a[1], b[0] - a[0])
 
 
-def assign(labels, pieces, max_label_dist=16.0, max_turn=math.radians(40), w_tol=0.0):
+def width_volumes(labels, pieces, **opts):
+    """Stroke width -> typical printed volume, from a first pass that takes
+    the nearest line only. Wrong picks are few, so the medians hold."""
+    by_w = collections.defaultdict(list)
+    for pi, li in assign(labels, pieces, **opts).items():
+        by_w[pieces[pi]['w']].append(labels[li]['value'])
+    # volume per point of width: the stroke width IS the volume, so this is
+    # close to one number for the whole map
+    rate = sorted(v / w for w, vs in by_w.items() if w > 1 for v in vs)
+    return rate[len(rate) // 2] if rate else None
+
+
+def fits_width(value, w, rate, factor=1.4):
+    """Could a line this thick carry this volume? Within 1.4 times, or 3,000
+    vehicles. On the 2008, 2009 and 2019-2024 maps nearly every number is far
+    closer than that; 2015 and 2018 draw thin lines too thick and need 2."""
+    drawn = w * rate
+    return abs(value - drawn) <= 3000 or max(value, drawn) <= factor * max(min(value, drawn), 1)
+
+
+def assign(labels, pieces, max_label_dist=16.0, max_turn=math.radians(40), w_tol=0.0, rate=None, factor=1.4):
     """Seed each label on its nearest parallel piece, then spread each seed
     along connected pieces of the same stroke width that carry straight on
     (multi-source Dijkstra by drawn length, so a piece takes the nearest
-    label along its own street). Returns {piece index: label index}."""
+    label along its own street). Returns {piece index: label index}.
+
+    With `rate` (width_volumes), the nearest line whose thickness fits the
+    number wins over a nearer one that does not: beside City Hall, Main St's
+    57,000 is printed nearer to King St, a line a fifth as thick."""
     import heapq
     seeds = {}
     for li, l in enumerate(labels):
@@ -393,10 +417,11 @@ def assign(labels, pieces, max_label_dist=16.0, max_turn=math.radians(40), w_tol
             continue
         best = None
         for pi, p in enumerate(pieces):
+            misfit = rate is not None and not fits_width(l['value'], p['w'], rate, factor)
             for a, b in zip(p['pts'], p['pts'][1:]):
                 d, ang = seg_dist(l['x'], l['y'], a, b)
-                if d <= max_label_dist and angle_diff(ang, l['theta']) < 0.35 and (best is None or d < best[0]):
-                    best = (d, pi)
+                if d <= max_label_dist and angle_diff(ang, l['theta']) < 0.35 and (best is None or (misfit, d) < best[0]):
+                    best = ((misfit, d), pi)
         if best:
             l['piece'] = best[1]
             if best[1] not in seeds or best[0] < seeds[best[1]][0]:
@@ -559,7 +584,8 @@ def main():
     for zone in ('main', 'inset'):
         zl = [l for l in labels if l['zone'] == zone]
         zp = [p for p in pieces if p['zone'] == zone]
-        for pi, li in assign(zl, zp).items():
+        rate = width_volumes(zl, zp)
+        for pi, li in assign(zl, zp, rate=rate).items():
             owner[id(zp[pi])] = zl[li]
 
     # Stroke-width class -> median labelled value, for pieces no label reached.
