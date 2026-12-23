@@ -107,6 +107,10 @@ export function buildAgentsIndex({ history }, builtAt = new Date().toISOString()
         ['issue_date', 'permit_number', 'permit_group', 'permit_type', 'sub_type', 'work_type', 'status', 'dwelling_units_created', 'dwelling_units_lost', 'type_of_structure', 'applicant_business_name', 'final_date', 'address'], 'The site also reads the PP&D permit portal (since 2000) through a proxy; that portal is not open data.'),
       soda('gnxp-9hpt', 'Public notices (rezoning, subdivision)', 'roll_number',
         ['notice_id', 'notice_type', 'roll_number', 'address', 'description', 'plain_language', 'in_date', 'meeting_date', 'decision', 'report_plan_url', 'point'], ''),
+      soda('w842-cdeb', 'Development permits (November 2022 on)', 'street_number + street_name; permit_number',
+        ['issue_date', 'application_received_date', 'permit_number', 'permit_type', 'sub_type', 'work_type', 'category', 'subcategory', 'dwelling_units_created', 'dwelling_units_lost', 'street_number', 'street_name', 'neighbourhood_name', 'point'], 'Approval of use or siting, normally ahead of the building permit; do not add to it4w-cpf4 counts. Includes mobile signs and home occupations: filter on permit_type.'),
+      soda('ptpx-kgiu', 'Historical resources (heritage lists)', 'street_number + street_name; point',
+        ['sub_code', 'historical_name', 'street_number', 'street_name', 'construction_date', 'date_listed', 'grade', 'condition_1', 'condition_2', 'short_report_url', 'long_report_url', 'point'], 'sub_code separates the protected List of Historical Resources from the Commemorative List. Excludes the Nominated List, heritage conservation districts and provincial or federal designations.'),
       soda('buvf-b9wp', 'Traffic counts (midblock)', 'spatial / street', ['various per count'], 'Permanent stations: 46sc-6jrs. Road network: ngsx-caav.'),
       {
         id: 'history-snapshots', title: 'Assessment parcel snapshots by date',

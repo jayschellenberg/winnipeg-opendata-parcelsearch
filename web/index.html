@@ -188,7 +188,8 @@
                 Addresses, the Zoning By-law, OurWinnipeg overlays
                 (Precincts, Major Redevelopment Sites, Mature Community
                 / Infill, Regional Mixed-Use Centres, Urban + Regional
-                Corridors), Public Notices (rezoning notices), and Traffic
+                Corridors), Public Notices (rezoning notices), Development
+                Permits, Historical Resources, and Traffic
                 Counts (midblock + permanent stations) joined to the Road
                 Network centerlines.
               </p>
@@ -1507,11 +1508,11 @@
             <input type="number" id="new-plans-lots-max" min="1" max="9999" step="1" placeholder="max" aria-label="New Plans: maximum lot count" />
           </label>
           <!-- One Within dropdown for the whole New development section:
-               New Plans (first seen in City data), New Condos (year built)
-               and Redevelopment Permits (issue date). Kept as
+               New Plans (first seen in City data), New Condos (year built),
+               Redevelopment Permits and Development Permits (issue date). Kept as
                id="new-plans-years" so old links (ny=) still apply. -->
           <label class="overlay-select-field" data-layer-set="planning">
-            <span title="Applies to every layer in New development. New Plans: first appeared in the City data within this many years (coverage starts 2025-03-14; a plan dated to a window that straddles the cutoff is kept). New Condos: units dated (year built) within this many years; condos start at 2016. Redevelopment Permits: issued within this many years; permits are loaded from 1 January ten years ago, so All = that.">All within</span>
+            <span title="Applies to every layer in New development. New Plans: first appeared in the City data within this many years (coverage starts 2025-03-14; a plan dated to a window that straddles the cutoff is kept). New Condos: units dated (year built) within this many years; condos start at 2016. Redevelopment Permits: issued within this many years; permits are loaded from 1 January ten years ago, so All = that. Development Permits: issued within this many years, from November 2022.">All within</span>
             <select id="new-plans-years" aria-label="New development (plans, condos, permits): years back">
               <option value="1">1 year</option>
               <option value="2">2 years</option>
@@ -1565,6 +1566,19 @@
               <option value="cluster">Cluster</option>
             </select>
           </label>
+          <!-- Development permits (lib/developmentPermits.js): City Open Data
+               w842-cdeb, Nov 2022 on. Period = the section's Within. -->
+          <button id="dev-permits-toggle" type="button" data-icon="📝" class="secondary overlay-row-start" data-layer-set="planning" aria-pressed="false" title="Development Permits — City of Winnipeg development permits issued since November 2022, within the New development period above: changes of use, new buildings and additions. A development permit approves the use or siting under the zoning by-law and normally comes before the building permit, so it is an early sign of supply, not proof of construction. Signs, home occupations, sheds and garages are left out. Multi-family dots grow with units created. A project can appear here and in Redevelopment Permits; do not add the two. Click a dot for the permit.">Development Permits</button>
+          <label class="overlay-select-field" data-layer-set="planning">
+            <span title="Which permits. Hide houses drops single- and two-family permits, including their changes of use. Multi-family includes any permit creating three or more units.">Show</span>
+            <select id="dev-permits-show" aria-label="Development permits: which kinds">
+              <option value="all" selected>All permits</option>
+              <option value="no-homes">Hide houses</option>
+              <option value="use">Change of use only</option>
+              <option value="multi">Multi-family only</option>
+              <option value="nonres">Non-residential only</option>
+            </select>
+          </label>
             </div>
           </details>
 
@@ -1607,6 +1621,16 @@
           <label class="overlay-select-field" data-layer-set="reference">
             <span title="Show only parcels with at least this many dwelling units. 3 is the floor: 1- and 2-unit parcels are not multi-family.">DU &ge;</span>
             <input type="number" id="mf-min-du" min="3" max="9999" step="1" value="3" aria-label="Minimum dwelling units for Multi-Family" />
+          </label>
+          <!-- Historical Resources (lib/historicalResources.js): the City's two
+               heritage lists, Open Data ptpx-kgiu. -->
+          <button id="heritage-toggle" type="button" data-icon="🏛️" class="secondary overlay-row-start" data-layer-set="reference" aria-pressed="false" title="Historical Resources — the City of Winnipeg's heritage lists. Solid dot = List of Historical Resources: protected from demolition, and a heritage permit is needed to alter protected elements. Hollow dot = Commemorative List: recognition only. Click a dot for the grade, listing date, protected elements and the City's reports. Does not include the Nominated List, heritage conservation districts or provincial and federal designations: confirm status with the City.">Historical Resources</button>
+          <label class="overlay-select-field" data-layer-set="reference">
+            <span title="Both City lists, or only the protected List of Historical Resources.">Lists</span>
+            <select id="heritage-show" aria-label="Historical Resources: which lists">
+              <option value="both" selected>Both lists</option>
+              <option value="listed">Protected only</option>
+            </select>
           </label>
           <div class="overlay-subhead" role="heading" aria-level="3">Environment</div>
           <button id="contam-toggle" type="button" class="secondary" data-layer-set="reference" aria-pressed="false" title="Manitoba Contaminated Sites Registry — designated and impacted sites in Winnipeg. Click any circle for details + a link to the official registry record.">Environmentally Tracked Sites</button>
@@ -1770,6 +1794,19 @@
               <ul id="redev-legend-rows"></ul>
               <div id="redev-summary" class="redev-summary"></div>
               <p class="legend-note" id="redev-legend-note"></p>
+            </div>
+            <!-- Development Permits, Historical Resources: filled by main.js. -->
+            <div id="dev-permits-legend" class="map-legend point-legend" hidden>
+              <strong id="dev-permits-legend-title">Development permits</strong>
+              <ul id="dev-permits-legend-rows"></ul>
+              <p class="legend-note" id="dev-permits-legend-note"></p>
+            </div>
+            <div id="heritage-legend" class="map-legend point-legend" hidden>
+              <strong>Historical Resources</strong>
+              <ul id="heritage-legend-rows"></ul>
+              <p class="legend-note"><span class="legend-caveat">Not included: Nominated List, heritage
+                conservation districts, provincial and federal designations.</span></p>
+              <p class="legend-note" id="heritage-legend-note"></p>
             </div>
             <!-- New Plans. Rows filled by main.js (renderNewPlansLegend). -->
             <div id="new-plans-legend" class="map-legend new-plans-legend" hidden>

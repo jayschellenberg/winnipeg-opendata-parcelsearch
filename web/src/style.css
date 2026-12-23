@@ -6654,6 +6654,17 @@ body:not(.phone) .sidebar .action-row > #clear {
 .sidebar .capture-row.export-row { margin-bottom: 2px; }
 .sidebar .capture-row.export-row > #export.export-btn { margin-top: 0; flex: 1 1 0; min-width: 0; }
 
+/* Development Permits and Historical Resources: round keys that match the
+   map's ringed dots, and popups that can hold several records at a point. */
+.map-legend.point-legend { max-width: 260px; }
+.map-legend .swatch.point-dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid transparent; box-sizing: content-box; }
+.point-legend .legend-note:empty { display: none; }
+.stacked-popup { max-width: 310px; max-height: 320px; overflow-y: auto; line-height: 1.4; }
+.stacked-popup hr { border: 0; border-top: 1px solid #d1d5db; margin: 6px 0; }
+.stacked-popup-count { color: #6b7280; font-size: 11px; margin-bottom: 3px; }
+.stacked-popup summary { cursor: pointer; margin-top: 4px; }
+.stacked-popup .protected-elements { white-space: pre-line; font-size: 11.5px; margin-top: 3px; }
+
 /* Redevelopment permits: key + the subject-area summary card. Wider than
    the other legends because of the two-column table, and it takes
    pointer events for the Copy button (legends are click-through). */

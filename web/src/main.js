@@ -113,6 +113,8 @@ import {
   fetchRezoningNotices,
   fetchRezoningNoticePoints,
   fetchRedevelopmentPermits,
+  fetchDevelopmentPermits,
+  fetchHistoricalResources,
   fetchRollCentroids,
   searchAddresses,
   parcelsOverlap,
@@ -149,6 +151,7 @@ import {
   setZoningAmendments, setZoningChangesVisible,
   setPublicNoticesData, setPublicNoticesVisible,
   setRedevPermitsData, setRedevPermitsVisible, setRedevAreaData, setFlowHistoryProvider,
+  setDevPermitsData, setHeritageData,
   setNewPlansData, setNewPlansVisible, setMapHoverEnabled, setNewCondosData, setNewCondosVisible, setNewCondosKind,
   setClusterSelection, wireClusterPicker,
 } from './map.js';
@@ -188,6 +191,12 @@ import {
   cleanRedevFocus, cleanRedevArea, redevAreaParts, redevFocusGroups, redevFocusCategories, redevFetchSince, permitEvents, developingNeighbourhoods, redevFeatures, filterRedev, summariseRedev,
   redevSummaryText, distanceKm as redevDistanceKm,
 } from './lib/redevelopmentPermits.js';
+import {
+  DEV_PERMIT_KINDS, DEFAULT_DEV_PERMIT_SHOW, cleanDevPermitShow, devPermitFeatures, filterDevPermits, devPermitCounts,
+} from './lib/developmentPermits.js';
+import {
+  HERITAGE_KINDS, DEFAULT_HERITAGE_SHOW, cleanHeritageShow, heritageFeatures, filterHeritage, heritageCounts,
+} from './lib/historicalResources.js';
 import { filterCondosByYears, condoSinceYear, NEW_CONDO_SINCE } from './lib/newCondos.js';
 import { createMultiSelectFilter } from './lib/multiSelectFilter.js';
 import { createStreetSuggest, buildStreetIndex, isExactStreetPick } from './lib/streetSuggest.js';
@@ -316,6 +325,10 @@ const $redevToggle          = document.getElementById('redev-toggle');
 const $redevFocus           = document.getElementById('redev-focus');
 const $redevArea            = document.getElementById('redev-area');
 const $redevHomes           = document.getElementById('redev-homes');
+const $devPermitsToggle     = document.getElementById('dev-permits-toggle');
+const $devPermitsShow       = document.getElementById('dev-permits-show');
+const $heritageToggle       = document.getElementById('heritage-toggle');
+const $heritageShow         = document.getElementById('heritage-show');
 const $publicNoticesYears   = document.getElementById('public-notices-years');
 const $publicNoticesSource  = document.getElementById('public-notices-source');
 const $publicNoticesParcelsMin = document.getElementById('public-notices-parcels-min');
@@ -899,6 +912,12 @@ let publicNoticesEnabled = false;
 let redevEnabled = false;
 let redevAll = null;
 let redevLoad = null;
+// Development Permits and Historical Resources: { features, unplaced } once
+// loaded, uncut; the dropdowns only re-filter.
+let devPermitsEnabled = false;
+let devPermitsAll = null;
+let heritageEnabled = false;
+let heritageAll = null;
 let publicNoticesAll = null;
 let publicNoticesLoad = null;
 let mlsEnabled = false;
@@ -1264,10 +1283,14 @@ if ($newCondosToggle) $newCondosToggle.addEventListener('click', toggleNewCondos
 if ($newCondosKind) $newCondosKind.addEventListener('change', () => setNewCondosKind(map, $newCondosKind.value));
 if ($newCondosKind) $newCondosKind.addEventListener('change', queueUrlWrite);
 if ($redevToggle) $redevToggle.addEventListener('click', toggleRedev);
+if ($devPermitsToggle) $devPermitsToggle.addEventListener('click', toggleDevPermits);
+if ($devPermitsShow) $devPermitsShow.addEventListener('change', () => { queueUrlWrite(); applyDevPermits(); });
+if ($heritageToggle) $heritageToggle.addEventListener('click', toggleHeritage);
+if ($heritageShow) $heritageShow.addEventListener('change', () => { queueUrlWrite(); applyHeritage(); });
 for (const el of [$redevFocus, $redevArea, $redevHomes]) if (el) el.addEventListener('change', () => { queueUrlWrite(); refreshRedev(); });
 for (const el of [$newPlansLotsMin, $newPlansLotsMax]) if (el) el.addEventListener('change', onNewPlansLotsChange);
-// The New development Within dropdown drives all three layers.
-if ($newPlansYears) $newPlansYears.addEventListener('change', () => { onNewPlansLotsChange(); applyNewCondosYears(); refreshRedev(); });
+// The New development Within dropdown drives all four layers.
+if ($newPlansYears) $newPlansYears.addEventListener('change', () => { onNewPlansLotsChange(); applyNewCondosYears(); refreshRedev(); applyDevPermits(); });
 if ($mlsToggle) $mlsToggle.addEventListener('click', toggleMls);
 $floodDfaToggle?.addEventListener('click', () => toggleFlood('dfa'));
 $floodSmaToggle?.addEventListener('click', () => toggleFlood('sma'));
@@ -2050,6 +2073,10 @@ function captureUrlState() {
   if (ncKind !== 'all') s.newCondosKind = ncKind;
   const rdHomes = cleanRedevHomes($redevHomes?.value);
   if (rdHomes !== DEFAULT_REDEV_HOMES) s.redevHomes = rdHomes;
+  const dvShow = cleanDevPermitShow($devPermitsShow?.value);
+  if (dvShow !== DEFAULT_DEV_PERMIT_SHOW) s.devPermitsShow = dvShow;
+  const hrShow = cleanHeritageShow($heritageShow?.value);
+  if (hrShow !== DEFAULT_HERITAGE_SHOW) s.heritageShow = hrShow;
   const npMin = cleanLotBound($newPlansLotsMin?.value);
   const npMax = cleanLotBound($newPlansLotsMax?.value);
   if (npMin != null) s.newPlansLotsMin = npMin;
@@ -2070,6 +2097,7 @@ function captureUrlState() {
     transitToggle: false, contamToggle: false, mlsToggle: false, dimensionsToggle: false,
     floodDfaToggle: false, floodSmaToggle: false, floodF200Toggle: false, floodHistToggle: false, floodCorridorToggle: false, unitLabelsToggle: false,
     streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, newCondosToggle: false, redevToggle: false,
+    devPermitsToggle: false, heritageToggle: false,
   };
   const buttons = {
     surveyToggle: $surveyToggle, assessToggle: $assessToggle,
@@ -2084,6 +2112,7 @@ function captureUrlState() {
     floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
     newPlansToggle: $newPlansToggle, newCondosToggle: $newCondosToggle, redevToggle: $redevToggle,
+    devPermitsToggle: $devPermitsToggle, heritageToggle: $heritageToggle,
   };
   for (const [key, btn] of Object.entries(buttons)) {
     if (!btn) continue;
@@ -2180,6 +2209,8 @@ function applyUrlState(state) {
   if ('redevArea' in state && $redevArea) $redevArea.value = cleanRedevArea(state.redevArea);
   if ('newCondosKind' in state && $newCondosKind) $newCondosKind.value = state.newCondosKind;
   if ('redevHomes' in state && $redevHomes) $redevHomes.value = cleanRedevHomes(state.redevHomes);
+  if ('devPermitsShow' in state && $devPermitsShow) $devPermitsShow.value = cleanDevPermitShow(state.devPermitsShow);
+  if ('heritageShow' in state && $heritageShow) $heritageShow.value = cleanHeritageShow(state.heritageShow);
   if ('publicNoticesSource' in state && $publicNoticesSource) {
     $publicNoticesSource.value = cleanNoticeSource(state.publicNoticesSource);
   }
@@ -2201,6 +2232,7 @@ function applyUrlState(state) {
     floodDfaToggle: $floodDfaToggle, floodSmaToggle: $floodSmaToggle, floodF200Toggle: $floodF200Toggle, floodHistToggle: $floodHistToggle, floodCorridorToggle: $floodCorridorToggle, unitLabelsToggle: $unitLabelsToggle,
     streetsToggle: $streetsToggle, publicNoticesToggle: $publicNoticesToggle,
     newPlansToggle: $newPlansToggle, newCondosToggle: $newCondosToggle, redevToggle: $redevToggle,
+    devPermitsToggle: $devPermitsToggle, heritageToggle: $heritageToggle,
   };
   for (const [key, btn] of Object.entries(toggles)) {
     if (!btn || !(key in state)) continue;
@@ -2312,7 +2344,7 @@ for (const btn of [
   $streetsToggle,
   $contamToggle, $mlsToggle, $dimensionsToggle,
   $floodDfaToggle, $floodSmaToggle, $floodF200Toggle, $floodHistToggle, $floodCorridorToggle, $unitLabelsToggle,
-  $publicNoticesToggle, $newPlansToggle, $newCondosToggle, $redevToggle,
+  $publicNoticesToggle, $newPlansToggle, $newCondosToggle, $redevToggle, $devPermitsToggle, $heritageToggle,
 ]) {
   if (btn) btn.addEventListener('click', queueUrlWrite);
 }
@@ -3253,6 +3285,125 @@ async function toggleRedev() {
     if (!redevEnabled) { renderRedevCard([], '', null, null, null); return; }
   }
   await applyRedev();
+}
+
+/** Legend rows: a dot (styled by `paint`) and its text. */
+function fillDotLegend($rows, items) {
+  $rows.replaceChildren(...items.map(({ text, paint }) => {
+    const li = document.createElement('li');
+    const dot = document.createElement('span');
+    dot.className = 'swatch point-dot';
+    paint(dot.style);
+    li.append(dot, text);
+    return li;
+  }));
+}
+
+/**
+ * Flip a lazily loaded point overlay: button state, first-time fetch with
+ * 'Loading...', and back to off if the fetch fails. Returns whether it ended
+ * up on.
+ */
+async function flipPointOverlay({ btn, label, on, setOn, source, loaded, load }) {
+  const paint = (v) => {
+    setOn(v);
+    btn.setAttribute('aria-pressed', String(v));
+    btn.classList.toggle('active', v);
+  };
+  paint(on);
+  await mapReady;
+  if (on && !loaded()) {
+    btn.disabled = true;
+    btn.textContent = 'Loading...';
+    try {
+      await load();
+    } catch (err) {
+      console.warn(`${label} overlay failed`, err);
+      paint(false);
+      on = false;
+      queueUrlWrite();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+  setOverlayVisible(map, source, on);
+  return on;
+}
+
+// Development Permits (lib/developmentPermits.js, New development): cut by
+// the section's Within dropdown and its own Show.
+async function toggleDevPermits() {
+  await flipPointOverlay({
+    btn: $devPermitsToggle, label: 'Development Permits', on: !devPermitsEnabled,
+    setOn: (v) => { devPermitsEnabled = v; },
+    source: 'dev-permits',
+    loaded: () => devPermitsAll,
+    load: async () => {
+      const all = devPermitFeatures(await fetchDevelopmentPermits());
+      if (!all.features.length) throw new Error('no development permits returned');
+      devPermitsAll = all;
+    },
+  });
+  applyDevPermits();
+}
+
+function applyDevPermits() {
+  const $legend = document.getElementById('dev-permits-legend');
+  if ($legend) $legend.hidden = !(devPermitsEnabled && devPermitsAll);
+  if (!devPermitsEnabled || !devPermitsAll) return;
+  const years = newPlansYearsValue();
+  const shown = filterDevPermits(devPermitsAll.features, years, $devPermitsShow?.value);
+  setDevPermitsData(map, shown);
+  if (!$legend) return;
+  const counts = devPermitCounts(shown);
+  document.getElementById('dev-permits-legend-title').textContent =
+    `Development permits — ${['5', '10', 'all'].includes(years) ? 'since Nov 2022' : `last ${years} year${years === '1' ? '' : 's'}`}`;
+  fillDotLegend(document.getElementById('dev-permits-legend-rows'), DEV_PERMIT_KINDS.filter((k) => counts[k.key].n).map((k) => {
+    const { n, units } = counts[k.key];
+    const tail = k.key === 'multi' && units ? `, ${units.toLocaleString('en-CA')} units` : '';
+    return {
+      text: `${k.label} (${n.toLocaleString('en-CA')}${tail})`,
+      paint: (s) => { s.backgroundColor = k.color; s.borderColor = '#111827'; },
+    };
+  }));
+  const bits = [];
+  if (!shown.length) bits.push('Nothing in this period.');
+  bits.push('Citywide counts. Approved use or siting, not construction; a project can also be in Redevelopment Permits.');
+  if (devPermitsAll.unplaced) bits.push(`${devPermitsAll.unplaced} without a location not shown.`);
+  document.getElementById('dev-permits-legend-note').textContent = bits.join(' ');
+}
+
+// Historical Resources (lib/historicalResources.js, Reference group).
+async function toggleHeritage() {
+  await flipPointOverlay({
+    btn: $heritageToggle, label: 'Historical Resources', on: !heritageEnabled,
+    setOn: (v) => { heritageEnabled = v; },
+    source: 'heritage',
+    loaded: () => heritageAll,
+    load: async () => {
+      const all = heritageFeatures(await fetchHistoricalResources());
+      if (!all.features.length) throw new Error('no historical resources returned');
+      heritageAll = all;
+    },
+  });
+  applyHeritage();
+}
+
+function applyHeritage() {
+  const $legend = document.getElementById('heritage-legend');
+  if ($legend) $legend.hidden = !(heritageEnabled && heritageAll);
+  if (!heritageEnabled || !heritageAll) return;
+  const shown = filterHeritage(heritageAll.features, $heritageShow?.value);
+  setHeritageData(map, shown);
+  if (!$legend) return;
+  const counts = heritageCounts(shown);
+  fillDotLegend(document.getElementById('heritage-legend-rows'), HERITAGE_KINDS.filter((k) => counts[k.key]).map((k) => ({
+    text: `${k.label} (${counts[k.key]})`,
+    paint: (s) => { s.backgroundColor = k.key === 'listed' ? '#713f12' : '#ffffff'; s.borderColor = '#713f12'; },
+  })));
+  document.getElementById('heritage-legend-note').textContent = heritageAll.unplaced
+    ? `${heritageAll.unplaced} records without a location (mostly gates and pillars) not shown.` : '';
 }
 
 // New Plans (lib/newPlans.js): survey plans that were not in the oldest

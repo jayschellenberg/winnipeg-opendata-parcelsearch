@@ -149,6 +149,8 @@ const PERSISTENT = {
   publicNoticesAll: 'session memo of every Public Notices & Rezonings point (uncut by years); citywide, not tied to a search',
   publicNoticesLoad: 'the in-flight load of those points, shared by concurrent toggle clicks',
   redevAll: 'session memo of ten years of redevelopment permit points (uncut by period); citywide, not tied to a search',
+  devPermitsAll: 'session memo of every development permit point (uncut by period); citywide, not tied to a search',
+  heritageAll: 'session memo of every Historical Resources point; citywide, not tied to a search',
   redevLoad: 'the in-flight load of those permits, shared by concurrent toggle clicks',
   redevSummaryTextCache: 'the Copy-summary text for the card as last drawn; rebuilt on every card render, which a new search triggers',
   redevRefreshQueued: 'debounce flag for the card refresh; clears itself on the next tick',

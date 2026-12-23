@@ -323,8 +323,8 @@ test('SCHEMA — param keys are unique', () => {
   }
 });
 
-test('SCHEMA — has exactly 70 entries (16 inputs + 29 toggles + 1 traffic source + 1 Multi-Family threshold + 2 new-plans lot bounds + 1 new-development years + 1 new-condos kind + 2 public-notices parcel bounds + 1 public-notices years + 1 public-notices source + 1 redevelopment years (legacy) + 1 redevelopment focus + 1 redevelopment area + 1 redevelopment homes + 1 neighbourhoods-mode + 1 zoning-changes-mode + 2 sort + 1 tab + 2 numbering + 1 locator pin + 1 subjectRoll + 1 salesN1 + 1 salesRadiusKm)', () => {
-  assert.equal(Object.keys(SCHEMA).length, 70);
+test('SCHEMA — has exactly 74 entries (16 inputs + 31 toggles + 1 development-permits kind + 1 heritage list + 1 traffic source + 1 Multi-Family threshold + 2 new-plans lot bounds + 1 new-development years + 1 new-condos kind + 2 public-notices parcel bounds + 1 public-notices years + 1 public-notices source + 1 redevelopment years (legacy) + 1 redevelopment focus + 1 redevelopment area + 1 redevelopment homes + 1 neighbourhoods-mode + 1 zoning-changes-mode + 2 sort + 1 tab + 2 numbering + 1 locator pin + 1 subjectRoll + 1 salesN1 + 1 salesRadiusKm)', () => {
+  assert.equal(Object.keys(SCHEMA).length, 74);
 });
 
 test('encodeState / decodeState — Public Notices & Rezonings toggle and years round-trip (nz, py)', () => {
@@ -358,6 +358,13 @@ test('encodeState / decodeState — Public Notices & Rezonings toggle and years 
   assert.equal(decodeState('ra=cluster-1').redevArea, undefined);
   assert.equal(decodeState('nc=1&ck=townhouse').newCondosKind, 'townhouse');
   assert.equal(decodeState('ny=5').newPlansYears, '5');
+});
+
+test('encodeState / decodeState — Development Permits and Historical Resources round-trip (dv, dw, hr, hs)', () => {
+  const state = { devPermitsToggle: true, devPermitsShow: 'use', heritageToggle: true, heritageShow: 'listed' };
+  assert.deepEqual(decodeState(encodeState(state)), state);
+  assert.equal(decodeState('dw=all').devPermitsShow, undefined);
+  assert.equal(decodeState('hs=both').heritageShow, undefined);
 });
 
 test('encodeState / decodeState — Airport Area, Transit Walkshed, CentrePort and District Planners toggles round-trip (aa, ws, cpw, dp)', () => {

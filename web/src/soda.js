@@ -135,6 +135,8 @@ export const SOCRATA_SOURCES = [
   { id: 'buvf-b9wp', label: 'Traffic Counts (midblock)' },
   { id: '46sc-6jrs', label: 'Traffic Counts (permanent stations)' },
   { id: 'ngsx-caav', label: 'Road Network' },
+  { id: 'w842-cdeb', label: 'Development Permits' },
+  { id: 'ptpx-kgiu', label: 'Historical Resources' },
 ];
 
 // Optional Socrata app token. Raises the anonymous rate limit.
@@ -1325,6 +1327,58 @@ export async function fetchRedevelopmentPermits(since) {
   })();
   _redevPermitsPromise.catch(() => { _redevPermitsPromise = null; });
   return _redevPermitsPromise;
+}
+
+/*
+ * Development Permits (lib/developmentPermits.js) and Historical Resources
+ * (lib/historicalResources.js): one request each (~6,400 and ~730 rows),
+ * cached a week in IndexedDB and once per visit in memory.
+ */
+const POINT_LAYER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const _pointLayerPromises = new Map();
+
+function fetchPointLayerRows(cacheKey, url) {
+  if (_pointLayerPromises.has(cacheKey)) return _pointLayerPromises.get(cacheKey);
+  const promise = (async () => {
+    try {
+      const cached = await idbReadCache(cacheKey, POINT_LAYER_TTL_MS);
+      if (cached) return cached;
+    } catch (err) {
+      console.warn(`IndexedDB read failed for ${cacheKey}; refetching`, err);
+    }
+    const rows = await fetchSoda(url);
+    if (Array.isArray(rows) && rows.length) {
+      idbWriteCache(cacheKey, rows).catch((err) => console.warn(`IndexedDB write failed for ${cacheKey}`, err));
+    }
+    return rows || [];
+  })();
+  _pointLayerPromises.set(cacheKey, promise);
+  promise.catch(() => _pointLayerPromises.delete(cacheKey));
+  return promise;
+}
+
+/** Raw development-permit rows, without signs, home occupations and sheds. */
+export function fetchDevelopmentPermits() {
+  const params = new URLSearchParams({
+    $select: 'issue_date,application_received_date,permit_number,permit_type,sub_type,work_type,subcategory,'
+      + 'street_number,street_name,street_type,street_direction,unit_type,unit_number,neighbourhood_name,'
+      + 'dwelling_units_created,dwelling_units_lost,point',
+    $where: "permit_type='Development Permits' AND (subcategory!='ACCESSORY STRUCTURE' OR subcategory IS NULL)",
+    $order: 'issue_date',
+    $limit: '50000',
+  });
+  return fetchPointLayerRows('wpgDevPermits', `https://data.winnipeg.ca/resource/w842-cdeb.json?${params}`);
+}
+
+/** Raw Historical Resources rows (both City lists). */
+export function fetchHistoricalResources() {
+  const params = new URLSearchParams({
+    $select: 'sub_code,street_number,street_name,historical_name,construction_date,date_listed,grade,'
+      + 'condition_1,condition_2,summary,long_report_url,short_report_url,report_summary,point',
+    $order: ':id',
+    $limit: '5000',
+  });
+  return fetchPointLayerRows('wpgHistoricalResources', `https://data.winnipeg.ca/resource/ptpx-kgiu.json?${params}`);
 }
 
 const WPG_STREETS_TTL_MS = 7 * 24 * 60 * 60 * 1000;

@@ -52,6 +52,8 @@ import { parseSeries, annualizedGrowth, formatGrowth, FULL_YEAR_MIN_DAYS } from 
 import { amendmentLines } from './lib/zoningAmendments.js';
 import { categoryColorExpression, noticePopupParts } from './lib/publicNoticesLayer.js';
 import { redevColorExpression, redevPopupParts } from './lib/redevelopmentPermits.js';
+import { devPermitColorExpression, devPermitPopupParts } from './lib/developmentPermits.js';
+import { heritagePopupParts } from './lib/historicalResources.js';
 import { flowPopupParts, bearingNear } from './lib/trafficFlowMap.js';
 import { newPlanPopupParts, windowColorExpression } from './lib/newPlans.js';
 import { CONDO_YEAR_STOPS, newCondoLines, newCondoNote } from './lib/newCondos.js';
@@ -2395,6 +2397,88 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         },
       });
 
+      // Development Permits (lib/developmentPermits.js). A dark ring, where
+      // Redevelopment Permits have a white one: approved, not yet building.
+      // Clustered to zoom 11 like that layer.
+      map.addSource('dev-permits', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+        cluster: true,
+        clusterMaxZoom: 11,
+        clusterRadius: 40,
+      });
+      map.addLayer({
+        id: 'dev-permits-cluster',
+        type: 'circle',
+        source: 'dev-permits',
+        filter: ['has', 'point_count'],
+        layout: { visibility: 'none' },
+        paint: {
+          'circle-color': '#155e75',
+          'circle-opacity': 0.75,
+          'circle-radius': ['step', ['get', 'point_count'], 11, 25, 15, 200, 20],
+          'circle-stroke-color': '#111827',
+          'circle-stroke-width': 1.5,
+        },
+      });
+      map.addLayer({
+        id: 'dev-permits-cluster-count',
+        type: 'symbol',
+        source: 'dev-permits',
+        filter: ['has', 'point_count'],
+        layout: {
+          visibility: 'none',
+          'text-field': ['get', 'point_count_abbreviated'],
+          'text-size': 11,
+          'text-font': ['Open Sans Semibold'],
+          'text-allow-overlap': true,
+        },
+        paint: { 'text-color': '#ffffff' },
+      });
+      const devPermitSize = ['case',
+        ['==', ['get', 'kind'], 'multi'],
+        ['step', ['coalesce', ['get', 'unitsCreated'], 0], 6, 20, 8, 60, 10, 150, 12],
+        ['==', ['get', 'kind'], 'home'], 4.5,
+        6,
+      ];
+      map.addLayer({
+        id: 'dev-permits-point',
+        type: 'circle',
+        source: 'dev-permits',
+        filter: ['!', ['has', 'point_count']],
+        layout: {
+          visibility: 'none',
+          'circle-sort-key': ['match', ['get', 'kind'], 'use', 4, 'nonres', 3, 'multi', 2, 'other', 1, 0],
+        },
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'],
+            11, ['*', 0.7, devPermitSize], 16, ['*', 1.4, devPermitSize]],
+          'circle-color': devPermitColorExpression(),
+          'circle-opacity': 0.9,
+          'circle-stroke-color': '#111827',
+          'circle-stroke-width': 1.5,
+        },
+      });
+
+      // Historical Resources (lib/historicalResources.js): solid = on the
+      // protected list, hollow = commemorative, recognition only.
+      map.addSource('heritage', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'heritage-point',
+        type: 'circle',
+        source: 'heritage',
+        layout: {
+          visibility: 'none',
+          'circle-sort-key': ['case', ['==', ['get', 'kind'], 'listed'], 1, 0],
+        },
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 13, 6, 17, 10],
+          'circle-color': ['case', ['==', ['get', 'kind'], 'listed'], '#713f12', '#ffffff'],
+          'circle-stroke-color': ['case', ['==', ['get', 'kind'], 'listed'], '#ffffff', '#713f12'],
+          'circle-stroke-width': ['case', ['==', ['get', 'kind'], 'listed'], 1.5, 2.5],
+        },
+      });
+
       // New Plans (lib/newPlans.js, public/new-plans.geojson): survey plans
       // registered since the oldest archived survey snapshot. Lot outlines
       // from zoom 13; a dot per plan below that so they can be found
@@ -3078,6 +3162,32 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         map.on('mouseenter', id, () => {
           if (map.getLayoutProperty(id, 'visibility') === 'visible') map.getCanvas().style.cursor = 'pointer';
         });
+        map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+      }
+
+      // Development Permits and Historical Resources: a point opens its
+      // popup (every record at that exact point); a cluster zooms in.
+      const devPermitPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' });
+      onLayerClick(map, 'dev-permits-point', (e) => {
+        const at = featuresAtSamePoint(e.features);
+        if (at.length) devPermitPopup.setLngLat(at[0].geometry.coordinates).setHTML(devPermitsHtml(at)).addTo(map);
+      });
+      onLayerClick(map, 'dev-permits-cluster', async (e) => {
+        const f = e.features?.[0];
+        const id = f?.properties?.cluster_id;
+        if (id == null) return;
+        try {
+          const zoom = await map.getSource('dev-permits').getClusterExpansionZoom(id);
+          map.easeTo({ center: f.geometry.coordinates, zoom });
+        } catch { /* source replaced mid-click */ }
+      });
+      const heritagePopup = new maplibregl.Popup({ closeButton: true, maxWidth: '340px' });
+      onLayerClick(map, 'heritage-point', (e) => {
+        const at = featuresAtSamePoint(e.features);
+        if (at.length) heritagePopup.setLngLat(at[0].geometry.coordinates).setHTML(heritageHtml(at)).addTo(map);
+      });
+      for (const id of ['dev-permits-point', 'dev-permits-cluster', 'heritage-point']) {
+        map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
       }
 
@@ -4791,6 +4901,16 @@ export function setRedevPermitsVisible(map, visible) {
   for (const id of REDEV_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v);
 }
 
+/** Push the filtered Development Permits points onto the map. */
+export function setDevPermitsData(map, features) {
+  map.getSource('dev-permits')?.setData({ type: 'FeatureCollection', features: features || [] });
+}
+
+/** Push the filtered Historical Resources points onto the map. */
+export function setHeritageData(map, features) {
+  map.getSource('heritage')?.setData({ type: 'FeatureCollection', features: features || [] });
+}
+
 const NEW_PLAN_LAYERS = ['new-plans-fill', 'new-plans-line', 'new-plans-point'];
 
 /** Push the New Plans outlines + label points and their window colours. */
@@ -4854,6 +4974,48 @@ function redevPermitHtml(p) {
   const out = [`<strong>${escapeHtml(heading)}</strong>`];
   for (const l of lines) out.push(escapeHtml(l));
   return `<div style="max-width:300px;line-height:1.4">${out.join('<br>')}</div>`;
+}
+
+/** The clicked features that sit exactly where the top one does. */
+function featuresAtSamePoint(features) {
+  const top = features?.[0]?.geometry?.coordinates;
+  if (!top) return [];
+  return features.filter((f) => {
+    const c = f.geometry?.coordinates;
+    return c && Math.abs(c[0] - top[0]) < 1e-6 && Math.abs(c[1] - top[1]) < 1e-6;
+  });
+}
+
+function stackedPopupHtml(blocks) {
+  const head = blocks.length > 1 ? `<div class="stacked-popup-count">${blocks.length} records at this point</div>` : '';
+  return `<div class="stacked-popup">${head}${blocks.join('<hr>')}</div>`;
+}
+
+function devPermitsHtml(features) {
+  const sorted = [...features].sort((a, b) => String(b.properties.date).localeCompare(String(a.properties.date)));
+  return stackedPopupHtml(sorted.map((f) => {
+    const { heading, lines } = devPermitPopupParts(f.properties);
+    return [`<strong>${escapeHtml(heading)}</strong>`, ...lines.map(escapeHtml)].join('<br>');
+  }));
+}
+
+function heritageHtml(features) {
+  return stackedPopupHtml(features.map((f) => {
+    const p = heritagePopupParts(f.properties);
+    const out = [
+      `<strong>${escapeHtml(p.heading)}</strong>`,
+      `<em>${escapeHtml(p.status)}</em>`,
+      escapeHtml(p.effect),
+      ...p.lines.map(escapeHtml),
+    ];
+    for (const { label, url } of p.links) {
+      const safe = safeExternalUrl(url);
+      if (safe) out.push(`<a href="${escapeHtml(safe)}" target="_blank" rel="noreferrer">${escapeHtml(label)}</a>`);
+    }
+    return out.join('<br>') + (p.protectedElements
+      ? `<details><summary>Protected elements</summary><div class="protected-elements">${escapeHtml(p.protectedElements)}</div></details>`
+      : '');
+  }));
 }
 
 // Click-popup body for zoning polygons. Shows the zone code, the short

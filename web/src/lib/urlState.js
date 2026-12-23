@@ -176,6 +176,12 @@ export const SCHEMA = {
   redevFocus:           { param: 'rf', validate: oneOf(['res', 'multi-nonres', 'nonres']), format: (v) => v },
   redevArea:            { param: 'ra', validate: oneOf(['1', '2', 'cluster']), format: (v) => v },
   redevHomes:           { param: 'rh', validate: oneOf(['all', 'hide']), format: (v) => v },
+  // Development Permits + which kinds (default all, not emitted).
+  devPermitsToggle:     { param: 'dv', validate: cleanBool, format: formatBool },
+  devPermitsShow:       { param: 'dw', validate: oneOf(['no-homes', 'use', 'multi', 'nonres']), format: (v) => v },
+  // Historical Resources + which lists (default both, not emitted).
+  heritageToggle:       { param: 'hr', validate: cleanBool, format: formatBool },
+  heritageShow:         { param: 'hs', validate: oneOf(['listed']), format: (v) => v },
 
   // --- Neighbourhoods mode (1) ---
   neighbourhoodsMode: { param: 'nh', validate: oneOf(['clusters', 'individual']), format: (v) => v },
