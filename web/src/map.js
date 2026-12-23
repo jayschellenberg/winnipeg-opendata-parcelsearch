@@ -55,6 +55,7 @@ import { redevColorExpression, redevPopupParts } from './lib/redevelopmentPermit
 import { devPermitColorExpression, devPermitPopupParts } from './lib/developmentPermits.js';
 import { heritagePopupParts } from './lib/historicalResources.js';
 import { flowPopupParts, bearingNear } from './lib/trafficFlowMap.js';
+import { changePopupParts } from './lib/trafficChange.js';
 import { newPlanPopupParts, windowColorExpression } from './lib/newPlans.js';
 import { CONDO_YEAR_STOPS, newCondoLines, newCondoNote } from './lib/newCondos.js';
 
@@ -1986,7 +1987,8 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           'line-join': 'round',
         },
         paint: {
-          'line-color': TRAFFIC_COLOR_EXPR,
+          // The change view carries its own colour; volumes use the ramp.
+          'line-color': ['case', ['has', 'line_color'], ['to-color', ['get', 'line_color']], TRAFFIC_COLOR_EXPR],
           'line-width': TRAFFIC_LINE_WIDTH_EXPR,
           'line-opacity': 0.86,
         },
@@ -5142,10 +5144,11 @@ function safeExternalUrl(raw) {
 }
 
 function trafficPopupHtml(p, history = null) {
-  if (p.traffic_kind === 'flow') {
-    const { heading, lines, rows, growth, source } = flowPopupParts(p, history);
+  if (p.traffic_kind === 'flow' || p.traffic_kind === 'change') {
+    const change = p.traffic_kind === 'change';
+    const { heading, lines, rows, growth, source } = change ? changePopupParts(p) : flowPopupParts(p, history);
     const out = [`<strong>${escapeHtml(heading)}</strong>`, ...lines.map(escapeHtml)];
-    if (!history) {
+    if (!history && !change) {
       out.push('<small>Loading other years…</small>');
     } else if (rows.length) {
       out.push('<table style="border-collapse:collapse;margin-top:2px">'

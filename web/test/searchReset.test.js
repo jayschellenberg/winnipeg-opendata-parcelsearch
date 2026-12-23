@@ -150,6 +150,7 @@ const PERSISTENT = {
   publicNoticesLoad: 'the in-flight load of those points, shared by concurrent toggle clicks',
   redevAll: 'session memo of ten years of redevelopment permit points (uncut by period); citywide, not tied to a search',
   devPermitsAll: 'session memo of every development permit point (uncut by period); citywide, not tied to a search',
+  trafficVolumeRows: 'the traffic legend\'s own markup rows, kept so the change view can hand them back; not tied to a search',
   heritageAll: 'session memo of every Historical Resources point; citywide, not tied to a search',
   redevLoad: 'the in-flight load of those permits, shared by concurrent toggle clicks',
   redevSummaryTextCache: 'the Copy-summary text for the card as last drawn; rebuilt on every card render, which a new search triggers',

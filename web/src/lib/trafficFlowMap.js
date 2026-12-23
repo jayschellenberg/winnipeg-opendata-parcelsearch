@@ -27,7 +27,7 @@ export const TRAFFIC_FLOW_YEAR = TRAFFIC_FLOW_YEARS[0];
 export const trafficFlowUrl = (year) => `/traffic-flow-${year}.geojson`;
 
 /** 'flow' = the newest map; 'flow-<year>' = an earlier one; 'counts' = live studies. */
-export const TRAFFIC_SOURCES = ['flow', ...TRAFFIC_FLOW_YEARS.slice(1).map((y) => `flow-${y}`), 'counts'];
+export const TRAFFIC_SOURCES = ['flow', ...TRAFFIC_FLOW_YEARS.slice(1).map((y) => `flow-${y}`), 'change', 'counts'];
 export const DEFAULT_TRAFFIC_SOURCE = 'flow';
 
 export function cleanTrafficSource(v) {
@@ -35,10 +35,10 @@ export function cleanTrafficSource(v) {
   return TRAFFIC_SOURCES.includes(s) ? s : DEFAULT_TRAFFIC_SOURCE;
 }
 
-/** The flow-map year a source draws, or null for the live counts. */
+/** The flow-map year a source draws, or null for the live counts and the change view. */
 export function sourceYear(source) {
   const s = cleanTrafficSource(source);
-  if (s === 'counts') return null;
+  if (s === 'counts' || s === 'change') return null;
   if (s === 'flow') return TRAFFIC_FLOW_YEAR;
   return Number(s.slice(5));
 }

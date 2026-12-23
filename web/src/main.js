@@ -120,6 +120,7 @@ import {
   searchAddresses,
   parcelsOverlap,
 } from './soda.js';
+import { buildTrafficChange, changeLegendRows } from './lib/trafficChange.js';
 import { buildDimensionLabels } from './lib/dimensionLabels.js';
 import { historicalTilesUrl, sizeChangeSummaryText } from './lib/historicalTiles.js';
 import { historicalSearchUrl, decodeHistoricalSearch } from './lib/historicalSearch.js';
@@ -3608,9 +3609,11 @@ async function toggleContam() {
   }
 }
 
-// Traffic has two sources (Source dropdown under the button):
+// Traffic has three sources (Source dropdown under the button):
 //   flow   — the City's yearly Traffic Flow Map (lib/trafficFlowMap.js): one
 //            year, every major street, a static file. The default.
+//   change — those yearly maps compared, 2008-2012 with 2023-2024
+//            (lib/trafficChange.js): increase, decline or stable.
 //   counts — the live midblock count studies + permanent stations
 //            (soda.js fetchTrafficVolumes): each block at its latest study,
 //            with history in the popup; slow to build the first time.
@@ -3619,6 +3622,13 @@ const trafficData = {};
 
 async function loadTrafficSource(source) {
   if (trafficData[source]) return trafficData[source];
+  if (source === 'change') {
+    trafficData[source] = {
+      lines: buildTrafficChange(await fetchAllTrafficFlow()),
+      stations: { type: 'FeatureCollection', features: [] },
+    };
+    return trafficData[source];
+  }
   const year = sourceYear(source);
   trafficData[source] = year
     ? { lines: await fetchTrafficFlow(year), stations: { type: 'FeatureCollection', features: [] } }
@@ -3631,6 +3641,7 @@ async function loadTrafficSource(source) {
 setFlowHistoryProvider(async (lngLat, bearing) => flowHistory(await fetchAllTrafficFlow(), lngLat, bearing));
 
 function trafficLegendTitle(source, { lines, stations }) {
+  if (source === 'change') return 'Traffic change · 2008–2012 to 2023–2024';
   const year = sourceYear(source);
   if (year) return `24h Traffic · City flow map ${year}`;
   // Corridors show their latest study; stations their latest complete year.
@@ -3638,6 +3649,27 @@ function trafficLegendTitle(source, { lines, stations }) {
     .map((f) => Number(f.properties?.latest_year))
     .filter((y) => Number.isFinite(y));
   return years.length ? `24h Traffic · counts to ${Math.max(...years)}` : '24h Traffic · count studies';
+}
+
+/** The volume key, or the change key with its counts. One list whose rows
+ *  are swapped: the image export reads every row, hidden or not. */
+let trafficVolumeRows = null;
+function fillTrafficLegend(source, { lines }) {
+  const change = source === 'change';
+  const rows = document.getElementById('traffic-legend-rows');
+  const note = document.getElementById('traffic-legend-note');
+  if (!rows || !note) return;
+  trafficVolumeRows ??= [...rows.children];
+  note.hidden = !change;
+  if (!change) { rows.replaceChildren(...trafficVolumeRows); return; }
+  rows.replaceChildren(...changeLegendRows(lines).map((r) => {
+    const li = document.createElement('li');
+    const sw = document.createElement('span');
+    sw.className = 'line-swatch';
+    sw.style.background = r.color;
+    li.append(sw, `${r.label} (${r.count})`);
+    return li;
+  }));
 }
 
 async function showTrafficSource() {
@@ -3654,6 +3686,7 @@ async function showTrafficSource() {
     // The title rides into the Map w/Legend export, so it names the source.
     const title = $trafficLegend?.querySelector('strong');
     if (title) title.textContent = trafficLegendTitle(source, data);
+    fillTrafficLegend(source, data);
     trafficLoaded = true;
   } catch (err) {
     console.warn('traffic overlay failed', err);

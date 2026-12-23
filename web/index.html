@@ -1596,8 +1596,8 @@
           <div class="overlay-subhead" role="heading" aria-level="3">Roads and transit</div>
           <button id="traffic-toggle" type="button" data-icon="🚗" class="secondary" data-layer-set="reference" aria-pressed="false" title="24-hour traffic volumes. City flow map (default): the City of Winnipeg 2024 Traffic Flow Map, average weekday traffic on every major street for one year, loads instantly. Count studies: the City's individual midblock counts and permanent stations, each block at its latest study year, with count history in the popup (slow to load the first time each month).">Traffic</button>
           <label class="overlay-select-field no-label-field" data-layer-set="reference">
-            <span class="visually-hidden-label" title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Count studies: the latest individual count on each block, any year, with history.">Source</span>
-            <select id="traffic-source" aria-label="Traffic: data source" title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Count studies: the latest individual count on each block, any year, with history.">
+            <span class="visually-hidden-label" title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Change over time: 2008 to 2012 against 2023 and 2024, small changes shown as stable. Count studies: the latest individual count on each block, any year, with history.">Source</span>
+            <select id="traffic-source" aria-label="Traffic: data source" title="City flow maps: one consistent year for every major street (2024 map published November 2025; also 2023, 2022, 2019, 2018, 2015, 2012, 2009 and 2008; the City made none for 2020 or 2021). Clicking a flow-map street lists it in every year. Change over time: 2008 to 2012 against 2023 and 2024, small changes shown as stable. Count studies: the latest individual count on each block, any year, with history.">
               <option value="flow" selected>Flow map 2024</option>
               <option value="flow-2023">Flow map 2023</option>
               <option value="flow-2022">Flow map 2022</option>
@@ -1607,6 +1607,7 @@
               <option value="flow-2012">Flow map 2012</option>
               <option value="flow-2009">Flow map 2009</option>
               <option value="flow-2008">Flow map 2008</option>
+              <option value="change">Change over time</option>
               <option value="counts">Count studies</option>
             </select>
           </label>
@@ -1769,13 +1770,16 @@
           <div class="map-legend-stack map-legend-stack-left">
             <div id="traffic-legend" class="map-legend traffic-legend" hidden>
               <strong>24h Traffic</strong>
-              <ul>
+              <ul id="traffic-legend-rows">
                 <li><span class="line-swatch traffic-low"></span>&lt;5k</li>
                 <li><span class="line-swatch traffic-med"></span>5k–15k</li>
                 <li><span class="line-swatch traffic-high"></span>15k–30k</li>
                 <li><span class="line-swatch traffic-vhigh"></span>30k–60k</li>
                 <li><span class="line-swatch traffic-extreme"></span>60k+</li>
               </ul>
+              <p class="legend-note" id="traffic-legend-note" hidden>Street segments. A change is
+                called only at 20% and 1,500 vehicles a day or more, with every
+                recent count beyond every early one.</p>
             </div>
             <!-- Airport Area. One unlabelled polygon, same as Infill —
                  the dataset has no name field, so the legend is where it
