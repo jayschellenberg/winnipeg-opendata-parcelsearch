@@ -1504,7 +1504,7 @@ body {
   position: absolute;
   top: 33px;
   right: 0;
-  min-width: 220px;
+  min-width: 280px;
   padding: 8px 10px 10px;
   background: #fff;
   border-radius: 4px;
@@ -5666,6 +5666,37 @@ button.topbar-link {
    crosshair says so, and the bottom-right legends step aside so a vertex
    can be placed under them. */
 body.measuring .maplibregl-canvas { cursor: crosshair !important; }
+/* A finished shape's points can be dragged. */
+body.measuring .mouse-move .maplibregl-canvas { cursor: move !important; }
+body.measuring .mouse-pointer:not(.mode-draw_line_string, .mode-draw_polygon) .maplibregl-canvas {
+  cursor: pointer !important;
+}
+/* Where the next point will land: round on a lot line, square on a corner.
+   Hollow, so the corner under it stays visible. */
+.measure-snap-marker {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid #c2185b;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1px #fff;
+  pointer-events: none;
+}
+.measure-snap-marker.is-corner { border-radius: 0; }
+/* On the buttons' row, not its own: on a short map a taller panel ran past
+   the bottom edge and took Clear and Done with it. */
+.maplibregl-ctrl.measure-control .measure-snap {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Clear and Done stay above the map credit where the two meet. */
+body.measuring .maplibregl-ctrl-top-right { z-index: 3; }
+.maplibregl-ctrl.measure-control .measure-snap input { margin: 0; }
 
 /* Traffic popup history: a compact year table under the latest count,
    collapsed past six years so a long bridge series does not swallow the
