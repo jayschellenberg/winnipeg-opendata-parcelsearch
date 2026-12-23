@@ -94,6 +94,7 @@ import {
   fetchInfillGuidelineArea,
   fetchAirportArea,
   fetchDowntownBoundary,
+  fetchOurWpgAreas,
   fetchFrequentTransitWalkshed,
   fetchCentrePort,
   fetchDistrictPlanners,
@@ -310,6 +311,7 @@ const $assessToggle = document.getElementById('assess-toggle');
 const $secondaryPlansToggle = document.getElementById('secondary-plans-toggle');
 const $infillToggle         = document.getElementById('infill-toggle');
 const $airportToggle        = document.getElementById('airport-toggle');
+const $ourWpgToggle         = document.getElementById('ourwpg-toggle');
 const $downtownToggle       = document.getElementById('downtown-toggle');
 const $transitWalkshedToggle = document.getElementById('transit-walkshed-toggle');
 const $centrePortToggle     = document.getElementById('centreport-toggle');
@@ -412,6 +414,7 @@ const STATIC_MAP_IDLE_TIMEOUT_MS = 6000;
 const $zoningLegend = document.getElementById('zoning-legend');
 const $infillLegend = document.getElementById('infill-legend');
 const $airportLegend = document.getElementById('airport-legend');
+const $ourWpgLegend = document.getElementById('ourwpg-legend');
 const $downtownLegend = document.getElementById('downtown-legend');
 const $transitWalkshedLegend = document.getElementById('transit-walkshed-legend');
 const $centrePortLegend = document.getElementById('centreport-legend');
@@ -950,6 +953,7 @@ const policyOverlayState = {
   secondaryPlans: { enabled: false, loaded: false },
   infill:         { enabled: false, loaded: false },
   airport:        { enabled: false, loaded: false },
+  ourWpg:         { enabled: false, loaded: false },
   downtown:       { enabled: false, loaded: false },
   transitWalkshed: { enabled: false, loaded: false },
   centrePort:     { enabled: false, loaded: false },
@@ -997,6 +1001,13 @@ const POLICY_OVERLAY_CONFIG = {
     // Same reason as infill: 3nva-2f66 publishes an `id` and nothing
     // else, so one unlabelled polygon needs the legend to name it.
     legend: () => $airportLegend,
+  },
+  ourWpg: {
+    btn:    () => $ourWpgToggle,
+    src:    'ourwpg-areas',
+    fetch:  fetchOurWpgAreas,
+    label:  'OurWinnipeg Areas',
+    legend: () => $ourWpgLegend,
   },
   downtown: {
     btn:    () => $downtownToggle,
@@ -1269,6 +1280,7 @@ $assessToggle.addEventListener('click', () => toggleLayer('assess'));
 $secondaryPlansToggle.addEventListener('click', () => togglePolicyOverlay('secondaryPlans'));
 $infillToggle.addEventListener('click',         () => togglePolicyOverlay('infill'));
 $airportToggle.addEventListener('click',        () => togglePolicyOverlay('airport'));
+$ourWpgToggle.addEventListener('click',         () => togglePolicyOverlay('ourWpg'));
 $downtownToggle.addEventListener('click',       () => togglePolicyOverlay('downtown'));
 $transitWalkshedToggle.addEventListener('click', () => togglePolicyOverlay('transitWalkshed'));
 $centrePortToggle.addEventListener('click', () => togglePolicyOverlay('centrePort'));
@@ -2100,7 +2112,7 @@ function captureUrlState() {
     surveyToggle: false, assessToggle: true, allParcelsToggle: false, allSurveyToggle: false, dwellingUnitsToggle: false, mfToggle: false,
     zoningToggle: false, trafficToggle: false,
     secondaryPlansToggle: false, infillToggle: false, mallsCorridorsToggle: false,
-    airportToggle: false, downtownToggle: false, transitWalkshedToggle: false, centrePortToggle: false, districtPlannersToggle: false,
+    airportToggle: false, ourWpgToggle: false, downtownToggle: false, transitWalkshedToggle: false, centrePortToggle: false, districtPlannersToggle: false,
     transitToggle: false, contamToggle: false, mlsToggle: false, dimensionsToggle: false,
     floodDfaToggle: false, floodSmaToggle: false, floodF200Toggle: false, floodHistToggle: false, floodCorridorToggle: false, unitLabelsToggle: false,
     streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, newCondosToggle: false, redevToggle: false,
@@ -2112,7 +2124,7 @@ function captureUrlState() {
     trafficToggle: $trafficToggle,
     secondaryPlansToggle: $secondaryPlansToggle,
     infillToggle: $infillToggle, mallsCorridorsToggle: $mallsCorridorsToggle,
-    airportToggle: $airportToggle, downtownToggle: $downtownToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
+    airportToggle: $airportToggle, ourWpgToggle: $ourWpgToggle, downtownToggle: $downtownToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
@@ -2232,7 +2244,7 @@ function applyUrlState(state) {
     trafficToggle: $trafficToggle,
     secondaryPlansToggle: $secondaryPlansToggle,
     infillToggle: $infillToggle, mallsCorridorsToggle: $mallsCorridorsToggle,
-    airportToggle: $airportToggle, downtownToggle: $downtownToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
+    airportToggle: $airportToggle, ourWpgToggle: $ourWpgToggle, downtownToggle: $downtownToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
@@ -2344,7 +2356,7 @@ if ($roll) $roll.addEventListener('input', queueUrlWrite);
 for (const btn of [
   $surveyToggle, $assessToggle, $allParcelsToggle, $allSurveyToggle, $dwellingUnitsToggle, $mfToggle,
   $zoningToggle, $trafficToggle,
-  $secondaryPlansToggle, $infillToggle, $mallsCorridorsToggle, $airportToggle, $downtownToggle,
+  $secondaryPlansToggle, $infillToggle, $mallsCorridorsToggle, $airportToggle, $ourWpgToggle, $downtownToggle,
   $transitWalkshedToggle, $centrePortToggle, $districtPlannersToggle,
   $transitToggle,
   $neighbourhoodsToggle,

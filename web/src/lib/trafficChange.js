@@ -87,6 +87,20 @@ export function classifyChange(rows) {
   return { key, early, recent, pct: (recent / early - 1) * 100, oneEarly };
 }
 
+/**
+ * True when the newest printed count is far from this street's other years
+ * (over 2.2 times apart and 4,000 vehicles). Either traffic really changed
+ * or the City's number was read onto the wrong street: on the 2023 and 2024
+ * maps King St by City Hall carries Main Street's figure (2026-12-23).
+ */
+export function newestCountIsOdd(history) {
+  const newest = (history || []).find((r) => r.year === TRAFFIC_FLOW_YEAR && r.exact && r.volume > 0);
+  const others = (history || []).filter((r) => r.year !== TRAFFIC_FLOW_YEAR && r.volume > 0).map((r) => r.volume);
+  if (!newest || others.length < 3) return false;
+  const mid = median(others);
+  return Math.max(newest.volume / mid, mid / newest.volume) > 2.2 && Math.abs(newest.volume - mid) > 4000;
+}
+
 /** Points at a quarter, half and three quarters along a line's longest part. */
 export function samplePoints(geometry) {
   const lines = geometry?.type === 'LineString' ? [geometry.coordinates]

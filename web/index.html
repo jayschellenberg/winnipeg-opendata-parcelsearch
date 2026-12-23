@@ -1420,6 +1420,7 @@
             <summary class="overlay-group-title overlay-group-summary">Planning</summary>
             <div class="overlay-group-body">
           <div class="overlay-subhead" role="heading" aria-level="3">Plans and policy areas</div>
+          <button id="ourwpg-toggle" type="button" data-icon="🧩" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg policy areas — Downtown, Mature, Recent and New Communities, Employment Lands, Airport Area, Rural and Agricultural. Click an area for what it means. Policy, not zoning.">OurWinnipeg Areas</button>
           <button id="secondary-plans-toggle" type="button" data-icon="📋" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Precincts + Major Redevelopment Sites (Secondary Plan areas)">Secondary Plans</button>
           <button id="infill-toggle" type="button" data-icon="🧱" class="secondary" data-layer-set="planning" aria-pressed="false" title="Where the City's Residential Infill Guidelines apply, split the way the City's Property Map splits it: Infill Guideline Area 1 (predominantly R1) and Area 2 (predominantly R2), each with Airport PDO and Secondary Plan variants, inside the OurWinnipeg Mature Community boundary. The split is traced from the City map at about 1 m; verify at the lot line.">Infill Area</button>
           <button id="malls-corridors-toggle" type="button" data-icon="🛍️" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Malls and Corridors PDO — Regional Mixed Use Centres + Urban + Regional Corridors">Malls/Corridors</button>
@@ -1837,6 +1838,19 @@
                 around Richardson International.<br>
                 <span class="legend-caveat">Not the Airport PDO (zoning), not
                 the provincial AVPA.</span></p>
+            </div>
+            <div id="ourwpg-legend" class="map-legend ourwpg-legend" hidden>
+              <strong>OurWinnipeg policy areas</strong>
+              <ul>
+                <li><span class="swatch" style="background:#1e40af"></span>Downtown</li>
+                <li><span class="swatch" style="background:#b45309"></span>Mature Community</li>
+                <li><span class="swatch" style="background:#eab308"></span>Recent Community</li>
+                <li><span class="swatch" style="background:#db2777"></span>New Community</li>
+                <li><span class="swatch" style="background:#7c3aed"></span>Employment Lands</li>
+                <li><span class="swatch" style="background:#0891b2"></span>Airport Area</li>
+                <li><span class="swatch" style="background:#65a30d"></span>Rural and Agricultural</li>
+              </ul>
+              <p class="legend-note">City policy, not zoning.</p>
             </div>
             <div id="downtown-legend" class="map-legend downtown-legend" hidden>
               <strong>Downtown Boundary</strong>

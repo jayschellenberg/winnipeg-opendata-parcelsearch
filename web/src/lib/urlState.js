@@ -129,6 +129,7 @@ export const SCHEMA = {
   // captured the toggle and encodeState silently dropped it; the URL
   // never carried it. Added 2026-10-09 with the walkshed.
   airportToggle:        { param: 'aa', validate: cleanBool, format: formatBool },
+  ourWpgToggle:         { param: 'ow', validate: cleanBool, format: formatBool },
   downtownToggle:       { param: 'db', validate: cleanBool, format: formatBool },
   transitWalkshedToggle: { param: 'ws', validate: cleanBool, format: formatBool },
   centrePortToggle:     { param: 'cpw', validate: cleanBool, format: formatBool },

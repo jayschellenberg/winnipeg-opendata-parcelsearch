@@ -56,6 +56,7 @@ import { devPermitColorExpression, devPermitPopupParts } from './lib/development
 import { heritagePopupParts } from './lib/historicalResources.js';
 import { flowPopupParts, bearingNear } from './lib/trafficFlowMap.js';
 import { changePopupParts } from './lib/trafficChange.js';
+import { ourWpgArea, ourWpgColorExpression } from './lib/ourWpgAreas.js';
 import { newPlanPopupParts, windowColorExpression } from './lib/newPlans.js';
 import { CONDO_YEAR_STOPS, newCondoLines, newCondoNote } from './lib/newCondos.js';
 
@@ -829,6 +830,19 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // new-community precincts from major-infill redevelopment areas.
       // Labels use precinct_name when present (Precincts), else
       // feature_name (Major Redev sites).
+      // OurWinnipeg policy areas (lib/ourWpgAreas.js): city-wide, so it goes
+      // under every other policy boundary.
+      map.addSource('ourwpg-areas', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'ourwpg-areas-fill', type: 'fill', source: 'ourwpg-areas',
+        layout: { visibility: 'none' },
+        paint: { 'fill-color': ourWpgColorExpression(), 'fill-opacity': 0.28 },
+      });
+      map.addLayer({
+        id: 'ourwpg-areas-line', type: 'line', source: 'ourwpg-areas',
+        layout: { visibility: 'none' },
+        paint: { 'line-color': ourWpgColorExpression(), 'line-width': 1.5 },
+      });
       map.addSource('secondary-plans', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({
         id: 'secondary-plans-fill', type: 'fill', source: 'secondary-plans',
@@ -3434,6 +3448,14 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           restricting residential development by proximity to the
           airport). Neither is mapped here.</small>
         </div>`));
+      onLayerClick(map, 'ourwpg-areas-fill', policyClick((p) => `
+        <div style="line-height:1.4;max-width:300px">
+          <strong>${escapeHtml(p.label ?? '')}</strong><br>
+          <em>OurWinnipeg policy area</em>
+          <hr style="margin:6px 0;border:none;border-top:1px solid #ddd">
+          <small>${escapeHtml(ourWpgArea(p.area)?.text ?? '')}
+          <br><br>City policy, not zoning.</small>
+        </div>`));
       // The zoning line was checked 2026-12-23 against dxrp-w6re on a ~60 m
       // grid: all four downtown sectors fall inside this boundary and no
       // other zoning district does.
@@ -3704,6 +3726,20 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         map.getCanvas().style.cursor = 'help';
       });
       map.on('mouseleave', 'airport-area-fill', () => {
+        map.getCanvas().style.cursor = '';
+        hoodHoverPopup.remove();
+      });
+
+      // OurWinnipeg areas hover: the area's name.
+      map.on('mousemove', 'ourwpg-areas-fill', (e) => {
+        const label = e.features?.[0]?.properties?.label;
+        if (!label || hoverStoodDown() || parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
+        hoodHoverPopup.setLngLat(e.lngLat)
+          .setHTML(`<span class="hood-hover-label">${escapeHtml(label)}</span>`)
+          .addTo(map);
+      });
+      map.on('mouseenter', 'ourwpg-areas-fill', () => { map.getCanvas().style.cursor = 'help'; });
+      map.on('mouseleave', 'ourwpg-areas-fill', () => {
         map.getCanvas().style.cursor = '';
         hoodHoverPopup.remove();
       });

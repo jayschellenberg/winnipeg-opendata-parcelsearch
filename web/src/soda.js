@@ -34,6 +34,7 @@ import { yearSeriesFromEntries, annualizedGrowth, latestFullYear, FULL_YEAR_MIN_
 import { intersect } from '@turf/intersect';
 import { area } from '@turf/area';
 import { waterTokens } from './lib/water.js';
+import { mergeOurWpgAreas } from './lib/ourWpgAreas.js';
 import { dedupeAddresses, groupAddressesByStreet } from './lib/addressFormat.js';
 
 /**
@@ -106,6 +107,10 @@ const SECONDARY_PLAN_PRECINCT_URL  = 'https://data.winnipeg.ca/resource/xh28-4sm
 const SECONDARY_PLAN_REDEV_URL     = 'https://data.winnipeg.ca/resource/piz6-n3at.geojson';  // OurWPG Major Redev Site (11)
 const INFILL_GUIDELINE_URL         = 'https://data.winnipeg.ca/resource/5guk-f7xw.geojson';  // OurWPG Mature Community
 const AIRPORT_AREA_URL             = 'https://data.winnipeg.ca/resource/3nva-2f66.geojson';  // OurWPG Airport Area
+const NEW_COMMUNITY_URL            = 'https://data.winnipeg.ca/resource/xkjt-v43a.geojson';  // OurWPG New Community
+const RECENT_COMMUNITY_URL         = 'https://data.winnipeg.ca/resource/pmhu-s9aj.geojson';  // OurWPG Recent Community
+const EMPLOYMENT_LANDS_URL         = 'https://data.winnipeg.ca/resource/a9rt-buw5.geojson';  // OurWPG Employment Lands
+const RURAL_AGRICULTURAL_URL       = 'https://data.winnipeg.ca/resource/2h9x-q656.geojson';  // OurWPG Rural Agricultural
 const DOWNTOWN_BOUNDARY_URL        = 'https://data.winnipeg.ca/resource/c26m-yeye.geojson';  // CentrePlan 2050 Downtown Boundary
 const MALLS_REGIONAL_CENTRE_URL    = 'https://data.winnipeg.ca/resource/wv32-jdtk.geojson';  // OurWPG Regional Mixed Use Centre
 const CORRIDORS_URBAN_URL          = 'https://data.winnipeg.ca/resource/t4kh-5gtd.geojson';  // OurWPG Urban Mixed Use Corridor
@@ -130,6 +135,10 @@ export const SOCRATA_SOURCES = [
   { id: 'xh28-4smq', label: 'OurWinnipeg Precincts' },
   { id: 'piz6-n3at', label: 'OurWinnipeg Major Redevelopment Sites' },
   { id: '5guk-f7xw', label: 'OurWinnipeg Mature Communities (Infill)' },
+  { id: 'xkjt-v43a', label: 'OurWinnipeg New Communities' },
+  { id: 'pmhu-s9aj', label: 'OurWinnipeg Recent Communities' },
+  { id: 'a9rt-buw5', label: 'OurWinnipeg Employment Lands' },
+  { id: '2h9x-q656', label: 'OurWinnipeg Rural and Agricultural' },
   { id: 'c26m-yeye', label: 'Downtown Boundary' },
   { id: 'wv32-jdtk', label: 'Regional Mixed Use Centres' },
   { id: 't4kh-5gtd', label: 'Urban Mixed Use Corridors' },
@@ -2405,6 +2414,19 @@ export async function fetchInfillGuidelineArea() {
   };
 }
 
+/** Named road segments touching a [w, s, e, n] box (the parcel report's
+ *  street names; the whole network is not needed for one parcel). */
+export async function fetchRoadsInBox([w, s, e, n]) {
+  const ring = [[w, s], [e, s], [e, n], [w, n], [w, s]].map((c) => c.join(' ')).join(', ');
+  const params = new URLSearchParams({
+    $select: 'full_name,the_geom',
+    $where: `intersects(the_geom, 'POLYGON((${ring}))')`,
+    $limit: '1000',
+  });
+  const fc = await fetchSoda(`${ROAD_NETWORK_URL}?${params}`);
+  return fc?.features || [];
+}
+
 /**
  * Fetch the OurWinnipeg Airport Area policy boundary (3nva-2f66) — one
  * polygon around Winnipeg James Armstrong Richardson International and
@@ -2425,6 +2447,20 @@ export async function fetchAirportArea() {
  */
 export async function fetchDowntownBoundary() {
   return fetchAllAndCache('downtownBoundary', DOWNTOWN_BOUNDARY_URL);
+}
+
+/** The seven OurWinnipeg policy areas as one layer (lib/ourWpgAreas.js). */
+export async function fetchOurWpgAreas() {
+  const [downtown, mature, recent, newer, employment, airport, rural] = await Promise.all([
+    fetchDowntownBoundary(),
+    fetchAllAndCache('infillGuideline', INFILL_GUIDELINE_URL),
+    fetchAllAndCache('recentCommunity', RECENT_COMMUNITY_URL),
+    fetchAllAndCache('newCommunity', NEW_COMMUNITY_URL),
+    fetchAllAndCache('employmentLands', EMPLOYMENT_LANDS_URL),
+    fetchAirportArea(),
+    fetchAllAndCache('ruralAgricultural', RURAL_AGRICULTURAL_URL),
+  ]);
+  return mergeOurWpgAreas({ downtown, mature, recent, new: newer, employment, airport, rural });
 }
 
 /**

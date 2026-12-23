@@ -1224,6 +1224,7 @@ body {
 
 .infill-legend,
 .airport-legend,
+.ourwpg-legend,
 .downtown-legend,
 .centreport-legend,
 .transit-walkshed-legend {
@@ -1232,6 +1233,7 @@ body {
 
 .transit-walkshed-legend li,
 .centreport-legend li,
+.ourwpg-legend li,
 .downtown-legend li,
 .airport-legend li {
   font-size: 11px;
