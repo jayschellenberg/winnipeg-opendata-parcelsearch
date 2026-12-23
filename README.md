@@ -185,8 +185,8 @@ development permits. Rules in `lib/siteChecks.js`, distances in
   Known case: on the 2023 and 2024 maps King St by City Hall carries about
   57,000, Main Street's level; other years are mostly 13,000 to 19,000. The
   traffic files themselves are not corrected, so the map still shows it.
-- `lib/reportData.js` and `report/report.css` are shared byte for byte with
-  the Manitoba app.
+- `lib/reportData.js`, `lib/siteGeometry.js` and `report/report.css` are shared
+  byte for byte with the Manitoba app.
 
 ## Downtown Boundary layer
 

@@ -13,7 +13,7 @@ import { distanceM, nearby, censusColumns } from '../src/lib/reportData.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SISTER = 'D:/Dropbox/ClaudeCode/MBOpenData/mb-parcelsearch/web';
-const pairs = [['src/lib/reportData.js', 'src/lib/reportData.js'], ['src/report/report.css', 'src/report/report.css']];
+const pairs = [['src/lib/siteGeometry.js', 'src/lib/siteGeometry.js'], ['src/lib/reportData.js', 'src/lib/reportData.js'], ['src/report/report.css', 'src/report/report.css']];
 
 let failed = 0;
 const norm = (s) => s.replace(/\r\n/g, '\n');

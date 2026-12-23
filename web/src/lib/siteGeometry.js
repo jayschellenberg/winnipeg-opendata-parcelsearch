@@ -1,4 +1,5 @@
 /**
+ * SHARED FILE: byte-identical in the Winnipeg and Manitoba parcel apps.
  * Geometry for the parcel report: how much of a parcel an area covers, and
  * how far things are from the parcel's edge (not its centre: on a large site
  * the two can differ by hundreds of metres). Pure.
