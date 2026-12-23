@@ -93,6 +93,7 @@ import {
   fetchSecondaryPlans,
   fetchInfillGuidelineArea,
   fetchAirportArea,
+  fetchDowntownBoundary,
   fetchFrequentTransitWalkshed,
   fetchCentrePort,
   fetchDistrictPlanners,
@@ -308,6 +309,7 @@ const $assessToggle = document.getElementById('assess-toggle');
 const $secondaryPlansToggle = document.getElementById('secondary-plans-toggle');
 const $infillToggle         = document.getElementById('infill-toggle');
 const $airportToggle        = document.getElementById('airport-toggle');
+const $downtownToggle       = document.getElementById('downtown-toggle');
 const $transitWalkshedToggle = document.getElementById('transit-walkshed-toggle');
 const $centrePortToggle     = document.getElementById('centreport-toggle');
 const $districtPlannersToggle = document.getElementById('district-planners-toggle');
@@ -409,6 +411,7 @@ const STATIC_MAP_IDLE_TIMEOUT_MS = 6000;
 const $zoningLegend = document.getElementById('zoning-legend');
 const $infillLegend = document.getElementById('infill-legend');
 const $airportLegend = document.getElementById('airport-legend');
+const $downtownLegend = document.getElementById('downtown-legend');
 const $transitWalkshedLegend = document.getElementById('transit-walkshed-legend');
 const $centrePortLegend = document.getElementById('centreport-legend');
 const $trafficLegend = document.getElementById('traffic-legend');
@@ -946,6 +949,7 @@ const policyOverlayState = {
   secondaryPlans: { enabled: false, loaded: false },
   infill:         { enabled: false, loaded: false },
   airport:        { enabled: false, loaded: false },
+  downtown:       { enabled: false, loaded: false },
   transitWalkshed: { enabled: false, loaded: false },
   centrePort:     { enabled: false, loaded: false },
   districtPlanners: { enabled: false, loaded: false },
@@ -972,15 +976,13 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $secondaryPlansToggle,
     src:    'secondary-plans',
     fetch:  fetchSecondaryPlans,
-    onLabel:  '',
-    offLabel: 'Secondary Plans',
+    label:  'Secondary Plans',
   },
   infill: {
     btn:    () => $infillToggle,
     src:    'infill-guideline',
     fetch:  fetchInfillGuidelineArea,
-    onLabel:  '',
-    offLabel: 'Infill Area',
+    label:  'Infill Area',
     // Needs a legend: the six City classes are unlabelled fills and the
     // outer boundary (5guk-f7xw) publishes an `id` and nothing else, so
     // nothing on the map names itself the way secondary-plans do.
@@ -990,18 +992,24 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $airportToggle,
     src:    'airport-area',
     fetch:  fetchAirportArea,
-    onLabel:  '',
-    offLabel: 'Airport Area',
+    label:  'Airport Area',
     // Same reason as infill: 3nva-2f66 publishes an `id` and nothing
     // else, so one unlabelled polygon needs the legend to name it.
     legend: () => $airportLegend,
+  },
+  downtown: {
+    btn:    () => $downtownToggle,
+    src:    'downtown-boundary',
+    fetch:  fetchDowntownBoundary,
+    label:  'Downtown Boundary',
+    // c26m-yeye publishes an `id` and nothing else.
+    legend: () => $downtownLegend,
   },
   transitWalkshed: {
     btn:    () => $transitWalkshedToggle,
     src:    'transit-walkshed',
     fetch:  fetchFrequentTransitWalkshed,
-    onLabel:  '',
-    offLabel: 'Transit Walkshed',
+    label:  'Transit Walkshed',
     // One unlabelled MultiPolygon (Zoning Schedule AC Map 2), so like
     // infill and airport it needs the legend to say what it is and
     // what being inside it buys.
@@ -1013,8 +1021,7 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $centrePortToggle,
     src:    'centreport',
     fetch:  fetchCentrePort,
-    onLabel:  '',
-    offLabel: 'CentrePort',
+    label:  'CentrePort',
     legend: () => $centrePortLegend,
   },
   // Reference, not Planning, but the same shape of overlay: one static
@@ -1024,15 +1031,13 @@ const POLICY_OVERLAY_CONFIG = {
     btn:    () => $districtPlannersToggle,
     src:    'district-planners',
     fetch:  fetchDistrictPlanners,
-    onLabel:  '',
-    offLabel: 'District Planners',
+    label:  'District Planners',
   },
   mallsCorridors: {
     btn:    () => $mallsCorridorsToggle,
     src:    'malls-corridors',
     fetch:  fetchMallsAndCorridors,
-    onLabel:  '',
-    offLabel: 'Malls/Corridors',
+    label:  'Malls/Corridors',
   },
 };
 let dimensionsEnabled = false;
@@ -1263,6 +1268,7 @@ $assessToggle.addEventListener('click', () => toggleLayer('assess'));
 $secondaryPlansToggle.addEventListener('click', () => togglePolicyOverlay('secondaryPlans'));
 $infillToggle.addEventListener('click',         () => togglePolicyOverlay('infill'));
 $airportToggle.addEventListener('click',        () => togglePolicyOverlay('airport'));
+$downtownToggle.addEventListener('click',       () => togglePolicyOverlay('downtown'));
 $transitWalkshedToggle.addEventListener('click', () => togglePolicyOverlay('transitWalkshed'));
 $centrePortToggle.addEventListener('click', () => togglePolicyOverlay('centrePort'));
 $districtPlannersToggle.addEventListener('click', () => togglePolicyOverlay('districtPlanners'));
@@ -2093,7 +2099,7 @@ function captureUrlState() {
     surveyToggle: false, assessToggle: true, allParcelsToggle: false, allSurveyToggle: false, dwellingUnitsToggle: false, mfToggle: false,
     zoningToggle: false, trafficToggle: false,
     secondaryPlansToggle: false, infillToggle: false, mallsCorridorsToggle: false,
-    airportToggle: false, transitWalkshedToggle: false, centrePortToggle: false, districtPlannersToggle: false,
+    airportToggle: false, downtownToggle: false, transitWalkshedToggle: false, centrePortToggle: false, districtPlannersToggle: false,
     transitToggle: false, contamToggle: false, mlsToggle: false, dimensionsToggle: false,
     floodDfaToggle: false, floodSmaToggle: false, floodF200Toggle: false, floodHistToggle: false, floodCorridorToggle: false, unitLabelsToggle: false,
     streetsToggle: false, publicNoticesToggle: false, newPlansToggle: false, newCondosToggle: false, redevToggle: false,
@@ -2105,7 +2111,7 @@ function captureUrlState() {
     trafficToggle: $trafficToggle,
     secondaryPlansToggle: $secondaryPlansToggle,
     infillToggle: $infillToggle, mallsCorridorsToggle: $mallsCorridorsToggle,
-    airportToggle: $airportToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
+    airportToggle: $airportToggle, downtownToggle: $downtownToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
@@ -2225,7 +2231,7 @@ function applyUrlState(state) {
     trafficToggle: $trafficToggle,
     secondaryPlansToggle: $secondaryPlansToggle,
     infillToggle: $infillToggle, mallsCorridorsToggle: $mallsCorridorsToggle,
-    airportToggle: $airportToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
+    airportToggle: $airportToggle, downtownToggle: $downtownToggle, transitWalkshedToggle: $transitWalkshedToggle, centrePortToggle: $centrePortToggle,
     districtPlannersToggle: $districtPlannersToggle,
     transitToggle: $transitToggle,
     contamToggle: $contamToggle, mlsToggle: $mlsToggle, dimensionsToggle: $dimensionsToggle,
@@ -2337,7 +2343,7 @@ if ($roll) $roll.addEventListener('input', queueUrlWrite);
 for (const btn of [
   $surveyToggle, $assessToggle, $allParcelsToggle, $allSurveyToggle, $dwellingUnitsToggle, $mfToggle,
   $zoningToggle, $trafficToggle,
-  $secondaryPlansToggle, $infillToggle, $mallsCorridorsToggle, $airportToggle,
+  $secondaryPlansToggle, $infillToggle, $mallsCorridorsToggle, $airportToggle, $downtownToggle,
   $transitWalkshedToggle, $centrePortToggle, $districtPlannersToggle,
   $transitToggle,
   $neighbourhoodsToggle,
@@ -4427,7 +4433,7 @@ async function togglePolicyOverlay(name) {
   if (!cfg || !state) return;
   state.enabled = !state.enabled;
   const btn = cfg.btn();
-  btn.textContent = state.enabled ? cfg.onLabel : cfg.offLabel;
+  btn.textContent = cfg.label;   // one name, on or off; aria-pressed carries the state
   btn.setAttribute('aria-pressed', String(state.enabled));
   btn.classList.toggle('active', state.enabled);
   // Before the await, not after: the legend is a DOM concern that
@@ -4448,7 +4454,7 @@ async function togglePolicyOverlay(name) {
       console.warn(`${name} fetch failed`, err);
       // Roll back the toggle so the user can retry.
       state.enabled = false;
-      btn.textContent = cfg.offLabel;
+      btn.textContent = cfg.label;
       btn.setAttribute('aria-pressed', 'false');
       btn.classList.remove('active');
       setOverlayVisible(map, cfg.src, false);

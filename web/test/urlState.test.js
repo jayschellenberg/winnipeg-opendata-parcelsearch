@@ -323,8 +323,8 @@ test('SCHEMA — param keys are unique', () => {
   }
 });
 
-test('SCHEMA — has exactly 74 entries (16 inputs + 31 toggles + 1 development-permits kind + 1 heritage list + 1 traffic source + 1 Multi-Family threshold + 2 new-plans lot bounds + 1 new-development years + 1 new-condos kind + 2 public-notices parcel bounds + 1 public-notices years + 1 public-notices source + 1 redevelopment years (legacy) + 1 redevelopment focus + 1 redevelopment area + 1 redevelopment homes + 1 neighbourhoods-mode + 1 zoning-changes-mode + 2 sort + 1 tab + 2 numbering + 1 locator pin + 1 subjectRoll + 1 salesN1 + 1 salesRadiusKm)', () => {
-  assert.equal(Object.keys(SCHEMA).length, 74);
+test('SCHEMA — has exactly 75 entries (16 inputs + 32 toggles + 1 development-permits kind + 1 heritage list + 1 traffic source + 1 Multi-Family threshold + 2 new-plans lot bounds + 1 new-development years + 1 new-condos kind + 2 public-notices parcel bounds + 1 public-notices years + 1 public-notices source + 1 redevelopment years (legacy) + 1 redevelopment focus + 1 redevelopment area + 1 redevelopment homes + 1 neighbourhoods-mode + 1 zoning-changes-mode + 2 sort + 1 tab + 2 numbering + 1 locator pin + 1 subjectRoll + 1 salesN1 + 1 salesRadiusKm)', () => {
+  assert.equal(Object.keys(SCHEMA).length, 75);
 });
 
 test('encodeState / decodeState — Public Notices & Rezonings toggle and years round-trip (nz, py)', () => {
@@ -367,13 +367,14 @@ test('encodeState / decodeState — Development Permits and Historical Resources
   assert.equal(decodeState('hs=both').heritageShow, undefined);
 });
 
-test('encodeState / decodeState — Airport Area, Transit Walkshed, CentrePort and District Planners toggles round-trip (aa, ws, cpw, dp)', () => {
+test('encodeState / decodeState — Airport Area, Downtown Boundary, Transit Walkshed, CentrePort and District Planners toggles round-trip (aa, db, ws, cpw, dp)', () => {
   // Regression: airportToggle was captured by main.js but absent from the
   // schema, so ?aa= never existed and the overlay did not survive a reload.
-  const state = { airportToggle: true, transitWalkshedToggle: true, centrePortToggle: true, districtPlannersToggle: true };
+  const state = { airportToggle: true, downtownToggle: true, transitWalkshedToggle: true, centrePortToggle: true, districtPlannersToggle: true };
   const out = encodeState(state);
   const params = new URLSearchParams(out);
   assert.equal(params.get('aa'), '1');
+  assert.equal(params.get('db'), '1');
   assert.equal(params.get('ws'), '1');
   assert.equal(params.get('cpw'), '1');
   assert.equal(params.get('dp'), '1');

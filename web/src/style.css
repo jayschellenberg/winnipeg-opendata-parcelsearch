@@ -1181,6 +1181,13 @@ body {
   flex: none;
 }
 
+/* Matches downtown-boundary-fill / -line: navy wash and outline. */
+.downtown-swatch {
+  background: rgba(30, 64, 175, 0.08);
+  border: 2px dashed #1e3a8a;
+  flex: none;
+}
+
 /* Matches transit-walkshed-fill / -line: the City's own Property Map
    colours (pale pink wash, mauve outline, darkened a step), dashed like
    the other policy boundaries. Same lock-step-by-hand caveat and the same
@@ -1217,6 +1224,7 @@ body {
 
 .infill-legend,
 .airport-legend,
+.downtown-legend,
 .centreport-legend,
 .transit-walkshed-legend {
   max-width: 210px;
@@ -1224,6 +1232,7 @@ body {
 
 .transit-walkshed-legend li,
 .centreport-legend li,
+.downtown-legend li,
 .airport-legend li {
   font-size: 11px;
   align-items: center;

@@ -97,5 +97,31 @@ test('toggle state the URL restore reaches is declared before applyUrlState runs
   }
 });
 
+test('every policy overlay has a config, a state entry and a click', () => {
+  // togglePolicyOverlay returns early when either half is missing, so the
+  // button silently does nothing (Downtown Boundary, 2026-12-23).
+  const keysOf = (name) => {
+    const body = main.match(new RegExp(`^const ${name} = \\{([\\s\\S]*?)^\\};`, 'm'))?.[1] ?? '';
+    return [...body.matchAll(/^ {2}([A-Za-z]+):\s*\{/gm)].map((m) => m[1]).sort();
+  };
+  const config = keysOf('POLICY_OVERLAY_CONFIG');
+  assert.ok(config.length >= 7, `only found ${config.length} policy overlays`);
+  assert.deepEqual(keysOf('policyOverlayState'), config);
+  const clicked = [...main.matchAll(/togglePolicyOverlay\('([A-Za-z]+)'\)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(clicked)].sort(), config);
+});
+
+test('every policy overlay button keeps its markup name when switched on', () => {
+  // From 2026-12-03 to 2026-12-23 these buttons went blank while on.
+  const body = main.match(/^const POLICY_OVERLAY_CONFIG = \{([\s\S]*?)^\};/m)[1];
+  const entries = [...body.matchAll(/\bbtn:\s*\(\) => (\$\w+)[\s\S]*?\blabel:\s*'([^']*)'/g)];
+  assert.ok(entries.length >= 8, `only parsed ${entries.length} labels`);
+  for (const [, v, label] of entries) {
+    const id = [...varOf].find(([, name]) => name === v)?.[0];
+    const text = html.match(new RegExp(`id="${id}-toggle"[^>]*>([^<]*)</button>`))?.[1];
+    assert.equal(label, text, `${id}-toggle`);
+  }
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

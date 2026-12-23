@@ -952,6 +952,16 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         paint: { 'line-color': '#8a5a12', 'line-width': 4, 'line-dasharray': [6, 2] },
       });
 
+      // Downtown Boundary (c26m-yeye): the CentrePlan 2050 plan area. Same
+      // faint-fill, dashed-outline convention as the other policy
+      // boundaries, in navy.
+      map.addSource('downtown-boundary', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'downtown-boundary-fill', type: 'fill', source: 'downtown-boundary',
+        layout: { visibility: 'none' },
+        paint: { 'fill-color': '#1e40af', 'fill-opacity': 0.08 },
+      });
+
       // CentrePort Canada, both halves (Jason, 2026-12-07): the City of
       // Winnipeg part from CentrePort's own interactive map, in teal (it
       // overlaps the Airport Area, so teal with a long dash keeps the two
@@ -1395,6 +1405,13 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 14, 2.2, 17, 3.5],
           'line-opacity': 0.95,
         },
+      });
+      // Downtown Boundary outline, here rather than beside its fill so the
+      // zoning outlines do not bury it: the two are meant to be read together.
+      map.addLayer({
+        id: 'downtown-boundary-line', type: 'line', source: 'downtown-boundary',
+        layout: { visibility: 'none' },
+        paint: { 'line-color': '#1e3a8a', 'line-width': 4, 'line-dasharray': [6, 2] },
       });
       // Zoning code label, placed at the polygon centroid by default.
       // Filtered to codes ≤5 chars so long edge-cases (e.g. an unusual
@@ -3415,6 +3432,23 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
           restricting residential development by proximity to the
           airport). Neither is mapped here.</small>
         </div>`));
+      // The zoning line was checked 2026-12-23 against dxrp-w6re on a ~60 m
+      // grid: all four downtown sectors fall inside this boundary and no
+      // other zoning district does.
+      onLayerClick(map, 'downtown-boundary-fill', policyClick(() => `
+        <div style="line-height:1.4;max-width:300px">
+          <strong>Downtown Boundary</strong><br>
+          <em>CentrePlan 2050 plan area (By-law 72/2024)</em>
+          <hr style="margin:6px 0;border:none;border-top:1px solid #ddd">
+          <small>Land inside is zoned in the downtown sectors (Character,
+          Multi-Use, Downtown Living, Riverbank) under the Downtown Winnipeg
+          Zoning By-law 100/2004, not the Winnipeg Zoning By-law 200/2006.
+          Turn on Zoning for the sector.
+          <br><br>
+          <span style="color:#b45309">For a site on the line, confirm the
+          zoning with the City.</span>
+          <a href="https://dmis.winnipeg.ca/ViewByLaw?bylawId=8800&version=O" target="_blank" rel="noreferrer">By-law 72/2024</a></small>
+        </div>`));
       onLayerClick(map, 'malls-corridors-fill', policyClick((p) => `
         <div style="line-height:1.4">
           <strong>${escapeHtml(p.pdo_kind ?? 'Malls and Corridors PDO')}</strong>
@@ -3668,6 +3702,28 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
         map.getCanvas().style.cursor = 'help';
       });
       map.on('mouseleave', 'airport-area-fill', () => {
+        map.getCanvas().style.cursor = '';
+        hoodHoverPopup.remove();
+      });
+
+      // Downtown Boundary hover — one unlabelled polygon, same as airport.
+      map.on('mousemove', 'downtown-boundary-fill', (e) => {
+        if (hoverStoodDown()) { hoodHoverPopup.remove(); return; }
+        if (parcelAt(map, e.point)) { hoodHoverPopup.remove(); return; }
+        if (map.getLayoutProperty('downtown-boundary-fill', 'visibility') !== 'visible') {
+          hoodHoverPopup.remove();
+          return;
+        }
+        hoodHoverPopup
+          .setLngLat(e.lngLat)
+          .setHTML('<span class="hood-hover-label">Downtown — CentrePlan 2050 plan area</span>')
+          .addTo(map);
+      });
+      map.on('mouseenter', 'downtown-boundary-fill', () => {
+        if (map.getLayoutProperty('downtown-boundary-fill', 'visibility') !== 'visible') return;
+        map.getCanvas().style.cursor = 'help';
+      });
+      map.on('mouseleave', 'downtown-boundary-fill', () => {
         map.getCanvas().style.cursor = '';
         hoodHoverPopup.remove();
       });
@@ -4584,6 +4640,10 @@ export function setZoningMode(map, mode) {
     // Above the citywide parcel lines (which would otherwise hide the zone
     // edge under every lot line), below the results and the subject.
     if (lineLabel === 'visible' && map.getLayer('assess-context-fill')) map.moveLayer(id, 'assess-context-fill');
+  }
+  // The Downtown Boundary outline stays above the zone edges just raised.
+  if (lineLabel === 'visible' && map.getLayer('downtown-boundary-line') && map.getLayer('assess-context-fill')) {
+    map.moveLayer('downtown-boundary-line', 'assess-context-fill');
   }
   if (map.getLayer('zoning-label')) map.setLayoutProperty('zoning-label', 'visibility', lineLabel);
   // While the district colours are showing, the yellow result highlight

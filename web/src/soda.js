@@ -106,6 +106,7 @@ const SECONDARY_PLAN_PRECINCT_URL  = 'https://data.winnipeg.ca/resource/xh28-4sm
 const SECONDARY_PLAN_REDEV_URL     = 'https://data.winnipeg.ca/resource/piz6-n3at.geojson';  // OurWPG Major Redev Site (11)
 const INFILL_GUIDELINE_URL         = 'https://data.winnipeg.ca/resource/5guk-f7xw.geojson';  // OurWPG Mature Community
 const AIRPORT_AREA_URL             = 'https://data.winnipeg.ca/resource/3nva-2f66.geojson';  // OurWPG Airport Area
+const DOWNTOWN_BOUNDARY_URL        = 'https://data.winnipeg.ca/resource/c26m-yeye.geojson';  // CentrePlan 2050 Downtown Boundary
 const MALLS_REGIONAL_CENTRE_URL    = 'https://data.winnipeg.ca/resource/wv32-jdtk.geojson';  // OurWPG Regional Mixed Use Centre
 const CORRIDORS_URBAN_URL          = 'https://data.winnipeg.ca/resource/t4kh-5gtd.geojson';  // OurWPG Urban Mixed Use Corridor
 const CORRIDORS_REGIONAL_URL       = 'https://data.winnipeg.ca/resource/ahzi-uwu2.geojson';  // OurWPG Regional Mixed Use Corridor
@@ -129,6 +130,7 @@ export const SOCRATA_SOURCES = [
   { id: 'xh28-4smq', label: 'OurWinnipeg Precincts' },
   { id: 'piz6-n3at', label: 'OurWinnipeg Major Redevelopment Sites' },
   { id: '5guk-f7xw', label: 'OurWinnipeg Mature Communities (Infill)' },
+  { id: 'c26m-yeye', label: 'Downtown Boundary' },
   { id: 'wv32-jdtk', label: 'Regional Mixed Use Centres' },
   { id: 't4kh-5gtd', label: 'Urban Mixed Use Corridors' },
   { id: 'ahzi-uwu2', label: 'Regional Mixed Use Corridors' },
@@ -2414,6 +2416,15 @@ export async function fetchInfillGuidelineArea() {
  */
 export async function fetchAirportArea() {
   return fetchAllAndCache('airportArea', AIRPORT_AREA_URL);
+}
+
+/**
+ * Fetch the Downtown Boundary (c26m-yeye), the CentrePlan 2050 plan area
+ * (By-law 72/2024). One polygon with an `id` and nothing else, so the app
+ * supplies the wording.
+ */
+export async function fetchDowntownBoundary() {
+  return fetchAllAndCache('downtownBoundary', DOWNTOWN_BOUNDARY_URL);
 }
 
 /**

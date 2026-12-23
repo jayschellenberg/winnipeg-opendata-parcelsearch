@@ -1424,6 +1424,7 @@
           <button id="infill-toggle" type="button" data-icon="🧱" class="secondary" data-layer-set="planning" aria-pressed="false" title="Where the City's Residential Infill Guidelines apply, split the way the City's Property Map splits it: Infill Guideline Area 1 (predominantly R1) and Area 2 (predominantly R2), each with Airport PDO and Secondary Plan variants, inside the OurWinnipeg Mature Community boundary. The split is traced from the City map at about 1 m; verify at the lot line.">Infill Area</button>
           <button id="malls-corridors-toggle" type="button" data-icon="🛍️" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Malls and Corridors PDO — Regional Mixed Use Centres + Urban + Regional Corridors">Malls/Corridors</button>
           <button id="airport-toggle" type="button" data-icon="✈️" class="secondary" data-layer-set="planning" aria-pressed="false" title="OurWinnipeg Airport Area — the Complete Communities policy area around Richardson International. Not the Airport PDO (zoning) and not the provincial Airport Vicinity Protection Area.">Airport Area</button>
+          <button id="downtown-toggle" type="button" data-icon="🏙️" class="secondary" data-layer-set="planning" aria-pressed="false" title="Downtown Boundary — the City's CentrePlan 2050 plan area (By-law 72/2024). Land inside is zoned under the Downtown Winnipeg Zoning By-law 100/2004, not the Winnipeg Zoning By-law 200/2006.">Downtown Boundary</button>
           <!-- CentrePort: the City of Winnipeg part of CentrePort Canada.
                No City or provincial layer carries it; outline taken from
                CentrePort Canada's interactive map by
@@ -1832,6 +1833,14 @@
                 around Richardson International.<br>
                 <span class="legend-caveat">Not the Airport PDO (zoning), not
                 the provincial AVPA.</span></p>
+            </div>
+            <div id="downtown-legend" class="map-legend downtown-legend" hidden>
+              <strong>Downtown Boundary</strong>
+              <ul>
+                <li><span class="swatch downtown-swatch"></span>CentrePlan 2050 plan area</li>
+              </ul>
+              <p class="legend-note">Zoned under the Downtown Zoning By-law
+                (100/2004), not By-law 200/2006.</p>
             </div>
             <!-- Transit Walkshed (Zoning Schedule AC Map 2). One
                  unlabelled MultiPolygon, so the legend names it and
