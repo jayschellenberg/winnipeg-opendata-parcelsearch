@@ -3,26 +3,36 @@
  * Map, classed as increasing, declining or stable since about 2010.
  *
  * Deliberately slow to call a change (Jason, 2026-12-23: "would rather show
- * stable than definitive increases or declines if changes are small"). The
- * counts are noisy: between the 2022 and 2023 maps half the streets moved
- * more than 11% and one in ten more than 37%; between 2023 and 2024 one in
- * ten moved more than 17%. So periods are averaged, and a street is called
- * up or down only when ALL of these hold; anything else is stable:
- *   1. the averages differ by at least MIN_PCT percent;
- *   2. they differ by at least MIN_VEHICLES a day (20% of a quiet street is
- *      a handful of cars);
- *   3. every recent figure is beyond every early figure, so one odd year
- *      cannot make a trend.
- * 2022 is left out of the recent period: traffic was still unsettled.
+ * stable than definitive increases or declines if changes are small", and no
+ * trend resting on one very high or very low count). The counts are noisy:
+ * between the 2022 and 2023 maps half the streets moved more than 11%.
+ *
+ * Each period's MIDDLE value (median) is used, so one extreme count does not
+ * set it. A street is called up or down only when:
+ *   1. the two middle values differ by at least MIN_PCT percent;
+ *   2. and by at least MIN_VEHICLES a day (20% of a quiet street is a
+ *      handful of cars);
+ *   3. and both still hold after leaving out any one count;
+ *   4. and, where the early period is a single count, a different 2018 or
+ *      2019 count is within MIN_PCT of it.
+ * Anything else is stable. The City often reprints a figure on the next map,
+ * so a run of identical figures counts once.
+ *
+ * Tested 2026-12-23 by halving, then raising by 60%, each count on each
+ * street in turn: a stable street turned into a false trend 5% of the time,
+ * against 21% for the first version, which compared averages.
  *
  * Only figures the City printed are used, never those estimated from line
- * width. A street without an early figure or without both recent ones is
+ * width. A street without an early figure or without two recent ones is
  * "not enough counts", not stable.
  */
 import { TRAFFIC_FLOW_YEAR, bearingNear, flowHistory } from './trafficFlowMap.js';
 
-export const EARLY_YEARS = [2008, 2009, 2012];
-export const RECENT_YEARS = [2023, 2024];
+export const EARLY_YEARS = [2008, 2009, 2012, 2015];
+export const RECENT_YEARS = [2022, 2023, 2024];
+const MIN_RECENT = 2;
+/** Used only to back up an early period that is a single count. */
+const BACKUP_YEARS = [2018, 2019];
 export const MIN_PCT = 20;
 export const MIN_VEHICLES = 1500;
 
@@ -35,26 +45,46 @@ export const CHANGE_CLASSES = [
 ];
 const classOf = (key) => CHANGE_CLASSES.find((c) => c.key === key);
 
-const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+function median(values) {
+  const a = [...values].sort((x, y) => x - y);
+  const mid = a.length >> 1;
+  return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+}
 
-/** Rows [{year, volume, exact}] -> {key, early, recent, pct}; averages null when missing. */
+function direction(early, recent) {
+  const a = median(early);
+  const b = median(recent);
+  if (Math.abs(b / a - 1) * 100 < MIN_PCT || Math.abs(b - a) < MIN_VEHICLES) return 'stable';
+  return b > a ? 'up' : 'down';
+}
+
+/** The list with each entry left out in turn (nothing to leave out of one). */
+const leaveOneOut = (a) => (a.length > 1 ? a.map((_, i) => a.filter((__, j) => j !== i)) : []);
+
+/**
+ * Rows [{year, volume, exact}] -> {key, early, recent, pct, oneEarly}.
+ * early / recent are the middle values (null when missing); oneEarly says the
+ * early period is a single count, reprinted or alone.
+ */
 export function classifyChange(rows) {
-  const pick = (years) => (rows || [])
-    .filter((r) => years.includes(r.year) && r.exact && r.volume > 0)
-    .map((r) => r.volume);
-  const a = pick(EARLY_YEARS);
-  const b = pick(RECENT_YEARS);
-  if (!a.length || b.length < RECENT_YEARS.length) {
-    return { key: 'none', early: a.length ? mean(a) : null, recent: b.length ? mean(b) : null, pct: null };
+  const printed = (years) => (rows || []).filter((r) => years.includes(r.year) && r.exact && r.volume > 0);
+  const distinct = (list) => list.filter((r, i) => i === 0 || r.volume !== list[i - 1].volume).map((r) => r.volume);
+  const recentRows = printed(RECENT_YEARS);
+  const a = distinct(printed(EARLY_YEARS));
+  const b = distinct(recentRows);
+  const early = a.length ? median(a) : null;
+  const recent = b.length ? median(b) : null;
+  const oneEarly = a.length === 1;
+  if (!a.length || recentRows.length < MIN_RECENT) return { key: 'none', early, recent, pct: null, oneEarly };
+  let key = direction(a, b);
+  if (leaveOneOut(a).some((x) => direction(x, b) !== key) || leaveOneOut(b).some((x) => direction(a, x) !== key)) {
+    key = 'stable';
   }
-  const early = mean(a);
-  const recent = mean(b);
-  const pct = (recent / early - 1) * 100;
-  const big = Math.abs(pct) >= MIN_PCT && Math.abs(recent - early) >= MIN_VEHICLES;
-  let key = 'stable';
-  if (big && Math.min(...b) > Math.max(...a)) key = 'up';
-  if (big && Math.max(...b) < Math.min(...a)) key = 'down';
-  return { key, early, recent, pct };
+  // Nothing can be left out of a single early count, so it needs a second,
+  // different figure near it before it can carry a trend.
+  if (oneEarly && !printed(BACKUP_YEARS).some((r) => r.volume !== a[0]
+    && Math.abs(r.volume / a[0] - 1) * 100 < MIN_PCT)) key = 'stable';
+  return { key, early, recent, pct: (recent / early - 1) * 100, oneEarly };
 }
 
 /** Points at a quarter, half and three quarters along a line's longest part. */
@@ -121,6 +151,7 @@ export function buildTrafficChange(byYear) {
         volume_label: called ? roughPct(c.pct) : '',
         early: c.early,
         recent: c.recent,
+        one_early: c.oneEarly ? 1 : 0,
         history: JSON.stringify(history),
       },
     };
@@ -146,11 +177,15 @@ export function changePopupParts(p) {
   const key = p?.change_key;
   const lines = [];
   if (key !== 'none') {
-    lines.push(`Average ${vehicles(p.early)} a day in ${EARLY_YEARS[0]} to ${EARLY_YEARS[EARLY_YEARS.length - 1]}, `
-      + `${vehicles(p.recent)} in ${RECENT_YEARS.join(' and ')}`);
+    lines.push(`Typically ${vehicles(p.early)} a day in ${EARLY_YEARS[0]} to ${EARLY_YEARS[EARLY_YEARS.length - 1]}, `
+      + `${vehicles(p.recent)} in ${RECENT_YEARS[0]} to ${RECENT_YEARS[RECENT_YEARS.length - 1]}`);
   }
-  if (key === 'up' || key === 'down') lines.push(`About ${roughPct((p.recent / p.early - 1) * 100)}`);
-  if (key === 'stable') lines.push('Any difference is within the normal swing of these counts, or the years do not agree.');
+  if (key === 'up' || key === 'down') {
+    const one = Number(p.one_early) === 1;
+    lines.push(`About ${roughPct((p.recent / p.early - 1) * 100)}${one ? '' : ', and it holds with any one count left out'}`);
+    if (one) lines.push('The City printed one early count here; its 2018 or 2019 count is close to it.');
+  }
+  if (key === 'stable') lines.push('Any difference is within the normal swing of these counts, or it rests on one count.');
   if (key === 'none') lines.push('The City did not print enough figures here to compare the two periods.');
   return {
     heading: `Traffic: ${(classOf(key)?.label || '').toLowerCase()}`,

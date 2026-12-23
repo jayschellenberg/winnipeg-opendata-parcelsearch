@@ -3612,7 +3612,7 @@ async function toggleContam() {
 // Traffic has three sources (Source dropdown under the button):
 //   flow   — the City's yearly Traffic Flow Map (lib/trafficFlowMap.js): one
 //            year, every major street, a static file. The default.
-//   change — those yearly maps compared, 2008-2012 with 2023-2024
+//   change — those yearly maps compared, 2008-2015 with 2022-2024
 //            (lib/trafficChange.js): increase, decline or stable.
 //   counts — the live midblock count studies + permanent stations
 //            (soda.js fetchTrafficVolumes): each block at its latest study,
@@ -3641,7 +3641,7 @@ async function loadTrafficSource(source) {
 setFlowHistoryProvider(async (lngLat, bearing) => flowHistory(await fetchAllTrafficFlow(), lngLat, bearing));
 
 function trafficLegendTitle(source, { lines, stations }) {
-  if (source === 'change') return 'Traffic change · 2008–2012 to 2023–2024';
+  if (source === 'change') return 'Traffic change · 2008–2015 to 2022–2024';
   const year = sourceYear(source);
   if (year) return `24h Traffic · City flow map ${year}`;
   // Corridors show their latest study; stations their latest complete year.

@@ -136,17 +136,23 @@ Rules in `lib/trafficChange.js`, tested in `test/trafficChange.test.js`.
 
 Slow to call a change on purpose: Jason asked for stable rather than a
 definite increase or decline when changes are small. The figures are noisy
-(from the 2022 to the 2023 map half the streets moved more than 11%), so the
-view compares averages, 2008/2009/2012 against 2023/2024, and calls a change
-only when all three hold:
+(from the 2022 to the 2023 map half the streets moved more than 11%), and he
+also asked that no trend rest on one very high or very low count. So the view
+compares each period's middle value (median), 2008/2009/2012/2015 against
+2022/2023/2024, and calls a change only when all of these hold:
 
-- the averages differ by 20% or more (`MIN_PCT`);
+- the middle values differ by 20% or more (`MIN_PCT`);
 - and by 1,500 vehicles a day or more (`MIN_VEHICLES`);
-- and every recent figure is beyond every early one.
+- and both still hold with any one count left out;
+- and, where the early period is a single count, a different 2018 or 2019
+  count is within 20% of it.
 
-Only figures printed on the City maps count. 2022 is left out as unsettled.
-First result: 46 up, 62 down, 250 stable, 55 not enough counts. The session
-chose the numbers from the noise; they are two constants to change.
+A figure the City reprinted on the next map counts once. Only figures printed
+on the City maps count. Result: 12 up, 25 down, 333 stable, 43 not enough
+counts. Tested by halving, then raising by 60%, each count on each street in
+turn: a stable street became a false trend 5% of the time and no trend
+reversed; the first version, which compared averages (46 up, 62 down), did so
+21% of the time. The session chose the numbers; they are constants to change.
 
 ## Downtown Boundary layer
 
