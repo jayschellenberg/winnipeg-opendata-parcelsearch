@@ -22,6 +22,7 @@ import {
   centreOf, bboxOf, nearby, clean, fmtDistance, fmtMoney, fmtInt, CENSUS_FIELDS, censusColumns, settle, pageFooterCss, isBlankCanvas,
 } from '../lib/reportData.js';
 import { renderAssessmentHistory } from './assessmentHistory.js';
+import { enableCopy } from './copyWord.js';
 import { censusArea } from '../lib/censusArea.js';
 import { fetchFloodOverlay } from '../lib/floodOverlay.js';
 import { heritageFeatures, heritagePopupParts } from '../lib/historicalResources.js';
@@ -282,6 +283,7 @@ async function main() {
   pageCss.textContent = pageFooterCss(`${$('rp-title').textContent} · ${$('rp-sub').textContent} · ${$('rp-date').textContent}`);
   document.head.append(pageCss);
   $('rp-print').disabled = false;
+  enableCopy();
 }
 
 function renderMap(subject) {

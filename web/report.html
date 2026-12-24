@@ -17,7 +17,10 @@
   <body>
     <div class="rp-toolbar">
       <a href="./index.html">&larr; Back to the search</a>
-      <button id="rp-print" type="button" disabled>Print or save as PDF</button>
+      <div class="rp-actions">
+        <button id="rp-copy" type="button" disabled aria-live="polite" title="Copy the whole report, then paste into Word">Copy for Word</button>
+        <button id="rp-print" type="button" disabled>Print or save as PDF</button>
+      </div>
     </div>
     <article class="rp-page">
       <header class="rp-header">
