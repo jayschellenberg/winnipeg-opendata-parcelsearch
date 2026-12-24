@@ -19,7 +19,7 @@ import {
 } from '../soda.js';
 import { floodToolUrl, assessmentUrl } from '../lib/links.js';
 import {
-  centreOf, bboxOf, nearby, clean, fmtDistance, fmtMoney, fmtInt, CENSUS_FIELDS, censusColumns,
+  centreOf, bboxOf, nearby, clean, fmtDistance, fmtMoney, fmtInt, CENSUS_FIELDS, censusColumns, settle, pageFooterCss, isBlankCanvas,
 } from '../lib/reportData.js';
 import { renderAssessmentHistory } from './assessmentHistory.js';
 import { censusArea } from '../lib/censusArea.js';
@@ -45,7 +45,6 @@ const cite = (what, detail) => sources.push({ what, detail });
 const section = (id, title, html) => { const el = $(id); if (!el) return; el.innerHTML = `<h2>${esc(title)}</h2>${html}`; el.hidden = false; };
 const dl = (pairs) => `<dl class="rp-dl">${pairs.filter(([, v]) => v != null && v !== '')
   .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
-const settle = async (p) => { try { return await p; } catch (err) { console.warn(err); return undefined; } };
 const table = (head, rows) => `<table class="rp-table"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const NOT_LOADED = '<p><strong>Could not be checked:</strong> the data did not load. Reload the report.</p>';
 const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
@@ -172,7 +171,7 @@ async function main() {
     const on = hf.onSite.map((f) => {
       const h = heritagePopupParts(f.properties);
       return `<h3>On this site: ${esc(h.heading)}</h3><p><strong>${esc(h.status)}.</strong> ${esc(h.effect)}</p><p>${h.lines.map(esc).join('<br>')}</p>`
-        + (h.protectedElements ? `<p><strong>Protected elements:</strong> ${esc(h.protectedElements)}</p>` : '')
+        + (h.protectedElements ? `<p class="rp-long"><strong>Protected elements:</strong> ${esc(h.protectedElements)}</p>` : '')
         + (h.links.length ? `<p>${h.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noreferrer">${esc(l.label)}</a>`).join(' · ')}</p>` : '');
     }).join('');
     section('rp-heritage', 'Heritage', on + (hf.near.length
@@ -279,6 +278,9 @@ async function main() {
 
   section('rp-sources', 'Sources and vintage', `<ul>${sources.map((s) => `<li><strong>${esc(s.what)}:</strong> ${esc(s.detail)}</li>`).join('')}</ul>`);
   $('rp-status').hidden = true;
+  const pageCss = document.createElement('style');
+  pageCss.textContent = pageFooterCss(`${$('rp-title').textContent} · ${$('rp-sub').textContent} · ${$('rp-date').textContent}`);
+  document.head.append(pageCss);
   $('rp-print').disabled = false;
 }
 
@@ -290,7 +292,7 @@ function renderMap(subject) {
     style: {
       version: 8,
       sources: {
-        imagery: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 256, maxzoom: 20, attribution: 'Imagery: Esri, Maxar, Earthstar Geographics' },
+        imagery: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 128, maxzoom: 19, attribution: 'Imagery: Esri, Maxar, Earthstar Geographics' },
         parcel: { type: 'geojson', data: subject },
       },
       layers: [
@@ -301,15 +303,26 @@ function renderMap(subject) {
     interactive: false,
     attributionControl: { compact: false },
     preserveDrawingBuffer: true,
+    // Twice the screen's detail (with the half-size tiles above), for paper.
+    pixelRatio: 2,
   });
   const pts = subject.geometry.type === 'Polygon' ? subject.geometry.coordinates.flat() : subject.geometry.coordinates.flat(2);
   const xs = pts.map((q) => q[0]); const ys = pts.map((q) => q[1]);
   map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 60, maxZoom: 19, duration: 0 });
   let frozen = false;
+  // A tab that is not in front draws nothing: try again each second, and as
+  // soon as the tab is shown, rather than keep an empty picture.
+  let timer = null;
+  const retry = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!frozen) { map.once('idle', freeze); map.triggerRepaint(); } }, 1000);
+  };
+  document.addEventListener('visibilitychange', () => { if (!frozen && !document.hidden) { map.once('idle', freeze); map.triggerRepaint(); } });
   const freeze = () => {
     if (frozen) return;
-    frozen = true;
     try {
+      if (isBlankCanvas(map.getCanvas())) { retry(); return; }
+      frozen = true;
       const img = new Image();
       img.alt = 'Aerial view of the parcel with its boundary outlined';
       img.className = 'rp-map-img';
@@ -323,7 +336,7 @@ function renderMap(subject) {
     } catch (err) { console.warn('map snapshot failed', err); }
   };
   map.once('idle', freeze);
-  window.addEventListener('beforeprint', () => { map.triggerRepaint(); freeze(); }, { once: true });
+  window.addEventListener('beforeprint', () => { if (!frozen) { map.redraw(); freeze(); } });
   cite('Imagery', 'Esri World Imagery (display only).');
 }
 

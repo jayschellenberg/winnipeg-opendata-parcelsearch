@@ -10,6 +10,37 @@ export function reportUrl(muniNameWithTyp, rollNoTxt) {
   return `./report.html?${q}`;
 }
 
+/** How long one source may hold up the report. */
+export const SOURCE_WAIT_MS = 20000;
+/**
+ * A source's data, or undefined when it failed or took longer than `ms`, which
+ * the report prints as "could not be checked". Without the limit one hung
+ * government server kept the whole report on "Loading".
+ */
+export async function settle(promise, ms = SOURCE_WAIT_MS) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms); });
+  try { return await Promise.race([promise, limit]); } catch (err) { console.warn(err); return undefined; } finally { clearTimeout(timer); }
+}
+
+/** True when nothing was ever drawn: a map in a tab that is not in front. */
+export function isBlankCanvas(canvas) {
+  const small = document.createElement('canvas');
+  small.width = 16; small.height = 8;
+  const ctx = small.getContext('2d');
+  ctx.drawImage(canvas, 0, 0, 16, 8);
+  const px = ctx.getImageData(0, 0, 16, 8).data;
+  for (let i = 3; i < px.length; i += 4) if (px[i] > 0) return false;
+  return true;
+}
+
+/** Print footer: which property, and page x of y (CSS page margin boxes). */
+export function pageFooterCss(text) {
+  const safe = String(text ?? '').replace(/[\s<>]/g, ' ').replace(/["\\]/g, '\\$&');
+  const font = 'font: 9px Inter, "Segoe UI", sans-serif; color: #5b6670;';
+  return `@page { @bottom-left { content: "${safe}"; ${font} } @bottom-right { content: "Page " counter(page) " of " counter(pages); ${font} } }`;
+}
+
 /** Great-circle distance in metres. */
 export function distanceM(lat1, lon1, lat2, lon2) {
   const R = 6371008.8;

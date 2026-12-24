@@ -196,7 +196,7 @@ export function changePopupParts(p) {
   }
   if (key === 'up' || key === 'down') {
     const one = Number(p.one_early) === 1;
-    lines.push(`About ${roughPct((p.recent / p.early - 1) * 100)}${one ? '' : ', and it holds with any one count left out'}`);
+    lines.push(`About ${roughPct((p.recent / p.early - 1) * 100)}${one ? '' : ', and it holds with any one count left out.'}`);
     if (one) lines.push('The City printed one early count here; its 2018 or 2019 count is close to it.');
   }
   if (key === 'stable') lines.push('Any difference is within the normal swing of these counts, or it rests on one count.');
