@@ -22,7 +22,7 @@ const hoverStoodDown = () => hoverOff || isShapeDrawing() || isMeasuring();
 import { DIMS_MIN_ZOOM, dimsSideFilter } from './lib/dimensionLabels.js';
 import { addMlsAreaLayers, mlsAreaHtml } from './lib/mlsAreas.js';
 import { addFloodLayers } from './lib/floodOverlay.js';
-import { createClickPopup } from './lib/clickPopup.js';
+import { createClickPopup, POPUP_RANK } from './lib/clickPopup.js';
 import { addUnitLabelLayers } from './lib/unitLabels.js';
 import { loadMlsAreaLookup, mlsAreaAt } from './lib/mlsAreaLookup.js';
 import { addMultiFamilyLayers, MF_MIN_DU } from './lib/multiFamily.js';
@@ -2930,7 +2930,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // stay put, not a new card. Content is recomputed from the layers
       // under the click (not from e.features) so a parcel hit in both
       // layers renders one combined block, identical to hover.
-      const resultClickPopup = createClickPopup(maplibregl.Popup, map);
+      const resultClickPopup = createClickPopup(maplibregl.Popup, map, { rank: POPUP_RANK.parcel });
       // Keep the sticky parcel popup inside the map and clear of the Find
       // box (2026-12-03). MapLibre's own placement only knows the map's
       // edges, and only by the popup's size: on a short map (browser zoom
@@ -3059,7 +3059,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // is only for parcels NOT in the active search, since for
       // active-result parcels the row click + parcel-summary card
       // already handle the interaction.
-      const citywideClickPopup = createClickPopup(maplibregl.Popup, map);
+      const citywideClickPopup = createClickPopup(maplibregl.Popup, map, { rank: POPUP_RANK.parcel });
       // One handler for the two layers that expose a NON-result parcel to a
       // click: the citywide wash, and the amber Zoning Changes fill, which is
       // its own hit target so a rezoned parcel opens its popup (by-law block
@@ -3254,7 +3254,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       map.on('mouseleave', 'new-condos-point', () => { map.getCanvas().style.cursor = ''; });
 
       // Click an MLS area -> its code and board.
-      const mlsPopup = createClickPopup(maplibregl.Popup, map);
+      const mlsPopup = createClickPopup(maplibregl.Popup, map, { rank: POPUP_RANK.area });
       onLayerClick(map, 'mls-area-fill', (e) => {
         if (map.getLayoutProperty('mls-area-fill', 'visibility') !== 'visible') return;
         const p = e.features?.[0]?.properties;
@@ -3269,7 +3269,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
 // Click a zoning polygon → show a popup with the zone code and
       // description. Skipped when the zoning layer is hidden (clicks pass
       // through to whatever's underneath, including parcel-fill above it).
-      const zoningPopup = createClickPopup(maplibregl.Popup, map);
+      const zoningPopup = createClickPopup(maplibregl.Popup, map, { rank: POPUP_RANK.area });
       onLayerClick(map, 'zoning-fill', (e) => {
         // Don't intercept the click if a parcel was also under it — let the
         // parcel handler win since that's the user's primary interest.
@@ -3294,7 +3294,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // Click popups for the OurWinnipeg overlays. Each defers to the
       // parcel-fill click first so a click that lands on both a parcel
       // and an overlay still scrolls the table to the parcel's row.
-      const policyPopup = createClickPopup(maplibregl.Popup, map);
+      const policyPopup = createClickPopup(maplibregl.Popup, map, { rank: POPUP_RANK.area });
       const policyClick = (htmlBuilder) => (e) => {
         const parcelHit = map.queryRenderedFeatures(e.point, { layers: ['parcel-fill'] });
         if (parcelHit.length > 0) return;
@@ -3882,7 +3882,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
       // Click priority: an assessment-parcel click must take precedence over the
       // survey lot beneath it. Each layer defers to higher-priority historical
       // layers rendered under the same point.
-      histClickPopup = createClickPopup(maplibregl.Popup, map, { maxWidth: '340px' });
+      histClickPopup = createClickPopup(maplibregl.Popup, map, { rank: POPUP_RANK.parcel, maxWidth: '340px' });
       let histPopupToken = 0;
       // lineageKind: which archive file answers this layer ('lineage' by roll,
       // 'survey-lineage' by survey id), or null for zoning, which has none.

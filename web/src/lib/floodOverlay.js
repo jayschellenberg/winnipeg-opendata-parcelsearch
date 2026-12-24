@@ -11,7 +11,7 @@
  */
 import maplibregl from 'maplibre-gl';
 import { FLOOD_GROUPS, floodColorStops, floodZone } from './flood.js';
-import { createClickPopup } from './clickPopup.js';
+import { createClickPopup, POPUP_RANK } from './clickPopup.js';
 
 const GROUP_BY_KEY = new Map(FLOOD_GROUPS.map((g) => [g.key, g]));
 const emptyFc = () => ({ type: 'FeatureCollection', features: [] });
@@ -34,7 +34,7 @@ export function floodHtml(p) {
 /** Add the five (hidden) flood groups beneath `beforeId`. */
 export function addFloodLayers(map, { beforeId } = {}) {
   const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
-  const popup = createClickPopup(maplibregl.Popup, map);
+  const popup = createClickPopup(maplibregl.Popup, map, { rank: POPUP_RANK.area });
   for (const group of FLOOD_GROUPS) {
     if (map.getSource(group.source)) continue;
     map.addSource(group.source, { type: 'geojson', data: emptyFc() });
