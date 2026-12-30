@@ -39,7 +39,7 @@ JSON shards for the MAO assessment + legal index.
   on top of a long-standing `style.css`. Design tokens defined in
   [web/src/lib/tailwind.css](web/src/lib/tailwind.css) via the v4
   `@theme` block.
-- **Map**: MapLibre GL 4.7.x, `@mapbox/mapbox-gl-draw` for the
+- **Map**: MapLibre GL 5.24.x, `@mapbox/mapbox-gl-draw` for the
   measurement tool, several `@turf/*` helpers for spatial joins.
 - **Data**: ArcGIS REST FeatureServers for parcels (Roll_Entry),
   zoning by-laws, development plan designations, contaminated

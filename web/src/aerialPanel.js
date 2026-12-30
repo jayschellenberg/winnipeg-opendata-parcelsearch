@@ -58,7 +58,7 @@ export function createAerialMap(year, container, { camera, feats = [], outlined 
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
-    preserveDrawingBuffer: true, // read back for the saved image
+    canvasContextAttributes: { preserveDrawingBuffer: true }, // read back for the saved image
   });
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();

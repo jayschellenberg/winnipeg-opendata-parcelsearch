@@ -684,7 +684,7 @@ export function initMap(container, { onFeatureClick, onBasemapChange, onLocate }
     // Keep the WebGL framebuffer readable so canvas.toDataURL() works
     // for the "Generate Static Map" feature. Small perf cost on
     // continuous interaction; fine for our scale.
-    preserveDrawingBuffer: true,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
   });
 
   // Expose for debugging in any environment. Lets the dev console (or

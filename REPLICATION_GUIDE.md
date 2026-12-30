@@ -1230,7 +1230,7 @@ seenEdges.add(key);
 ```js
 const map = new maplibregl.Map({
   // ...
-  preserveDrawingBuffer: true,
+  canvasContextAttributes: { preserveDrawingBuffer: true }, // MapLibre 5; ignored at the top level
 });
 ```
 

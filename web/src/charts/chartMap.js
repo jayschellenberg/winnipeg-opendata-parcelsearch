@@ -103,7 +103,7 @@ export function createChartMap() {
     center: [-97.14, 49.89],
     zoom: 10,
     attributionControl: { compact: true },
-    preserveDrawingBuffer: true,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
