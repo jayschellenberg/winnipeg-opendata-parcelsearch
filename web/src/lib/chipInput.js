@@ -204,6 +204,10 @@ export function initChipInput(wrapperEl, { onEnterEmpty } = {}) {
     setTimeout(() => { commit(); }, 50);
   });
 
+  // For a caller about to read the hidden input: take what is typed now. A
+  // quick click on Search arrives before the blur timer above has run.
+  hidden.addEventListener('chip-input:commit', () => { commit(); });
+
   // Paste of comma-separated text expands immediately. The native
   // paste fires the keydown listener too, but the input value
   // hasn't updated yet at that point — easier to handle here.
