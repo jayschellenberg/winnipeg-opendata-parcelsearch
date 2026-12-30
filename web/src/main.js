@@ -1237,7 +1237,10 @@ async function handleLocate() {
 }
 if (import.meta.env?.DEV) window.__handleLocate = handleLocate;   // dev-only handle for driving it without GPS
 
-$search.addEventListener('click', runSearch);
+$search.addEventListener('click', () => {
+  $roll.dispatchEvent(new Event('chip-input:commit'));
+  runSearch();
+});
 $clear.addEventListener('click', clearAll);
 
 // The topbar title is the app's home button: everything Clear does, landing
