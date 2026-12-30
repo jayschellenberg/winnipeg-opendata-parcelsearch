@@ -304,7 +304,7 @@ function renderMap(subject) {
     },
     interactive: false,
     attributionControl: { compact: false },
-    preserveDrawingBuffer: true,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
     // Twice the screen's detail (with the half-size tiles above), for paper.
     pixelRatio: 2,
   });
