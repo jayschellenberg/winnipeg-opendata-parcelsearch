@@ -120,8 +120,9 @@ export default defineConfig({
     proxy: {
       // City of Winnipeg PP&D permit portal (JSP, no CORS) for the
       // parcel card's Permits dialog. Same path as the vercel.json
-      // rewrite: /proxy/ppd/<Search>/<page> -> /Permits/<Search>/<page>.
-      '/proxy/ppd/': {
+      // rewrite: /proxy/ppd/<Search>/<page> -> /Permits/<Search>/<page>,
+      // and only the pages the dialog uses.
+      '^/proxy/ppd/(PropertyPermitSearch|OccupancyPermitSearch)/(Proc|AddressSelect|Results|WinnipegAddress)\\.jsp(\\?|$)': {
         target: 'https://ppdportal.winnipeg.ca',
         changeOrigin: true,
         secure: true,
