@@ -35,7 +35,7 @@
 #
 # PREREQUISITES: OSGeo4W GDAL >= 3.11 with the ECW plugin (this script sources
 # o4w_env.bat itself), go-pmtiles (..\..\tools\pmtiles.exe), and disk: about
-# the largest source ECW + ~21 GB master + ~2x the final archive.
+# the largest source ECW + ~21 GB master + ~3x the final archive.
 #
 # Usage:
 #   pwsh -File r\build_ortho_tiles.ps1 -Year 2024 -WorkDir D:\WpgOrtho\2024
@@ -320,7 +320,14 @@ Write-Host "  MBTiles: $([math]::Round((Get-Item $mbt).Length/1GB,2)) GB"
 
 Step "MBTiles -> PMTiles"
 Remove-Item $pm -Force -ErrorAction SilentlyContinue
-& $PmtilesExe convert $mbt $pm; Check 'pmtiles convert'
+# On Windows go-pmtiles leaves its temp copy of the tiles behind (as big as the
+# archive: nine years left 80 GB in %TEMP%, found 2027-01-01). Give it a folder
+# of its own here and remove that, whether or not the convert worked.
+$pmTmp = Join-Path $WorkDir 'pmtiles-tmp'
+Remove-Item $pmTmp -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $pmTmp | Out-Null
+try     { & $PmtilesExe convert $mbt $pm "--tmpdir=$pmTmp"; Check 'pmtiles convert' }
+finally { Remove-Item $pmTmp -Recurse -Force -ErrorAction SilentlyContinue }
 Remove-Item $mbt -Force
 Write-Host "  PMTiles: $([math]::Round((Get-Item $pm).Length/1GB,2)) GB  -> $pm"
 & $PmtilesExe show $pm 2>&1 | Select-String -Pattern 'tile type|min zoom|max zoom|bounds' | ForEach-Object { "    $_" }
