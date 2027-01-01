@@ -14,8 +14,7 @@
 #
 # Why this is needed: refresh_assets.ps1 -TestAlert from your own shell proves
 # the wiring under an INTERACTIVE logon. The scheduled tasks run S4U, which has
-# no DPAPI key, so Credential Manager (email) and gh's token store may fail
-# there while the interactive test passes. Only a run under S4U settles it.
+# no DPAPI key, so gh's token store may fail there while the interactive test passes. Only a run under S4U settles it.
 
 $ErrorActionPreference = 'Stop'
 $here     = $PSScriptRoot
@@ -67,6 +66,6 @@ $pushOk  = $text -match 'push=True'
 $ghOk    = $text -match 'gh auth status exit=0'
 Write-Host ("VERDICT under S4U:  email={0}  ntfy={1}  gh={2}" -f `
     $(if ($emailOk) {'OK'} else {'FAIL'}), $(if ($pushOk) {'OK'} else {'FAIL'}), $(if ($ghOk) {'OK'} else {'FAIL'}))
-if (-not $emailOk) { Write-Host "  email: Credential Manager entry WpgScheduleMail is not readable under S4U (see lib_mail.ps1 header)." }
+if (-not $emailOk) { Write-Host "  email: alert-email.local.txt was not readable, or the send failed, under S4U (see lib_mail.ps1 header)." }
 if (-not $ghOk)    { Write-Host "  gh: token store not readable under S4U; WpgParcelTilesMonthly's release step would fail." }
 Write-Host "Now check your inbox and the ntfy app for 'Wpg Open Data: TEST - asset refresh alerts'."

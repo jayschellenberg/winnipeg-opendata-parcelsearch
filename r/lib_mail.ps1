@@ -5,8 +5,8 @@
 # failure of an unattended job lands on Jason the day it happens, not at the
 # next appraisal.
 #
-# Tolerant by design: any error (missing module, missing credential,
-# SMTP rejection, no network) is logged and swallowed. The FAILED-*.txt
+# Tolerant by design: any error (missing settings file, SMTP rejection,
+# no network) is logged and swallowed. The FAILED-*.txt
 # marker at the WpgSnapshots archive root (written by the .ps1 jobs
 # themselves) remains the zero-dependency fallback signal -- email is
 # additive on top of that.
@@ -14,8 +14,7 @@
 # *** WHY TWO CHANNELS ***
 #
 # One channel is one silent failure away from no channel. Email here rides on a
-# Gmail app password in Windows Credential Manager; the day that password is
-# revoked or the credential store is reset, every alert stops and nothing says
+# Gmail app password; the day that password is revoked, every alert stops and nothing says
 # so -- the watchdogs go quiet exactly when they matter. The Manitoba sister
 # project hit this on 2026-08-12 and the fix there was the same shape: send on
 # both, and RECORD WHICH CHANNEL ACTUALLY WORKED rather than collapsing the two
@@ -40,28 +39,18 @@
 # swallows following code -- a silent parse corruption. Keep this file
 # 7-bit ASCII.
 #
-# *** One-time setup on a new machine ***
+# *** Setup: none of its own ***
 #
-#   Run setup under Windows PowerShell 5.1 (powershell.exe), NOT pwsh 7 --
-#   CredentialManager cannot load under PowerShell 7.
+# Email settings come from the file the Manitoba jobs already use,
+#   MBOpenData\mb-parcelsearch\alert-email.local.txt
+# (gitignored, key=value: to, smtp_host, smtp_port, smtp_user, smtp_pass, from;
+# documented in alert-lib.ps1 beside it). Dropbox carries it to every PC, so
+# there is one password to replace when it is revoked. Until 2027-01-01 this
+# project read its own Windows Credential Manager entry, WpgScheduleMail; that
+# entry vanished from JKS11 in November 2026 and email stopped.
 #
-#   1. Install the CredentialManager module (single user, no admin):
-#        powershell.exe -Command "Install-Module CredentialManager -Scope CurrentUser -Force"
-#
-#   2. Generate a Gmail App Password at
-#        https://myaccount.google.com/apppasswords
-#      (only available with 2FA on the account).
-#
-#   3. Store the credential under target name 'WpgScheduleMail':
-#        $u = 'jason@jksconsultinginc.com'   # also becomes the From: address
-#        $p = ConvertTo-SecureString '<16-char app password>' -AsPlainText -Force
-#        New-StoredCredential -Target 'WpgScheduleMail' `
-#          -UserName $u -SecurePassword $p `
-#          -Persist LocalMachine | Out-Null
-#
-#   4. Smoke-test:
-#        . $PSScriptRoot\lib_mail.ps1
-#        Send-FailureMail -Subject 'lib_mail smoke test' -Body 'If you see this, it works.'
+# Smoke-test (one email, one push):
+#   powershell -ExecutionPolicy Bypass -File r\refresh_assets.ps1 -TestAlert
 
 # Default ntfy topic, used when a caller does not name its own. Every job
 # SHOULD name its own (see the -Topic parameter) so a push says which job broke
@@ -117,6 +106,39 @@ function Test-AlertDelivered {
   return ((-not $s.EmailConfigured) -and $s.Pushed)
 }
 
+# Full path of the shared settings file, or $null. The first guess is relative
+# to this checkout; the drive guesses are for WpgParcelTilesMonthly, which runs
+# from a clone outside Dropbox (the Dropbox drive letter differs by PC).
+function Find-AlertMailFile {
+  $rel = 'MBOpenData\mb-parcelsearch\alert-email.local.txt'
+  $tries = @(
+    (Join-Path $PSScriptRoot "..\..\..\$rel"),
+    "D:\Dropbox\ClaudeCode\$rel",
+    "C:\Dropbox\ClaudeCode\$rel"
+  )
+  foreach ($t in $tries) { if (Test-Path -LiteralPath $t) { return (Resolve-Path -LiteralPath $t).Path } }
+  return $null
+}
+
+# The settings as a hashtable, or $null when the file is missing, incomplete or
+# still holds the <placeholder> password. Asked in exactly one place so
+# "configured" cannot come to mean two different things in two places.
+function Get-AlertMailConfig {
+  $f = Find-AlertMailFile
+  if (-not $f) { return $null }
+  $cfg = @{}
+  try {
+    foreach ($line in Get-Content -LiteralPath $f -ErrorAction Stop) {
+      $t = $line.Trim()
+      if (-not $t -or $t.StartsWith('#')) { continue }
+      if ($t -match '^([a-z_]+)\s*=\s*(.+)$') { $cfg[$Matches[1]] = $Matches[2].Trim() }
+    }
+  } catch { return $null }
+  if (-not ($cfg.to -and $cfg.smtp_host -and $cfg.smtp_user -and $cfg.smtp_pass)) { return $null }
+  if ($cfg.smtp_pass -match '^<.*>$') { return $null }
+  return $cfg
+}
+
 # Email half only. Returns $true on a real send. Split out of
 # Send-FailureMail so "was the email configured?" and "did the email go?" are
 # two separate answers -- collapsing them is what lets a dead SMTP path look
@@ -125,61 +147,39 @@ function Send-AlertEmail {
   param(
     [Parameter(Mandatory)][string]$Subject,
     [Parameter(Mandatory)][string]$Body,
-    [string]$To = 'jason@jksconsultinginc.com',
-    [string]$CredentialTarget = 'WpgScheduleMail',
-    [string]$SmtpServer = 'smtp.gmail.com',
-    [int]   $SmtpPort = 587
+    [hashtable]$Config
   )
+  if (-not $Config) {
+    Write-Output 'lib_mail: shared alert-email.local.txt missing or incomplete - skipping email (see lib_mail.ps1 header).'
+    return $false
+  }
   try {
     # Force TLS 1.2. Windows PowerShell 5.1 (the scheduled-task runtime)
     # defaults to TLS 1.0/1.1, which Gmail's SMTP submission rejects.
     # Must precede the send. Harmless under PowerShell 7.
     try { [Net.ServicePointManager]::SecurityProtocol =
             [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
-    if (-not (Get-Module -ListAvailable -Name CredentialManager)) {
-      Write-Output "lib_mail: CredentialManager module not installed - skipping email (see lib_mail.ps1 header for setup)."
-      return $false
-    }
-    Import-Module CredentialManager -ErrorAction Stop
-    $cred = $null
-    try { $cred = Get-StoredCredential -Target $CredentialTarget -ErrorAction Stop } catch {}
-    if (-not $cred) {
-      Write-Output "lib_mail: no '$CredentialTarget' credential found - skipping email (run New-StoredCredential per lib_mail.ps1 setup)."
-      return $false
-    }
-    $from = $cred.UserName
+    $port = if ($Config.smtp_port) { [int]$Config.smtp_port } else { 587 }
     # Use System.Net.Mail.SmtpClient directly rather than Send-MailMessage:
     # under Windows PowerShell 5.1 the Send-MailMessage cmdlet hangs on
     # Gmail's STARTTLS negotiation, whereas SmtpClient with an explicit
     # timeout sends in ~3s (verified on JKS11).
     $msg = New-Object System.Net.Mail.MailMessage
-    $msg.From = $from
-    $msg.To.Add($To)
+    $msg.From = $(if ($Config.from) { $Config.from } else { $Config.smtp_user })
+    $msg.To.Add($Config.to)
     $msg.Subject = $Subject
     $msg.Body    = $Body
-    $smtp = New-Object System.Net.Mail.SmtpClient($SmtpServer, $SmtpPort)
+    $smtp = New-Object System.Net.Mail.SmtpClient($Config.smtp_host, $port)
     $smtp.EnableSsl   = $true
     $smtp.Timeout     = 30000   # 30s - fail fast, never hang an unattended job
-    $smtp.Credentials = $cred.GetNetworkCredential()
+    $smtp.Credentials = New-Object System.Net.NetworkCredential($Config.smtp_user, $Config.smtp_pass)
     try { $smtp.Send($msg) } finally { $msg.Dispose(); $smtp.Dispose() }
-    Write-Output "lib_mail: failure email sent to $To"
+    Write-Output "lib_mail: email sent"
     return $true
   } catch {
     Write-Output "lib_mail: ERROR sending email: $($_.Exception.Message)"
     return $false
   }
-}
-
-# Is the email channel set up at all? Asked in exactly one place so
-# "configured" cannot come to mean two different things in two places.
-function Test-AlertEmailConfigured {
-  param([string]$CredentialTarget = 'WpgScheduleMail')
-  if (-not (Get-Module -ListAvailable -Name CredentialManager)) { return $false }
-  try {
-    Import-Module CredentialManager -ErrorAction Stop
-    $c = Get-StoredCredential -Target $CredentialTarget -ErrorAction SilentlyContinue
-    return [bool]$c
-  } catch { return $false }
 }
 
 # Fire BOTH channels for one alert.
@@ -193,20 +193,23 @@ function Send-FailureMail {
   param(
     [Parameter(Mandatory)][string]$Subject,
     [Parameter(Mandatory)][string]$Body,
-    [string]$To = 'jason@jksconsultinginc.com',
-    [string]$CredentialTarget = 'WpgScheduleMail',
-    [string]$SmtpServer = 'smtp.gmail.com',
-    [int]   $SmtpPort = 587,
     # Per-job ntfy topic. Defaults to the catch-all; every scheduled job
     # should pass its own so the push names the job on the lock screen.
     [string]$Topic = $WPG_NTFY_DEFAULT_TOPIC
   )
 
-  $emailConfigured = Test-AlertEmailConfigured -CredentialTarget $CredentialTarget
-  $emailed = Send-AlertEmail -Subject $Subject -Body $Body -To $To `
-               -CredentialTarget $CredentialTarget -SmtpServer $SmtpServer -SmtpPort $SmtpPort
+  $cfg = Get-AlertMailConfig
+  $emailConfigured = [bool]$cfg
+  # Each helper emits its log lines and then its true/false. Take the last item
+  # as the answer: casting the whole array to [bool] is always true, which
+  # recorded failed sends as SENT until 2027-01-01.
+  $out = @(Send-AlertEmail -Subject $Subject -Body $Body -Config $cfg)
+  $emailed = ($out[-1] -eq $true)
+  $out | Where-Object { $_ -is [string] }
   # ntfy caps the title; the body carries the detail either way.
-  $pushed = Send-AlertPush -Topic $Topic -Title $Subject -Body $Body
+  $out = @(Send-AlertPush -Topic $Topic -Title $Subject -Body $Body)
+  $pushed = ($out[-1] -eq $true)
+  $out | Where-Object { $_ -is [string] }
 
   $global:WpgLastAlert = @{
     Emailed         = [bool]$emailed
@@ -214,7 +217,7 @@ function Send-FailureMail {
     EmailConfigured = [bool]$emailConfigured
     Subject         = $Subject
     Topic           = $Topic
-    To              = $To
+    To              = $(if ($cfg) { $cfg.to } else { '' })
     When            = (Get-Date)
   }
   $global:WpgLastAlert.Delivered = [bool](Test-AlertDelivered)

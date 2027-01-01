@@ -1,6 +1,6 @@
 # s4u_probe.ps1 - what test_s4u_alert.ps1 runs INSIDE the temporary S4U task.
 # Not meant to be run by hand. It proves, from a non-interactive S4U logon:
-#   1. refresh_assets.ps1 -TestAlert can read the WpgScheduleMail credential
+#   1. refresh_assets.ps1 -TestAlert can read the shared alert-email.local.txt
 #      (email) and reach ntfy (push);
 #   2. gh auth status works (the tile job creates GitHub releases unattended).
 # Results go to the file named in $env:WPG_PROBE_OUT, or next to this script.

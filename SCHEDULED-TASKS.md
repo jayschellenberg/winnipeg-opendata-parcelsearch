@@ -16,7 +16,7 @@ Master index: `D:\Dropbox\ClaudeCode\SCHEDULED-TASKS.md`. Broader setup is in `R
 - **rclone** on PATH with remote `r2` configured (Cloudflare R2 bucket `wpg-ortho`).
 - **Folders:** staging `D:\wpg-tile-staging` (same volume, outside Dropbox) and archive `D:\Dropbox\Appraisal\Web\WpgSnapshots`.
 - **Job clone:** `D:\wpg-jobs\ParcelSearch`, a second clone that only WpgParcelTilesMonthly uses. `r\setup_schedule.ps1` creates it (via `r\run_scheduled_job.ps1 -SetupOnly`); don't do feature work in it.
-- **Email credential:** a Windows Credential Manager generic credential named `WpgScheduleMail` (username = Gmail address, password = Gmail app password) plus the `CredentialManager` PowerShell module installed under 5.1 (`Install-Module CredentialManager -Scope CurrentUser -Force`). Setup steps are in the header of `r\lib_mail.ps1`. This is a different alert path from the MBOpenData projects.
+- **Email settings:** the shared file `MBOpenData\mb-parcelsearch\alert-email.local.txt` (gitignored, in Dropbox), the same one the Manitoba jobs use. Nothing to set up per PC. Until 2027-01-01 this project used a Windows Credential Manager entry, `WpgScheduleMail`, which is no longer read.
 - **ntfy topics:** `wpgps-parcel-tiles-jks`, `wpgps-asset-refresh-jks`, `wpgps-semiannual-download-jks`.
 - Optional env: `SODA_APP_TOKEN` (Socrata rate limits), `WPG_KEEP_MIN_MONTHS`, `WPG_ONLY`.
 
@@ -90,7 +90,7 @@ fails fast if Rscript, tippecanoe, gh or rclone is missing.
 
 ## Alerting
 
-Each script calls `Send-FailureMail` (email via the `WpgScheduleMail` credential plus ntfy)
+Each script calls `Send-FailureMail` (email via the shared `alert-email.local.txt` plus ntfy)
 and drops a `FAILED-*.txt` or `STALE-*.txt` marker in the archive folder.
 
 **Verified under S4U on 2026-09-21:** email, ntfy and `gh auth status` all succeeded from
