@@ -126,6 +126,7 @@ repo-root/
 │   ├── download_parcels.R    paginated SODA download → dated .gpkg
 │   ├── archive_snapshot.R    → WpgSnapshots/<year>/ with .meta.json provenance
 │   ├── build_historical_shards.R   per-neighbourhood JSON shards + slug-parity fixture
+│   ├── build_snapshot_details.R   class split, building facts, roll dates per snapshot
 │   ├── build_lineage.R       inferred lineage between consecutive snapshots
 │   ├── build_parcel_tiles.R  → web/public/parcels.pmtiles via tippecanoe
 │   ├── build_historical_tiles.R  → one wpg-hist-<date>.pmtiles per snapshot (§8.7.1)

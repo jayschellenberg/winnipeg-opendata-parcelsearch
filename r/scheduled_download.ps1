@@ -1,8 +1,9 @@
 # scheduled_download.ps1
 #
 # Semi-annual unattended job: download every City of Winnipeg Open Data layer
-# in the r/wpg_datasets.R registry (10 today: zoning, assessment parcels,
-# survey parcels, addresses + 6 OurWinnipeg dev-plan policy areas) via
+# in the r/wpg_datasets.R registry (20 today: zoning, assessment parcels,
+# survey parcels, addresses, the OurWinnipeg policy areas, and archive-only
+# lists the City overwrites in place, such as vacant building orders) via
 # paginated SODA, archive them into WpgSnapshots with provenance, then remove
 # the repo-dir copies that are now archived. Registered as a Windows Scheduled
 # Task by r/setup_schedule.ps1. Logs to WpgSnapshots\_download_logs\.
@@ -79,7 +80,15 @@ if (-not (Test-Path $rscript)) { Fail "Rscript not found at $rscript" }
 
 Log 'Step 1/3: download_parcels.R (paginated)'
 & $rscript (Join-Path $repo 'r\download_parcels.R') *>> $log
-if ($LASTEXITCODE -ne 0) { Fail "download_parcels.R exited $LASTEXITCODE" }
+$dlExit = $LASTEXITCODE
+$extrasNote = ''
+if ($dlExit -eq 3) {
+  # Only archive-only extras failed; the core layers are complete. Archive
+  # them and report the gap in the closing message.
+  $extrasLine = (Select-String -Path $log -Pattern 'EXTRAS FAILED: .*' | Select-Object -Last 1).Matches[0].Value
+  $extrasNote = "$extrasLine. Rerun r\scheduled_download.ps1 today to fill the gap; finished layers are skipped."
+  Log $extrasNote
+} elseif ($dlExit -ne 0) { Fail "download_parcels.R exited $dlExit" }
 
 Log 'Step 2/3: archive_snapshot.R (file into WpgSnapshots + provenance)'
 & $rscript (Join-Path $repo 'r\archive_snapshot.R') *>> $log
@@ -119,13 +128,13 @@ Get-ChildItem $archiveRoot -File -Filter 'FAILED-download-*.txt' -ErrorAction Si
 # stays on its pinned CDN snapshot until the shard pipeline is re-run and the
 # SHA re-pinned. Twice a year, so nudge by email too (best-effort).
 $reminder = @(
-  'The semi-annual snapshot download + archive completed cleanly.',
+  $(if ($extrasNote) { $extrasNote } else { 'The semi-annual snapshot download + archive completed cleanly.' }),
   '',
   'REMINDER: the app still serves its previously pinned historical snapshot.',
   'To advance the historical overlay to this capture, run the shard pipeline:',
   '  1. Rscript r\build_historical_shards.R --year <year of new snapshot>',
   '  2. Rscript r\sanitize_shards.R',
-  '  3. Rscript r\build_lineage.R',
+  '  3. Rscript r\build_lineage.R  and  Rscript r\build_snapshot_details.R',
   '  4. Rscript r\build_historical_shards.R --index-only',
   '  5. Rscript r\verify_shards.R   (must pass before publishing)',
   '  6. commit + push wpg-parcel-history, then pin the new commit SHA in',
@@ -135,7 +144,7 @@ $reminder = @(
   '     and commit web/public/historical-tiles-meta.json with the pin.',
   '  8. Keep the site at two snapshots a year (Jason, 2026-12-02). RETIRE any',
   '     capture that lands off the January 1 / July 1 cycle: git rm its folder',
-  '     in wpg-parcel-history, move its WpgSnapshots gpkgs into a _retired',
+  '     and its details\<date> folder in wpg-parcel-history, move its WpgSnapshots gpkgs into a _retired',
   '     folder, rerun steps 3-6, drop it from historical-tiles-meta.json and,',
   '     once the site is live without it, delete its wpg-hist-<date>* objects',
   '     from R2.',
@@ -151,6 +160,8 @@ $reminder = @(
   "Log: $log"
 ) -join "`n"
 Log 'REMINDER: snapshot archived - run the historical shard rebuild to advance the app (see email / script header).'
-Send-FailureMail -Subject 'Wpg Open Data: semi-annual snapshot archived - shard rebuild pending' -Body $reminder -Topic $WpgNtfyTopic |
+$subject = 'Wpg Open Data: semi-annual snapshot archived - shard rebuild pending'
+if ($extrasNote) { $subject += ' (some extra lists FAILED)' }
+Send-FailureMail -Subject $subject -Body $reminder -Topic $WpgNtfyTopic |
   Tee-Object -FilePath $log -Append | Out-Null
 Log '=== done ==='

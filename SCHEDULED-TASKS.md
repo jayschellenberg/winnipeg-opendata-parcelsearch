@@ -59,7 +59,10 @@ Then prove the alert path and gh from an S4U context (elevated prompt):
 paginated SODA and archives it with provenance into WpgSnapshots. The only job that stores
 history. Ends by emailing a "shard rebuild pending" reminder for the manual
 `build_historical_shards.R` then `verify_shards.R` steps. Last ran 2027-01-01
-(10 layers, clean); next is 2027-07-01.
+(10 layers, clean); next is 2027-07-01. Ten archive-only extras were added that
+day (vacant building orders, City-owned parcels, short-term rentals, heritage list,
+downtown boundary, the other OurWinnipeg areas): lists the City overwrites. If only
+extras fail, the core layers are still archived and the closing message says so.
 
 **WpgAssetRefreshQuarterly.** Heartbeats (all three tasks still S4U, newest snapshot
 covers the last capture, tiles under 45 days old, release asset SHA matches `origin/main`,

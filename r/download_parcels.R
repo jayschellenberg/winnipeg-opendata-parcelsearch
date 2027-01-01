@@ -27,7 +27,8 @@ DATE_STAMP <- format(Sys.Date(), "%Y%m%d")
 TOKEN      <- Sys.getenv("VITE_SODA_APP_TOKEN", unset = Sys.getenv("SODA_APP_TOKEN", ""))
 PAGE       <- 50000L
 
-# Shared dataset registry (4 parcel/zoning/address core + 6 OurWinnipeg policy).
+# Shared dataset registry (parcel/zoning/address core, OurWinnipeg policy, and
+# the archive-only extras).
 source("D:/Dropbox/ClaudeCode/WpgOpenData/ParcelSearch/r/wpg_datasets.R")
 datasets <- WPG_DATASETS
 
@@ -161,6 +162,13 @@ for (ds in datasets) {
   cat(sprintf("  RECONCILE %s: live=%d fetched=%d written=%d\n", ds$name, live, nrow(fc), nrow(fc)))
   cat(sprintf("  -> wrote %s  (%d features, %.1f MB)\n\n",
               basename(out_gpkg), nrow(fc), file.info(out_gpkg)$size / 1024^2))
+}
+is_extra <- function(n) any(vapply(WPG_DATASETS, function(d) d$name == n && isTRUE(d$extra), logical(1)))
+if (length(failed_datasets) && all(vapply(failed_datasets, is_extra, logical(1)))) {
+  # Only archive-only extras failed: the core layers are complete, so let the
+  # caller archive them. Exit 3 tells it to report the gap.
+  cat(sprintf("EXTRAS FAILED: %s\n", paste(failed_datasets, collapse = ", ")))
+  quit(save = "no", status = 3)
 }
 if (length(failed_datasets)) {
   cat(sprintf("Download run FAILED for %d dataset(s): %s\n",

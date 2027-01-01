@@ -32,7 +32,7 @@
 import { fetchMlsAreas, setMlsAreasData, setMlsAreasVisible } from './lib/mlsAreas.js';
 import { FLOOD_GROUPS } from './lib/flood.js';
 import { keyColumnIndexes, pickColumns, provenanceCsvLines, sourceNote } from './lib/csvExtras.js';
-import { snapshotRows, snapshotBarsSvg, snapshotSummary } from './lib/snapshotValues.js';
+import { snapshotRows, snapshotBarsSvg, snapshotSummary, snapshotChanges } from './lib/snapshotValues.js';
 import { fetchRollSnapshots, fetchRollNeighbourhood } from './lib/snapshotHistory.js';
 import { fetchFloodOverlay, setFloodData, setFloodVisible, floodLegendRows } from './lib/floodOverlay.js';
 import { setUnitLabelsVisible } from './lib/unitLabels.js';
@@ -6215,7 +6215,8 @@ function wireRowSelection() {
 // verify-this checklist persists per-roll to localStorage.
 // The card's History row (ported from the Manitoba card): the roll's total
 // assessed value at each semi-annual snapshot and today, as a strip of
-// bars. Two small fetches per parcel (its neighbourhood, then that
+// bars, then what the record changed (class, status, year built, living area,
+// dwelling units, building type). Two small fetches per parcel (its neighbourhood, then that
 // neighbourhood's snapshot files, which the browser caches); the row stays
 // hidden when there is nothing to compare or the card has moved on.
 async function fillSummaryAssessmentHistory(a) {
@@ -6236,6 +6237,17 @@ async function fillSummaryAssessmentHistory(a) {
     note.className = 'ps-hist-note';
     note.textContent = snapshotSummary(rows);
     $dd.appendChild(note);
+    // What the record itself changed between snapshots (2027-01-01).
+    for (const c of snapshotChanges(found)) {
+      const line = document.createElement('div');
+      line.className = 'ps-hist-note';
+      line.textContent = `${c.what}: ${c.before} → ${c.after}`;
+      line.title = `Changed between the ${c.from} and ${c.to} snapshots`;
+      const when = document.createElement('span');
+      when.textContent = ` (by ${c.to})`;
+      line.appendChild(when);
+      $dd.appendChild(line);
+    }
     $row.hidden = false;
   } catch (err) {
     console.warn('assessment history strip failed', err);
