@@ -1594,7 +1594,7 @@ function parcelSetCacheKey(fc) {
 // correctly + instantly. Bump HISTORICAL_CDN on every republish of
 // wpg-parcel-history (rebuild the shards, push, copy the new SHA here).
 const HISTORICAL_CDN =
-  'https://cdn.jsdelivr.net/gh/jayschellenberg/wpg-parcel-history@a1e516f16fc7dc5ad12918c89eaed5d348e6ad76';
+  'https://cdn.jsdelivr.net/gh/jayschellenberg/wpg-parcel-history@677dbbf48450f67cff3f55b95f29e63928e2d68b';
 
 // The pinned revision, for the Data Status dialog's archive row.
 export const HISTORICAL_PIN = HISTORICAL_CDN;

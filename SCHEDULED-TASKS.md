@@ -58,8 +58,8 @@ Then prove the alert path and gh from an S4U context (elevated prompt):
 **WpgOpenDataSemiAnnualDownload.** Downloads every layer in `r\wpg_datasets.R` via
 paginated SODA and archives it with provenance into WpgSnapshots. The only job that stores
 history. Ends by emailing a "shard rebuild pending" reminder for the manual
-`build_historical_shards.R` then `verify_shards.R` steps. Has not fired since the
-2026-08-24 re-registration; next is 2026-12-01.
+`build_historical_shards.R` then `verify_shards.R` steps. Last ran 2027-01-01
+(10 layers, clean); next is 2027-07-01.
 
 **WpgAssetRefreshQuarterly.** Heartbeats (all three tasks still S4U, newest snapshot
 covers the last capture, tiles under 45 days old, release asset SHA matches `origin/main`,

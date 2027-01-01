@@ -51,7 +51,7 @@
         "rows": 241305,
         "built": "2026-12-02"
       }
-    },
+    },
     "2025-03-14": {
       "file": "wpg-hist-2025-03-14.pmtiles",
       "bytes": 74455058,
@@ -164,35 +164,35 @@
       "size_change_vs": "2026-12-02",
       "size_change_vs_rolls": 245465
     },
-    "2026-12-01": {
-      "file": "wpg-hist-2026-12-01.pmtiles",
-      "bytes": 197456467,
-      "sha256": "954d21350761e47aa7a99f5a2ef672a98a4ac3227515fab137a7d798bbea5a6d",
-      "built": "2026-12-02",
+    "2027-01-01": {
+      "file": "wpg-hist-2027-01-01.pmtiles",
+      "bytes": 197603516,
+      "sha256": "4c5ae8bac360a2f3c4f3e9bbef58ed8b08f0e045823874a1873b6937cfcf957d",
+      "built": "2027-01-01",
       "layers": {
-        "parcels": 245292,
-        "survey": 262957,
-        "zoning": 18532
+        "parcels": 245571,
+        "survey": 263160,
+        "zoning": 18535
       },
       "size_change": {
-        "same": 216852,
+        "same": 217137,
         "minor": 0,
         "major": 0,
         "gone": 0,
-        "unknown": 28440
+        "unknown": 28434
       },
       "search": {
-        "file": "wpg-hist-2026-12-01-search.json.gz",
-        "bytes": 2180098,
-        "sha256": "382e14465dedf16eb3ce447a5d58dbdec15f32661703873808054fde8b5cbeab",
-        "rows": 245292,
-        "built": "2026-12-02"
+        "file": "wpg-hist-2027-01-01-search.json.gz",
+        "bytes": 2183115,
+        "sha256": "0c5dc96fa98edb003c86ce9ab18e1fa91292459491d9f9953ade10eb2a3b9e7c",
+        "rows": 245571,
+        "built": "2027-01-01"
       },
-      "size_change_vs": "2026-12-02",
-      "size_change_vs_rolls": 245465
+      "size_change_vs": "2027-01-01",
+      "size_change_vs_rolls": 245714
     }
   },
-  "built": "2026-12-02",
-  "archive_generated": "2026-12-02T17:33:29-0500",
+  "built": "2027-01-01",
+  "archive_generated": "2027-01-01T08:41:35-0500",
   "tippecanoe_flags": ["--maximum-zoom=18", "--minimum-zoom=11", "--simplification=2", "--full-detail=14", "--no-feature-limit", "--drop-densest-as-needed", "--maximum-tile-bytes=2000000", "--force", "--drop-rate=1", "--quiet"]
 }
