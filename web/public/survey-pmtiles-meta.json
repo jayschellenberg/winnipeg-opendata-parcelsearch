@@ -1,13 +1,13 @@
 {
-  "built": "2026-12-02",
+  "built": "2027-01-02",
   "file": "wpg-survey-parcels.pmtiles",
-  "bytes": 103697210,
-  "sha256": "ce2fd6ad9c697bc3b7071439b074a396a9a1c457ff84b097a0889887fa8bd307",
+  "bytes": 103770782,
+  "sha256": "d789c19973e9d36dc51688b895c7a0e7febce6246433d767007c4fdb53f2e83f",
   "source_resource": "sjjm-nj47",
-  "source_live_count": 263039,
-  "features": 263039,
-  "features_with_roll": 257022,
+  "source_live_count": 263242,
+  "features": 263242,
+  "features_with_roll": 257582,
   "assessment_resource": "d4mq-wa44",
-  "assessment_live_count": 245465,
+  "assessment_live_count": 245714,
   "tippecanoe_flags": ["--maximum-zoom=18", "--minimum-zoom=13", "--simplification=2", "--full-detail=14", "--no-feature-limit", "--drop-densest-as-needed", "--maximum-tile-bytes=2000000", "--force", "--quiet"]
 }
